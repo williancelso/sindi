@@ -1,0 +1,49 @@
+# Sindi · Sistema de Gestão de Condomínio (protótipo)
+
+A Sindi é um sistema de gestão de condomínio para síndicos e equipes de administração, com uma assistente que responde e organiza o dia. Este é um protótipo: os dados de exemplo são fictícios.
+
+**Online:** https://williancelso.github.io/sindi
+
+## Como abrir
+
+- **Mais simples:** dê dois cliques em `index.html` (abre no navegador).
+- **Pelo servidor local:** `node servidor.mjs` e acesse http://localhost:3014.
+
+## O que tem
+
+Início, Painel, Atividades (lista, por prioridade, calendário com recorrências previstas, kanban com arrastar, cadastro por texto ou voz com IA, ficha com acompanhamentos, checklist de vistoria, finalização que gera a próxima ocorrência, lixeira, relatórios CSV/JSON/PDF e estatísticas), Notificações a moradores (rascunho → jurídico → envio → defesa → decisão, com etapa sugerida pela reincidência), WhatsApp (caixa de conversas com filas e triagem, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações), Orçamentos (cotações, aprovação que gera o pagamento), Pagamentos, Fornecedores, Documentos (alerta de vencimento), Inventário (6 passos até as manutenções obrigatórias e etiquetas), Controle de férias, Minha conta (empresa, usuários, condomínios, backup) e a Sindi, a assistente com quem o síndico conversa.
+
+O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itálico, o predinho no fim do título). 
+
+## Experiência
+
+- **Calma de hotel:** muito respiro, títulos em peso normal com etiqueta pequena em caixa alta acima, cantos de 24 px, links sublinhados para a ação secundária.
+- **Ícones da Sindi:** os 8 símbolos do brand book (sol, nuvem, plantinha, regador, chaves, interfone, guarda-chuva, caixa de correio) e outros no mesmo jeito: chapados, cantos macios, até três cores da paleta. A Sindi em si vem sempre das imagens exportadas do Canva.
+- **Início:** saudação do dia, resumo da Sindi com o próximo passo, a cena do jardim e os números que pedem atenção.
+- **Busca rápida:** <kbd>⌘K</kbd> ou <kbd>/</kbd> acha atividades, conversas, fornecedores, documentos e telas; se não achar, pergunta à Sindi.
+- **Atalhos:** N cadastra atividade, S abre a Sindi, G e depois I/A/C vai para Início, Atividades e Conversas, ? mostra a lista, Esc fecha.
+- **Boas-vindas:** na primeira vez, cinco passos com a Sindi (dá para rever pelo menu do usuário ou pela Central de Ajuda).
+- **Cuidados:** excluir tem "Desfazer", listas vazias trazem a Sindi, a Sindi "pensa" antes de responder, foco pelo teclado em tudo o que é clicável, celular com menu lateral.
+
+## O que ainda é simulado
+
+- Os dados ficam no navegador de cada pessoa (localStorage). Faça backup em Minha conta › Backup.
+- O WhatsApp não está conectado: as mensagens são simuladas e os envios automáticos ficam registrados.
+- A IA funciona por regras e palavras-chave, sem servidor.
+
+## Arquivos
+
+| Arquivo | Conteúdo |
+|---|---|
+| `index.html` | Estrutura da tela |
+| `styles.css` | Visual, nas cores da Sindi |
+| `img/` | Sindi (expressões, ícone e logotipo) e a cena do jardim, exportadas do brand book |
+| `icones.js` | Ícones da Sindi |
+| `experiencia.js` | Busca rápida, atalhos, boas-vindas e menu no celular |
+| `nuvem.js` | Dados online quando hospedada no Claude |
+| `seed.js` | Dados de exemplo (fictícios) |
+| `core.js` | Dados, formulários, rotas e IA local |
+| `atividades.js` | Início, Painel e Atividades |
+| `whatsapp.js` | WhatsApp, o que a Sindi sabe, gatilhos e a assistente |
+| `modulos.js` | Demais módulos |
+| `servidor.mjs` | Servidor local opcional |

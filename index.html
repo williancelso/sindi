@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sindi · Sistema de Gestão de Condomínio</title>
+  <meta name="claude:search" content="A Sindi é um sistema de gestão de condomínio para síndicos e equipes de administração. Reúne atividades, conversas de WhatsApp com moradores, orçamentos, pagamentos, fornecedores, documentos e inventário, com uma assistente que responde e organiza. Visual calmo em azul céu, sálvia e pêssego, com um predinho sorridente como personagem.">
+  <link rel="icon" href="img/sindi-icone.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@1,400;1,500&family=Caveat:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="pular" href="#content">Ir para o conteúdo</a>
+  <div class="app">
+    <aside class="side" id="side" aria-label="Menu principal">
+      <div class="brand"><a href="#/home" aria-label="Sindi, ir para o início"><img src="img/sindi-logo.png" alt="Sindi"></a></div>
+      <label class="condo-menu"><span class="etiqueta">Condomínio</span><select id="selCondoM" data-chg="trocarCondo"></select></label>
+      <nav class="nav" id="nav"></nav>
+      <p class="lema">A Sindi resolve.</p>
+    </aside>
+    <div class="veu" data-act="fecharMenu"></div>
+    <div class="main">
+      <header class="top">
+        <button class="btn icone so-celular" data-act="abrirMenu" aria-label="Abrir o menu"></button>
+        <button class="busca-gatilho" data-act="busca" aria-label="Buscar ou perguntar à Sindi"><span class="ic-busca"></span><span class="txt">Buscar ou perguntar à Sindi</span><kbd>⌘K</kbd></button>
+        <span class="spacer"></span>
+        <label class="sel-condo"><span class="vis-oculto">Condomínio</span><select id="selCondo" data-chg="trocarCondo"></select></label>
+        <span id="usuario"></span>
+      </header>
+      <main class="content" id="content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <button class="fab no-print" data-act="sindi" aria-label="Conversar com a Sindi"><img src="img/sindi-icone.png" alt=""><span class="fab-txt">Fala com a Sindi</span></button>
+  <aside class="sindi-painel" id="sindiPainel" aria-label="Conversa com a Sindi">
+    <header><img src="img/sindi-icone.png" alt=""><div style="flex:1;min-width:0"><b>Sindi</b><div class="small muted"><span class="ponto"></span> online · resolve pra você</div></div>
+      <button class="btn icone" data-act="sindiHist" aria-label="Conversas anteriores" title="Conversas anteriores"></button>
+      <button class="btn icone" data-act="sindiLimpar" aria-label="Nova conversa" title="Nova conversa"></button>
+      <button class="btn icone" data-act="sindiFechar" aria-label="Fechar" title="Fechar (Esc)"></button></header>
+    <div class="sobre"><span class="small muted">Sobre</span><select id="sindiCondo" data-chg="sindiCondo" aria-label="Sobre qual condomínio"></select></div>
+    <div class="msgs" id="sindiMsgs" aria-live="polite"></div>
+    <div class="compor">
+      <input id="sindiTexto" placeholder="Fala com a Sindi…" aria-label="Mensagem para a Sindi"><button class="btn icone" data-act="ditar" data-arg="sindiTexto" aria-label="Falar" title="Falar"></button><button class="btn pri icone" data-act="sindiEnviar" aria-label="Enviar" title="Enviar"></button>
+    </div>
+    <p class="aviso small muted">A Sindi pode errar. Confira sempre a fonte.</p>
+  </aside>
+
+  <div class="modal-bg" id="modal" role="dialog" aria-modal="true"></div>
+  <div class="paleta-bg" id="paleta" role="dialog" aria-modal="true" aria-label="Busca"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="icones.js"></script>
+  <script src="seed.js"></script>
+  <script src="core.js"></script>
+  <script src="atividades.js"></script>
+  <script src="whatsapp.js"></script>
+  <script src="modulos.js"></script>
+  <script src="experiencia.js"></script>
+  <script src="nuvem.js"></script>
+  <script>
+    carregar();
+    window.addEventListener('hashchange', () => { fecharModal(); render(); document.getElementById('content').scrollTop = 0; });
+    render();
+    comecarExperiencia();
+    conectarNuvem();
+  </script>
+</body>
+</html>

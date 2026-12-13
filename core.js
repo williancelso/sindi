@@ -1,0 +1,322 @@
+// Núcleo: dados, utilidades, modal, formulários, rotas e IA local.
+const CHAVE = 'sindi-v1';
+let db;
+function carregar() {
+  try { db = JSON.parse(guardado.ler(CHAVE)); } catch (e) { db = null; }
+  if (!db || db.versao !== 1) { db = criarDadosIniciais(); salvar(); }
+  completarDados();
+}
+// dados salvos antes de um módulo novo recebem os campos que faltam, sem perder nada
+function completarDados() {
+  const ini = criarDadosIniciais();
+  // nomes antigos da conversa com a Sindi (antes de 13/12/2026): leva o que já estava salvo para os nomes novos
+  for (const [velho, novo] of [['maria', 'conversaSindi'], ['mariaHistorico', 'historicoSindi']]) if (db[velho] !== undefined) { if (db[novo] === undefined) db[novo] = db[velho]; delete db[velho]; }
+  for (const k of Object.keys(ini)) if (db[k] === undefined) db[k] = ini[k];
+  for (const k of Object.keys(ini.config)) if (db.config[k] === undefined) db.config[k] = ini.config[k];
+  for (const k of Object.keys(ini.categorias)) if (!db.categorias[k]) db.categorias[k] = ini.categorias[k];
+  for (const a of db.atividades) {
+    if (!a.solicitante) a.solicitante = ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem) ? 'Morador' : 'Equipe';
+    if (!a.seguidores) a.seguidores = a.responsavel ? [a.responsavel] : [];
+    if (a.recorrencia && a.recorrencia !== 'Não se repete' && !a.serieId && a.status !== 'Resolvido') { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
+  }
+  for (const c of db.conversas) { if (!c.tipo) c.tipo = { Fornecedores: 'Fornecedor', Grupos: 'Grupo' }[c.fila] || 'Morador'; if (!c.ultimaEm) c.ultimaEm = new Date().toISOString(); }
+  salvar();
+}
+// o navegador pode recusar o armazenamento (aba anônima, página hospedada): nesse caso segue sem ele
+const guardado = { ler: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento local */ } } };
+function salvar() { guardado.gravar(CHAVE, JSON.stringify(db)); if (typeof sincronizar === 'function') sincronizar(); }
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// datas (sempre no formato AAAA-MM-DD, hora local)
+const hoje = () => { const x = new Date(); x.setHours(0, 0, 0, 0); return x; };
+const iso = dt => { const x = new Date(dt); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const hojeIso = () => iso(hoje());
+const dataDe = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const somaDias = (s, n) => { const x = dataDe(s); x.setDate(x.getDate() + n); return iso(x); };
+const somaMeses = (s, n) => { const x = dataDe(s); x.setMonth(x.getMonth() + n); return iso(x); };
+const somaDiasUteis = (s, n) => { const x = dataDe(s); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return iso(x); };
+const diasAte = s => s ? Math.round((dataDe(s) - hoje()) / 86400000) : null;
+const fmt = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const ajusteFimDeSemana = s => { // sábado vai para sexta, domingo para segunda; se a sexta já passou, vai para segunda
+  const x = dataDe(s); if (x.getDay() === 6) x.setDate(x.getDate() - 1); if (x.getDay() === 0) x.setDate(x.getDate() + 1);
+  if (x < hoje() && dataDe(s) >= hoje()) x.setDate(x.getDate() + 3);
+  return iso(x);
+};
+
+// nomes
+const condo = id => db.condominios.find(c => c.id === id);
+const nomeCondo = id => condo(id)?.nome || '—';
+const nomeUser = id => db.usuarios.find(u => u.id === id)?.nome || '—';
+const forn = id => db.fornecedores.find(f => f.id === id);
+const nomeForn = id => forn(id)?.nome || '—';
+const doCondo = lista => db.ui.condo ? lista.filter(x => !x.condoId || x.condoId === db.ui.condo) : lista;
+const optCondos = () => db.condominios.map(c => ({ v: c.id, t: c.nome }));
+const optUsers = () => db.usuarios.map(u => ({ v: u.id, t: u.nome }));
+const optForns = () => db.fornecedores.map(f => ({ v: f.id, t: f.nome + ' · ' + f.servicos }));
+const cats = (onde = 'atividades') => db.categorias[onde].map(c => c.nome);
+const optCats = (onde = 'atividades') => () => db.categorias[onde].map(c => ({ v: c.nome, t: c.grupo + ' › ' + c.nome }));
+const grupoDe = (nome, onde = 'atividades') => db.categorias[onde].find(c => c.nome === nome)?.grupo || 'Outros';
+// correção leve de texto (Preferências › correção pela Sindi)
+const corrigir = t => !db.config.correcaoTexto ? t : (t = t.trim().replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/\bvc\b/gi, 'você').replace(/\bq\b/gi, 'que').replace(/\btb\b/gi, 'também'), t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : t);
+
+function tag(txt, cor = '') { return `<span class="tag ${cor}">${esc(txt)}</span>`; }
+// aviso curto no rodapé; com { desfazer }, mostra o botão para voltar atrás
+function toast(msg, { desfazer } = {}) {
+  const t = $('#toast');
+  t.innerHTML = `<img src="img/sindi-icone.png" alt=""><span>${esc(msg)}</span>${desfazer ? `<button class="link-claro" id="btnDesfazer">${ic('desfazer', 16)} Desfazer</button>` : ''}`;
+  t.classList.add('show'); clearTimeout(t._h);
+  if (desfazer) { t.style.pointerEvents = 'auto'; $('#btnDesfazer').onclick = () => { desfazer(); salvar(); render(); t.classList.remove('show'); }; }
+  else t.style.pointerEvents = 'none';
+  t._h = setTimeout(() => t.classList.remove('show'), desfazer ? 6000 : 2800);
+}
+function baixar(nome, conteudo, tipo = 'text/plain') {
+  // hospedada no Claude, a página não baixa arquivos sozinha: pede ao Claude, que confirma com a pessoa
+  if (typeof capDownloads !== 'undefined' && capDownloads) return capDownloads.save({ filename: nome, data: conteudo }).then(() => toast('Arquivo salvo.'), e => { if (e && e.code !== 'declined') mostrarParaCopiar(nome, conteudo); });
+  if (typeof HOSPEDADO !== 'undefined' && HOSPEDADO) return mostrarParaCopiar(nome, conteudo);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo + ';charset=utf-8' }));
+  a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function mostrarParaCopiar(nome, conteudo) {
+  abrirModal({ titulo: nome, largo: true, corpo: `<p class="muted" style="margin-top:0">Aqui não dá para baixar o arquivo. Copie o conteúdo e cole onde precisar.</p><textarea readonly style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(conteudo)}</textarea>`,
+    rodape: `<button class="btn" data-fechar>Fechar</button><button class="btn pri" id="btnCopiarArq">Copiar</button>`,
+    aoAbrir: () => { $('#btnCopiarArq').onclick = () => navigator.clipboard.writeText(conteudo).then(() => toast('Copiado.'), () => toast('Não consegui copiar. Selecione o texto e copie.')); } });
+}
+// imprimir não funciona dentro do Claude: lá, o caminho é gerar em Word ou Excel
+function imprimir() {
+  if (typeof HOSPEDADO !== 'undefined' && HOSPEDADO) return toast('Aqui não dá para imprimir. Gere o relatório em Word ou Excel e imprima por lá.');
+  setTimeout(() => window.print(), 300);
+}
+function csv(linhas) { return '﻿' + linhas.map(l => l.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n'); }
+
+// ---------- modal e formulários ----------
+function abrirModal({ titulo, corpo, rodape, largo, aoAbrir }) {
+  const bg = $('#modal');
+  modalVoltaFoco = document.activeElement;
+  bg.innerHTML = `<div class="modal ${largo ? 'wide' : ''}"><header><h2 id="modalTitulo">${esc(titulo)}</h2><button class="btn icone" data-fechar aria-label="Fechar" title="Fechar (Esc)">${ic('fechar', 18)}</button></header>
+    <div class="body">${corpo}</div>${rodape !== undefined ? `<footer>${rodape}</footer>` : ''}</div>`;
+  bg.setAttribute('aria-labelledby', 'modalTitulo');
+  bg.classList.add('show');
+  bg.onclick = e => { if (e.target === bg || e.target.closest('[data-fechar]')) fecharModal(); };
+  aoAbrir && aoAbrir(bg);
+  // o foco vai para o primeiro campo; sem campo, para o botão principal
+  setTimeout(() => { const f = $('.modal .body input:not([type=checkbox]):not([type=radio]):not([type=color]), .modal .body select, .modal .body textarea', bg) || $('.modal footer .pri, .modal footer .ok', bg); f && f.focus(); }, 30);
+}
+let modalVoltaFoco = null;
+function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('show')) return; bg.classList.remove('show'); bg.innerHTML = ''; modalVoltaFoco && modalVoltaFoco.focus && document.contains(modalVoltaFoco) && modalVoltaFoco.focus(); }
+
+const opcoes = o => (typeof o === 'function' ? o() : o).map(x => typeof x === 'object' ? x : { v: x, t: x });
+function campo(f, valor) {
+  const v = valor ?? f.padrao ?? '';
+  const rot = `<span>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</span>`;
+  if (f.tipo === 'select') return `<label class="f">${rot}<select name="${f.k}">${f.semVazio ? '' : '<option value="">—</option>'}${opcoes(f.opcoes).map(o => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label>`;
+  if (f.tipo === 'textarea') return `<label class="f">${rot}<textarea name="${f.k}" placeholder="${esc(f.dica || '')}">${esc(v)}</textarea></label>`;
+  if (f.tipo === 'check') return `<label class="f chk"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}> ${esc(f.rotulo)}</label>`;
+  return `<label class="f">${rot}<input type="${f.tipo || 'text'}" name="${f.k}" value="${esc(v)}" placeholder="${esc(f.dica || '')}" ${f.tipo === 'number' ? 'step="any"' : ''}></label>`;
+}
+function lerCampos(campos, raiz = document) {
+  const r = {};
+  for (const f of campos) {
+    const el = $(`[name="${f.k}"]`, raiz); if (!el) continue;
+    r[f.k] = f.tipo === 'check' ? el.checked : f.tipo === 'number' ? Number(el.value || 0) : el.value.trim();
+  }
+  return r;
+}
+function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar' }) {
+  abrirModal({
+    titulo, largo,
+    corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k])}</div>`).join('')}</form>`,
+    rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
+    aoAbrir: bg => {
+      $('form', bg).addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); $('#btnSalvar').click(); } });
+      $('#btnSalvar').onclick = () => {
+        const d = lerCampos(campos, bg);
+        const falta = campos.filter(f => f.obrig && !d[f.k]);
+        if (falta.length) return toast('Falta só: ' + falta.map(f => f.rotulo).join(', '));
+        if (aoSalvar(d) === false) return;
+        salvar(); fecharModal(); render();
+      };
+    },
+  });
+}
+function confirmar(texto, aoSim, rotuloSim = 'Confirmar') {
+  abrirModal({ titulo: 'Confirmar', corpo: `<p>${esc(texto)}</p>`, rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSim">${esc(rotuloSim)}</button>`,
+    aoAbrir: () => { $('#btnSim').onclick = () => { aoSim(); salvar(); fecharModal(); render(); }; } });
+}
+
+function tabela(cols, linhas, { attrs, vazio = 'Nada por aqui ainda.' } = {}) {
+  if (!linhas.length) return `<div class="tablewrap"><div class="vazio" style="padding:36px 20px"><img src="img/sindi-padrao.png" alt="">${vazio}</div></div>`;
+  return `<div class="tablewrap"><table><thead><tr>${cols.map(c => `<th>${c.t}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr ${attrs ? 'class="click" tabindex="0" ' + attrs(l) : ''}>${cols.map(c => `<td>${c.f(l)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function abas(lista, atual, acao) {
+  return `<div class="tabs">${lista.map(a => { const [k, t] = Array.isArray(a) ? a : [a, a]; return `<button class="${k === atual ? 'on' : ''}" data-act="${acao}" data-arg="${esc(k)}">${esc(t)}</button>`; }).join('')}</div>`;
+}
+function barras(pares, total) {
+  const max = Math.max(1, ...pares.map(p => p[1]));
+  if (!pares.length) return '<p class="muted">Sem dados.</p>';
+  return pares.map(([n, v]) => `<div class="hbar"><span>${esc(n)}</span><div class="bar"><i style="width:${(v / max) * 100}%"></i></div><b>${v}</b></div>`).join('');
+}
+const contar = (lista, fn) => Object.entries(lista.reduce((m, x) => { const k = fn(x) || '—'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+
+// ---------- ações, rotas e render ----------
+const acoes = {};
+const rotas = {};
+let depoisRender = [];
+const depois = fn => depoisRender.push(fn);
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (a && acoes[a.dataset.act]) { e.preventDefault(); acoes[a.dataset.act](a.dataset.arg, a, e); return; }
+  if (e.target.closest('select,input,textarea,label')) return;
+  const g = e.target.closest('[data-go]');
+  if (g) location.hash = g.dataset.go;
+});
+document.addEventListener('change', e => {
+  const a = e.target.closest('[data-chg]');
+  if (a && acoes[a.dataset.chg]) acoes[a.dataset.chg](a.dataset.arg, a, e);
+});
+
+// [rota, ícone, nome, etiqueta da página]
+const MENU = [
+  ['home', 'sol', 'Início', 'Hoje'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
+  ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
+  ['vistorias', 'lupa', 'Vistoria guiada', 'WhatsApp'], ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
+  ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
+  ['grp', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
+  ['grp', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
+];
+const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', orcamento: 'orcamentos' };
+
+function render() {
+  const partes = (location.hash || '#/home').slice(2).split('/');
+  const nome = partes[0] || 'home';
+  const ativo = ROTA_MENU[nome] || nome;
+  $('#nav').innerHTML = MENU.map(m => m[0] === 'grp' ? `<div class="grp">${m[1]}</div>` :
+    `<a href="#/${m[0]}" class="${m[0] === ativo ? 'on' : ''}" ${m[0] === ativo ? 'aria-current="page"' : ''}>${ic(m[1], 22)}<span>${m[2]}</span>${contadorMenu(m[0])}</a>`).join('');
+  const opCondos = `<option value="">Todos os condomínios</option>` + db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
+  $('#selCondo').innerHTML = opCondos; $('#selCondoM').innerHTML = opCondos;
+  const nu = nomeUser(db.ui.userId);
+  $('#usuario').innerHTML = `<button class="avatar-btn" data-act="menuUsuario" aria-label="Menu de ${esc(nu)}"><span class="avatar">${esc(nu.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span class="nome">${esc(nu.split(' ')[0])}</span>${ic('abaixo', 16)}</button>`;
+  depoisRender = [];
+  const fn = rotas[nome] || rotas.home;
+  const ct = $('#content');
+  ct.innerHTML = fn(...partes.slice(1).map(decodeURIComponent));
+  // a etiqueta pequena em caixa alta acima do título, como no brand book
+  const h1 = $('h1', ct), m = MENU.find(x => x[0] === ativo);
+  if (h1 && m && !ct.querySelector('.etiqueta')) {
+    // título dentro de uma linha com botões ao lado: a etiqueta vai acima da linha inteira
+    const alvo = h1.parentElement.classList.contains('row') && h1.parentElement.firstElementChild === h1 ? h1.parentElement : h1;
+    alvo.insertAdjacentHTML('beforebegin', `<div class="etiqueta">${esc(m[3])}</div>`);
+  }
+  if (nome !== render._ultima) { ct.classList.remove('entra'); void ct.offsetWidth; ct.classList.add('entra'); render._ultima = nome; }
+  document.title = (m ? m[2] + ' · ' : '') + 'Sindi';
+  depoisRender.forEach(f => f());
+}
+acoes.trocarCondo = (_, el) => { db.ui.condo = el.value; salvar(); render(); };
+acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted" style="margin-top:0">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
+  <div class="menu-lista"><a href="#/conta" data-fechar>${ic('chaves', 22)}<span>Minha conta</span></a><a href="#" data-act="atalhos">${ic('teclado', 20)}<span>Atalhos do teclado</span></a><a href="#" data-act="boasVindas">${ic('sol', 22)}<span>Rever as boas-vindas</span></a></div>
+  <div class="etiqueta mt">Entrar como</div><div class="menu-lista">${db.usuarios.filter(u => u.id !== db.ui.userId && u.status === 'Ativo').map(u => `<a href="#" data-act="entrarComo" data-arg="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel)}</span></span></a>`).join('')}</div>
+  <p class="small muted mt">Neste protótipo não há login: trocar de usuário mostra o sistema do jeito que cada pessoa da equipe vê.</p>` });
+// número pequeno ao lado do menu: só o que pede atenção
+function contadorMenu(rota) {
+  const n = rota === 'atividades' ? doCondo(db.atividades).filter(a => aberta(a) && atrasada(a)).length
+    : rota === 'whatsapp' ? doCondo(db.conversas).filter(c => !c.lida && c.status !== 'Encerrada').length
+    : rota === 'ia' ? db.paraRevisar.length : 0;
+  return n ? `<span class="cont" aria-label="${n} pedindo atenção">${n}</span>` : '';
+}
+
+// ---------- gatilhos (mensagens automáticas) ----------
+const VARIAVEIS = ['{condominio}', '{numero}', '{assunto}', '{prazo}', '{responsavel}', '{fornecedor}', '{prioridade}'];
+function preencherVariaveis(msg, a, condoId) {
+  const v = { condominio: nomeCondo(a?.condoId || condoId), numero: a ? '#' + a.num : '', assunto: a?.assunto || a?.titulo || '', prazo: fmt(a?.prazo), responsavel: nomeUser(a?.responsavel), fornecedor: nomeForn(a?.fornecedorId), prioridade: a?.prioridade || '' };
+  return msg.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+}
+function disparar(evento, { resumo, condoId, semMorador, a }) {
+  db.gatilhos.filter(g => g.evento === evento && g.ativo && !(semMorador && g.para === 'Morador solicitante')
+    && (!g.condoId || g.condoId === condoId) && (!g.prioridade || g.prioridade === a?.prioridade)).forEach(g => {
+    db.envios.unshift({ id: uid('m'), quando: new Date().toISOString(), gatilho: g.nome, para: g.para, texto: g.mensagem ? preencherVariaveis(g.mensagem, a, condoId) : resumo, condoId });
+    toast('WhatsApp automático: ' + g.nome);
+  });
+}
+
+// ---------- IA local (regras simples, sem servidor) ----------
+const semAcento = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const REGRAS_IA = [
+  { re: /vazam|vazando|infiltra|cano|encanamento|alaga|torneira|esgoto/, tipo: 'Manutenção corretiva', categoria: 'Hidráulica', servico: 'Hidráulica' },
+  { re: /elevador/, tipo: 'Manutenção corretiva', categoria: 'Elevadores', servico: 'Elevadores' },
+  { re: /extintor|incendio|avcb|hidrante|sprinkler/, tipo: 'Manutenção obrigatória', categoria: 'Incêndio', servico: 'Incêndio' },
+  { re: /pintura|pintar|fachada|reforma|obra/, tipo: 'Obra', categoria: 'Pintura', servico: 'Pintura' },
+  { re: /barulho|som alto|festa|briga|vizinho/, tipo: 'Chamado', categoria: 'Convivência' },
+  { re: /vistoria|verificar|inspecionar|conferir/, tipo: 'Vistoria', categoria: 'Áreas comuns' },
+  { re: /limpeza|sujo|sujeira|lixo|caixa d.?agua/, tipo: 'Manutenção de conservação', categoria: 'Limpeza', servico: 'Limpeza' },
+  { re: /lampada|luz|eletric|energia|curto|tomada|disjuntor/, tipo: 'Manutenção corretiva', categoria: 'Elétrica', servico: 'Elétrica' },
+  { re: /portao|interfone|camera|seguranca|cerca/, tipo: 'Chamado', categoria: 'Segurança' },
+  { re: /piscina|playground|brinquedo|academia|salao/, tipo: 'Chamado', categoria: 'Áreas comuns' },
+];
+function classificar(texto, condoId) {
+  const t = semAcento(texto);
+  const regra = REGRAS_IA.find(r => r.re.test(t)) || { tipo: 'Chamado', categoria: 'Geral' };
+  let prioridade = 'Normal';
+  if (/urgente|preso|presa|fogo|fumaca|gas|curto|alaga|emergencia|forte/.test(t)) prioridade = 'Urgente';
+  else if (/parad|nao funciona|quebr|vazam|travand|estrag/.test(t)) prioridade = 'Alta';
+  else if (/quando puder|sem pressa|melhoria/.test(t)) prioridade = 'Baixa';
+  let dias = { Urgente: 1, Alta: 3, Normal: 7, Baixa: 15 }[prioridade];
+  const m = t.match(/em (\d+) dias?/); if (m) dias = Number(m[1]);
+  if (!condoId) condoId = db.condominios.find(c => semAcento(c.nome).split(' ').filter(w => w.length > 4 && !['condominio', 'residencial', 'edificio'].includes(w)).some(w => t.includes(w)))?.id || db.ui.condo || '';
+  const fornecedor = regra.servico ? db.fornecedores.find(f => f.servicos === regra.servico) : null;
+  let tipo = regra.tipo;
+  if (regra.categoria === 'Elevadores' && !/parad|preso|presa|quebr|barulho/.test(t)) tipo = 'Chamado';
+  const frase = texto.trim().split(/[.!?\n]/)[0].trim();
+  const assunto = (frase.length > 70 ? frase.slice(0, 67) + '…' : frase).replace(/^./, c => c.toUpperCase());
+  const faltando = [];
+  if (!condoId) faltando.push('Em qual condomínio?');
+  if (texto.trim().split(/\s+/).length < 4) faltando.push('Pode dar mais detalhes do problema?');
+  return { condoId, tipo, categoria: regra.categoria, assunto, prioridade, prazo: ajusteFimDeSemana(somaDias(hojeIso(), dias)),
+    fornecedorId: fornecedor?.id || '', descricao: texto.trim(), faltando };
+}
+function triar(texto) {
+  const t = semAcento(texto);
+  for (const nivel of ['Emergência', 'Demanda']) {
+    const a = db.triagem.find(x => x.nivel === nivel && semAcento(x.palavras).split(/\s+/).some(p => p && t.includes(p)));
+    if (a) return { nivel, assunto: a.assunto };
+  }
+  return { nivel: /\?/.test(texto) ? 'Dúvida' : 'Demanda', assunto: '' };
+}
+function buscarBase(texto) {
+  const t = semAcento(texto);
+  let melhor = null, nota = 0;
+  for (const k of db.baseIA) {
+    const n = semAcento(k.palavras + ' ' + k.pergunta).split(/\s+/).filter(p => p.length > 3 && t.includes(p)).length;
+    if (n > nota) { nota = n; melhor = k; }
+  }
+  if (melhor) return { resposta: melhor.resposta, fonte: 'Base: ' + melhor.pergunta };
+  for (const d of db.documentos.filter(d => d.assistente && d.texto)) {
+    const frase = d.texto.split('.').find(f => semAcento(f).split(/\s+/).some(p => p.length > 4 && t.includes(p)));
+    if (frase) return { resposta: frase.trim() + '.', fonte: 'Documento: ' + d.titulo };
+  }
+  return null;
+}
+function palavrasChave(texto) {
+  const pare = new Set(['para', 'como', 'quando', 'onde', 'qual', 'quais', 'sobre', 'pelo', 'pela', 'com', 'sem', 'mais', 'muito', 'esse', 'essa', 'isso', 'este', 'esta', 'pode', 'deve', 'são', 'está', 'morador', 'moradores']);
+  return [...new Set(semAcento(texto).split(/[^a-z0-9]+/).filter(w => w.length > 3 && !pare.has(w)))].slice(0, 8).join(' ');
+}
+// ditado por voz (quando o navegador permite)
+function ditar(alvo) {
+  if (typeof capDitado !== 'undefined' && capDitado) { // hospedada no Claude: o ditado vem do próprio Claude
+    ditar.alvo = alvo;
+    if (!ditar.ouvindo) { ditar.ouvindo = true; capDitado.onFinal(({ text }) => { const el = ditar.alvo; if (!el) return; el.value = (el.value ? el.value + ' ' : '') + text; el.dispatchEvent(new Event('input')); }); }
+    capDitado.start().then(() => toast('Pode falar, estou ouvindo.'), () => toast('Não consegui ouvir. Escreve aqui mesmo?'));
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('Este navegador não deixa ditar. No Chrome funciona, ou escreve aqui mesmo.');
+  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = false;
+  r.onresult = e => { alvo.value = (alvo.value ? alvo.value + ' ' : '') + e.results[0][0].transcript; alvo.dispatchEvent(new Event('input')); };
+  r.onerror = () => toast('Não consegui ouvir. Tenta de novo ou escreve?');
+  r.start(); toast('Pode falar, estou ouvindo.');
+}
+acoes.ditar = alvoId => ditar($('#' + alvoId));

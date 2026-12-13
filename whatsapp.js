@@ -1,0 +1,314 @@
+// WhatsApp: conversas, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações. E a Sindi, a assistente.
+const FILAS = [['Minhas', 'Minhas conversas'], ['Pendentes', 'Pendentes'], ['Em andamento', 'Em andamento'], ['IA', 'Com a Sindi'], ['Encerradas', 'Encerradas'], ['IAEnc', 'Encerradas pela Sindi'], ['Inatividade', 'Encerradas por inatividade'], ['Prestes', 'Prestes a encerrar'],
+  ['sep', 'Por tipo'], ['Fornecedores', 'Fornecedores'], ['Vistoria', 'Vistoria'], ['Grupos', 'Grupos WhatsApp'], ['Todas', 'Todas']];
+const ABAS_WA = ['Todas', 'Não atribuídas', 'Não identificados', 'Aguardando resposta', 'Aprovar cadastro'];
+const corGrav = g => ({ Emergência: 'vermelho', Demanda: 'laranja', Dúvida: 'azul' }[g] || '');
+const wa = { fila: 'Pendentes', conv: '', aba: 'Todas', unidade: '', grav: '', naoLidas: false, semResposta: false };
+const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const horasParada = c => (Date.now() - new Date(c.ultimaEm || Date.now())) / 3600000;
+const esperandoEquipe = c => c.msgs.at(-1)?.de === 'morador';
+const aberta_ = c => c.status !== 'Encerrada';
+function naFila(c, f) {
+  if (f === 'Todas') return true;
+  if (f === 'Minhas') return c.responsavel === db.ui.userId && aberta_(c);
+  if (f === 'Encerradas') return !aberta_(c);
+  if (f === 'IAEnc') return !aberta_(c) && c.encerradaPor === 'IA';
+  if (f === 'Inatividade') return !aberta_(c) && c.encerradaPor === 'Inatividade';
+  if (f === 'Prestes') return aberta_(c) && !esperandoEquipe(c) && horasParada(c) >= Math.max(1, db.config.arquivarDias - 1) * 24;
+  if (f === 'Vistoria') return c.tipo === 'Vistoria' && aberta_(c);
+  return c.fila === f && aberta_(c);
+}
+function naAba(c, a) {
+  if (a === 'Não atribuídas') return aberta_(c) && !c.responsavel;
+  if (a === 'Não identificados') return c.tipo === 'Morador' && !c.unidade;
+  if (a === 'Aguardando resposta') return aberta_(c) && esperandoEquipe(c);
+  if (a === 'Aprovar cadastro') return !!c.cadastroPendente;
+  return true;
+}
+function novaMsg(c, m) { c.msgs.push(m); c.ultimaEm = new Date().toISOString(); }
+// conversas paradas há mais de N dias, sem nada pendente para a equipe, são arquivadas
+function arquivarParadas() {
+  db.conversas.filter(c => aberta_(c) && !esperandoEquipe(c) && horasParada(c) >= db.config.arquivarDias * 24).forEach(c => { c.status = 'Encerrada'; c.encerradaPor = 'Inatividade'; });
+  // sem resposta por mais de N minutos: volta para Pendentes, marcada como travada
+  db.conversas.filter(c => aberta_(c) && esperandoEquipe(c) && c.fila === 'Em andamento' && horasParada(c) * 60 >= db.config.travadaMin).forEach(c => { c.fila = 'Pendentes'; c.travada = true; });
+}
+function foraDoHorario() {
+  if (!db.config.horarioAtivo) return false;
+  const d = new Date(); const [ini, fim] = db.config.agenda[d.getDay()] || ['', '']; if (!ini) return true;
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return hm < ini || hm >= fim;
+}
+const grupoBloqueado = c => c.tipo === 'Grupo' && !c.classificacao;
+
+// atendimento automático de uma mensagem nova de morador
+function atender(c, texto) {
+  const tri = triar(texto);
+  c.gravidade = tri.nivel; c.lida = false;
+  const iaOn = db.config.iaLigada && db.config.iaPorCondo[c.condoId] !== false && (!db.config.iaSoCadastrados || c.unidade);
+  const ia = t => novaMsg(c, { de: 'ia', texto: t, hora: horaAgora() });
+  if (tri.nivel === 'Emergência') {
+    if (db.config.avisoEmergencia) db.envios.unshift({ id: uid('m'), quando: new Date().toISOString(), gatilho: 'Aviso de emergência', para: 'Grupo da empresa: ' + db.empresa.grupoWhats, texto: `Emergência · ${nomeCondo(c.condoId)} · ${c.contato}: ${texto}`, condoId: c.condoId });
+    ia('Entendi, é uma emergência. Já avisei a equipe agora e alguém vai falar com você em instantes. Se houver risco a pessoas, ligue 193.');
+    c.fila = 'Pendentes'; toast('Pode deixar. Já avisei a equipe no grupo da empresa.');
+    return;
+  }
+  if (!iaOn) { if (foraDoHorario()) ia(db.config.foraHorario); c.fila = c.fila === 'Grupos' || c.fila === 'Fornecedores' ? c.fila : 'Pendentes'; return; }
+  if (c.msgs.filter(m => m.de !== 'morador').length === 0 && db.config.boasVindas) ia(saudacao());
+  const r = buscarBase(texto);
+  if (r) { ia(r.resposta); c.fila = 'IA'; c.fonte = r.fonte; }
+  else {
+    db.paraRevisar.unshift({ id: uid('r'), pergunta: texto, condoId: c.condoId, quando: hojeIso() });
+    ia(foraDoHorario() ? db.config.foraHorario : 'Vou passar sua mensagem para a equipe, que responde em breve.');
+    c.fila = 'Pendentes';
+  }
+}
+
+rotas.whatsapp = () => {
+  arquivarParadas();
+  const L = doCondo(db.conversas).filter(c => (!wa.unidade || semAcento(c.unidade || '').includes(semAcento(wa.unidade))) && (!wa.grav || c.gravidade === wa.grav) && (!wa.naoLidas || !c.lida) && (!wa.semResposta || !c.msgs.some(m => m.de !== 'morador')));
+  const lista = L.filter(c => naFila(c, wa.fila) && naAba(c, wa.aba)).sort((a, b) => (b.gravidade === 'Emergência') - (a.gravidade === 'Emergência') || String(b.ultimaEm).localeCompare(String(a.ultimaEm)));
+  const c = db.conversas.find(x => x.id === wa.conv);
+  if (c && !c.lida) { c.lida = true; salvar(); }
+  depois(() => { const m = $('.wa .msgs'); if (m) m.scrollTop = m.scrollHeight; });
+  return `<div class="row mb"><h1 style="margin:0">Conversas</h1>${tag(db.config.iaLigada ? 'Sindi atendendo' : 'Sindi pausada', db.config.iaLigada ? 'roxo' : '')}
+    ${tag('WhatsApp conectado · demonstração', 'verde')}<span class="spacer"></span>
+    <button class="btn" data-act="waStats">Estatísticas</button><button class="btn" data-act="novaConversa" title="Iniciar uma conversa">+ Conversa</button><button class="btn ia" data-act="simular">Simular mensagem de morador</button></div>
+  <div class="card mb row small" style="padding:10px 14px"><input placeholder="Unidade" value="${esc(wa.unidade)}" data-chg="waFiltro" data-arg="unidade" style="width:120px">
+    <select data-chg="waFiltro" data-arg="grav" style="width:auto"><option value="">Qualquer gravidade</option>${['Emergência', 'Demanda', 'Dúvida'].map(g => `<option ${g === wa.grav ? 'selected' : ''}>${g}</option>`).join('')}</select>
+    <label class="chk"><input type="checkbox" data-chg="waFiltro" data-arg="naoLidas" ${wa.naoLidas ? 'checked' : ''}> Só não lidas</label><label class="chk"><input type="checkbox" data-chg="waFiltro" data-arg="semResposta" ${wa.semResposta ? 'checked' : ''}> Só sem resposta</label>
+    <span class="spacer"></span>${ABAS_WA.map(a => `<button class="btn sm ${a === wa.aba ? 'on' : ''}" data-act="waAba" data-arg="${a}">${a} <b>${L.filter(c => naFila(c, wa.fila) && naAba(c, a)).length}</b></button>`).join('')}</div>
+  <div class="wa">
+    <div class="filas">${FILAS.map(([k, t]) => { if (k === 'sep') return `<div class="small muted" style="padding:10px 10px 4px;text-transform:uppercase;letter-spacing:1px">${t}</div>`; const n = L.filter(x => naFila(x, k)).length; const nl = L.filter(x => naFila(x, k) && !x.lida).length; return `<button class="${k === wa.fila ? 'on' : ''}" data-act="waFila" data-arg="${k}"><span>${t}</span><span>${nl ? tag(nl, 'vermelho') : `<span class="small muted">${n}</span>`}</span></button>`; }).join('')}</div>
+    <div class="lista">${lista.map(x => `<div class="conv ${x.id === wa.conv ? 'on' : ''}" data-act="waAbrir" data-arg="${x.id}">
+        <div class="row"><b style="flex:1">${esc(x.contato)}</b>${!x.lida ? '<span style="width:8px;height:8px;border-radius:50%;background:var(--verde)"></span>' : ''}</div>
+        <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.msgs.at(-1)?.texto || '')}</div>
+        <div class="row small mt" style="margin-top:4px">${tag(x.gravidade, corGrav(x.gravidade))}${x.cadastroPendente ? tag('Aprovar cadastro', 'laranja') : ''}${x.travada ? tag('Travada', 'vermelho') : ''}${grupoBloqueado(x) ? tag('Grupo sem classificação') : ''}<span class="muted">${esc(nomeCondo(x.condoId))}</span></div></div>`).join('') || '<div class="empty">Nenhuma conversa nesta fila.</div>'}</div>
+    <div class="chat">${c ? `
+      <div class="row" style="padding:10px 14px;background:#fff;border-bottom:1px solid var(--linha)"><div style="flex:1"><b>${esc(c.contato)}</b><div class="small muted">${esc(nomeCondo(c.condoId))}${c.unidade ? ' · unidade ' + esc(c.unidade) : ''} · ${c.responsavel ? 'com ' + esc(nomeUser(c.responsavel)) : 'sem responsável'}</div></div>
+        ${tag(c.gravidade, corGrav(c.gravidade))}${c.cadastroPendente ? `<button class="btn sm ok" data-act="aprovarCadastro" data-arg="${c.id}">Aprovar cadastro (unidade ${esc(c.cadastroPendente)})</button><button class="btn sm" data-act="recusarCadastro" data-arg="${c.id}">Recusar</button>` : ''}
+        ${c.atividadeId ? `<button class="btn sm" data-go="#/atividade/${c.atividadeId}">Ver atividade</button>` : `<button class="btn sm" data-act="waAtividade" data-arg="${c.id}">Gerar atividade</button>`}
+        ${c.status !== 'Encerrada' ? `<button class="btn sm" data-act="waAssumir" data-arg="${c.id}">Assumir</button><button class="btn sm" data-act="waEncerrar" data-arg="${c.id}">Encerrar</button>` : `<button class="btn sm" data-act="waReabrir" data-arg="${c.id}">Reabrir</button>`}</div>
+      <div class="msgs">${c.msgs.map(m => `<div class="msg ${m.de === 'equipe' ? 'eu' : m.de === 'ia' ? 'ia' : ''}">${m.de === 'ia' ? '<div class="small" style="font-weight:800">Sindi</div>' : m.de === 'equipe' ? `<div class="small muted">${esc(nomeUser(m.autor || db.ui.userId))}</div>` : ''}${esc(m.texto)}<div class="q">${esc(m.hora)}</div></div>`).join('')}
+        ${c.fonte ? `<p class="small muted" style="text-align:right">Fonte da Sindi: ${esc(c.fonte)}</p>` : ''}</div>
+      ${grupoBloqueado(c) ? `<div class="comp" style="justify-content:center"><span class="small">Este grupo ainda não foi classificado. As conversas dele ficam bloqueadas até lá.</span><button class="btn sm pri" data-act="irGrupos">Classificar agora</button></div>` : `<div class="comp"><input id="waTexto" placeholder="Responder como equipe…"><button class="btn pri" data-act="waEnviar" data-arg="${c.id}">Enviar</button>
+        <button class="btn" data-act="waMorador" data-arg="${c.id}" title="Simular a próxima mensagem do morador">${ic('desfazer', 16)} Morador responde</button></div>`}`
+    : `<div class="empty" style="margin:auto"><img src="img/sindi-padrao.png" alt="" style="height:90px"><br>Selecione uma conversa para atender ou acompanhar.<div class="grid g4 mt">${['Minhas', 'Em andamento', 'Pendentes', 'IA'].map(k => `<div class="card"><b style="font-size:20px">${L.filter(x => naFila(x, k)).length}</b><div class="small muted">${k === 'IA' ? 'Com a Sindi' : k}</div></div>`).join('')}</div></div>`}</div>
+  </div>`;
+};
+acoes.waFila = f => { wa.fila = f; wa.conv = ''; render(); };
+acoes.waAbrir = id => { wa.conv = id; render(); };
+acoes.waFiltro = (k, el) => { wa[k] = el.type === 'checkbox' ? el.checked : el.value; render(); };
+acoes.waAba = a => { wa.aba = a; wa.conv = ''; render(); };
+acoes.irGrupos = () => { abaWC = 'grupos'; location.hash = '#/whatsapp-config'; };
+acoes.aprovarCadastro = id => { const c = db.conversas.find(x => x.id === id); c.unidade = c.cadastroPendente; c.contato = c.contato.replace(/ \(.*\)$/, '') + ` (${c.unidade})`; delete c.cadastroPendente; novaMsg(c, { de: 'equipe', autor: db.ui.userId, texto: `Pronto, seu cadastro na unidade ${c.unidade} foi aprovado.`, hora: horaAgora() }); salvar(); render(); toast('Cadastro aprovado.'); };
+acoes.recusarCadastro = id => { const c = db.conversas.find(x => x.id === id); delete c.cadastroPendente; salvar(); render(); toast('Cadastro recusado. A conversa continua com a equipe.'); };
+acoes.novaConversa = () => formulario({ titulo: 'Iniciar conversa', textoSalvar: 'Enviar', campos: [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true, padrao: db.ui.condo }, { k: 'tipo', rotulo: 'Com quem', tipo: 'select', opcoes: ['Morador', 'Fornecedor'], semVazio: true },
+  { k: 'contato', rotulo: 'Nome', obrig: true }, { k: 'unidade', rotulo: 'Unidade (morador)' }, { k: 'texto', rotulo: 'Mensagem', tipo: 'textarea', obrig: true }],
+  aoSalvar: d => { const c = { id: uid('w'), condoId: d.condoId, contato: d.contato + (d.unidade ? ` (${d.unidade})` : ''), unidade: d.unidade, tipo: d.tipo, fila: d.tipo === 'Fornecedor' ? 'Fornecedores' : 'Em andamento', gravidade: 'Demanda', status: 'Aberta', lida: true, responsavel: db.ui.userId, msgs: [] };
+    novaMsg(c, { de: 'equipe', autor: db.ui.userId, texto: assinar(d.texto), hora: horaAgora() }); db.conversas.unshift(c); wa.fila = 'Todas'; wa.aba = 'Todas'; wa.conv = c.id; } });
+const assinar = t => db.config.assinatura ? `*${nomeUser(db.ui.userId).split(' ')[0]}:* ${t}` : t;
+function saudacao() {
+  const c = db.config; let t = c.boasVindas;
+  if (c.assistDizer && !/assistente/i.test(t)) t += c.assistGenero === 'Masculino' ? ' Sou o assistente virtual do condomínio.' : c.assistGenero === 'Neutro' ? ' Sou a assistência virtual do condomínio.' : ' Sou a assistente virtual do condomínio.';
+  if (!c.assistVoce) t = t.replace(/\bvocê\b/gi, 'o(a) senhor(a)');
+  return t;
+}
+acoes.waEnviar = id => { const t = $('#waTexto').value.trim(); if (!t) return; const c = db.conversas.find(x => x.id === id); novaMsg(c, { de: 'equipe', autor: db.ui.userId, texto: assinar(t), hora: horaAgora() }); if (!c.responsavel) c.responsavel = db.ui.userId; c.travada = false; if (c.fila === 'Pendentes' || c.fila === 'IA') c.fila = 'Em andamento'; salvar(); render(); };
+document.addEventListener('keydown', e => { if (e.target.id === 'waTexto' && e.key === 'Enter') { const b = $('[data-act="waEnviar"]'); b && b.click(); } if (e.target.id === 'sindiTexto' && e.key === 'Enter') acoes.sindiEnviar(); });
+acoes.waAssumir = id => { const c = db.conversas.find(x => x.id === id); c.responsavel = db.ui.userId; c.fila = c.fila === 'Fornecedores' || c.fila === 'Grupos' ? c.fila : 'Em andamento'; salvar(); render(); toast('Conversa assumida'); };
+acoes.waEncerrar = id => { const c = db.conversas.find(x => x.id === id); c.status = 'Encerrada'; c.encerradaPor = c.fila === 'IA' && !c.responsavel ? 'IA' : 'Equipe'; salvar(); wa.conv = ''; render(); toast('Conversa encerrada'); };
+acoes.waReabrir = id => { const c = db.conversas.find(x => x.id === id); c.status = 'Aberta'; c.encerradaPor = ''; c.ultimaEm = new Date().toISOString(); c.fila = c.tipo === 'Fornecedor' ? 'Fornecedores' : c.tipo === 'Grupo' ? 'Grupos' : c.tipo === 'Vistoria' ? 'Vistoria' : 'Em andamento'; salvar(); render(); };
+acoes.waAtividade = id => { const c = db.conversas.find(x => x.id === id); db.ui.textoNova = c.msgs.filter(m => m.de === 'morador').map(m => m.texto).join(' '); db.ui.condoNova = c.condoId; db.ui.origemNova = 'WhatsApp'; db.ui.conversaNova = c.id; salvar(); location.hash = '#/nova'; };
+acoes.waMorador = id => {
+  abrirModal({ titulo: 'Simular resposta do morador', corpo: `<textarea id="simTexto" placeholder="O que o morador escreve agora?"></textarea>`, rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSim">Enviar como morador</button>`,
+    aoAbrir: () => { $('#btnSim').onclick = () => { const t = $('#simTexto').value.trim(); if (!t) return; const c = db.conversas.find(x => x.id === id); novaMsg(c, { de: 'morador', texto: t, hora: horaAgora() }); if (c.status === 'Encerrada') { c.status = 'Aberta'; c.encerradaPor = ''; } if (!c.responsavel) atender(c, t); else c.lida = false; salvar(); fecharModal(); render(); }; } });
+};
+acoes.simular = () => formulario({ titulo: 'Simular mensagem de morador', textoSalvar: 'Enviar', campos: [
+  { k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true, padrao: db.ui.condo },
+  { k: 'contato', rotulo: 'Nome do contato', obrig: true, dica: 'Ex.: Marta' }, { k: 'unidade', rotulo: 'Unidade (vazio = contato não cadastrado)', dica: 'Ex.: 101' },
+  { k: 'texto', rotulo: 'Mensagem', tipo: 'textarea', obrig: true, dica: 'Ex.: Qual o horário da piscina? / Tem um vazamento no meu teto!' }],
+  aoSalvar: d => {
+    const c = { id: uid('w'), condoId: d.condoId, contato: d.contato + (d.unidade ? ` (${d.unidade})` : ''), unidade: d.unidade, tipo: 'Morador', ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: d.texto, hora: horaAgora() }] };
+    const m = !d.unidade && d.texto.match(/(?:moro|unidade|apto|apartamento)\s*(?:no|na|n[ºo°])?\s*([A-Z]?-?\d{2,4})/i); if (m) c.cadastroPendente = m[1];
+    db.conversas.unshift(c); atender(c, d.texto); wa.fila = 'Todas'; wa.aba = 'Todas'; wa.conv = c.id;
+  } });
+acoes.waStats = () => {
+  const L = doCondo(db.conversas);
+  const ia = L.filter(c => c.fila === 'IA' || c.encerradaPor === 'IA').length;
+  const n = (v, t) => `<div class="card"><b style="font-size:22px">${v}</b><div class="small muted">${t}</div></div>`;
+  abrirModal({ titulo: 'Estatísticas de atendimento', largo: true, corpo: `<div class="grid g4">${n(L.length, 'Total de conversas')}${n(ia + ` (${L.length ? Math.round(ia / L.length * 100) : 0}%)`, 'Resolvidas pela IA')}${n(L.length - ia, 'Com a equipe')}${n(L.filter(c => c.atividadeId).length, 'Geraram atividades')}
+    ${n((L.reduce((s, c) => s + c.msgs.length, 0) / (L.length || 1)).toFixed(1), 'Mensagens por conversa')}${n(L.filter(c => c.gravidade === 'Emergência').length, 'Emergências')}${n(L.filter(c => !aberta_(c)).length, 'Encerradas')}${n(db.paraRevisar.length, 'Perguntas sem resposta')}</div>
+    <h3 class="mt">Grupos</h3><div class="grid g4">${n(L.filter(c => c.tipo === 'Grupo').length, 'Grupos')}${n(L.filter(c => c.tipo === 'Grupo' && c.classificacao === 'Vistoria' || c.tipo === 'Vistoria').length, 'Grupos e conversas de vistoria')}${n(L.filter(c => c.tipo === 'Grupo').reduce((s, c) => s + c.msgs.length, 0), 'Mensagens nos grupos')}${n(L.filter(c => c.tipo === 'Grupo' && c.atividadeId).length, 'Grupos com atividades')}</div>
+    <div class="grid g3 mt"><div class="card"><h3>Por condomínio</h3>${barras(contar(L, c => nomeCondo(c.condoId)))}</div><div class="card"><h3>Por gravidade</h3>${barras(contar(L, c => c.gravidade))}</div><div class="card"><h3>Por tipo</h3>${barras(contar(L, c => c.tipo === 'Grupo' ? 'Grupo · ' + (c.classificacao || 'sem classificação') : c.tipo))}</div></div>` });
+};
+
+// ================= CONHECIMENTO DA IA =================
+let abaIA = 'sabe';
+rotas.ia = () => {
+  const antigos = db.baseIA.filter(k => diasAte(k.atualizado) < -180);
+  let corpo = '';
+  if (abaIA === 'sabe') corpo = tabela([{ t: 'Assunto', f: k => `<b>${esc(k.pergunta)}</b>` }, { t: 'Resposta', f: k => esc(k.resposta) }, { t: 'Atualizado', f: k => `<span class="${diasAte(k.atualizado) < -180 ? 'tag laranja' : ''}">${fmt(k.atualizado)}</span>` }],
+    db.baseIA, { attrs: k => `data-act="editarBase" data-arg="${k.id}"` });
+  if (abaIA === 'ensinar') corpo = ensinoWizard();
+  if (abaIA === 'saude') corpo = saudeBase();
+  if (abaIA === 'docs') corpo = `<p class="muted">Documentos que a Sindi pode usar e enviar quando o morador pede. Para liberar, marque "Usar com a Sindi" em <a href="#/documentos">Documentos</a>.</p>` +
+    tabela([{ t: 'Documento', f: d => esc(d.titulo) }, { t: 'Condomínio', f: d => esc(nomeCondo(d.condoId)) }, { t: 'Texto para a Sindi', f: d => d.texto ? tag('Sim', 'verde') : tag('Só o arquivo') }], db.documentos.filter(d => d.assistente));
+  if (abaIA === 'revisar') corpo = db.paraRevisar.length ? db.paraRevisar.map(r => `<div class="card mb row"><div style="flex:1"><b>“${esc(r.pergunta)}”</b><div class="small muted">${esc(nomeCondo(r.condoId))} · ${fmt(r.quando)}</div></div><button class="btn ia sm" data-act="responderRevisao" data-arg="${r.id}">Ensinar a resposta</button><button class="btn sm" data-act="descartarRevisao" data-arg="${r.id}">Descartar</button></div>`).join('') : '<div class="card empty">Nada para revisar. Quando a IA não souber responder, a pergunta aparece aqui.</div>';
+  if (abaIA === 'testar') corpo = `<div class="card" style="max-width:720px"><h3>Perguntar à Sindi</h3><div class="row"><input id="testeIA" placeholder="Ex.: Quero reclamar de barulho"><button class="btn ia" data-act="testarIA">Perguntar</button></div><div id="respIA" class="mt"></div></div>`;
+  return `<h1>O que a Sindi sabe</h1><p class="sub">Tudo o que ela usa para responder os moradores pelo WhatsApp.</p>
+  <div class="grid g3 mb"><div class="card"><b style="font-size:22px">${db.baseIA.length}</b><div class="muted">itens em uso</div></div><div class="card"><b style="font-size:22px">${antigos.length}</b><div class="muted">sem revisão há mais de 6 meses</div></div><div class="card"><b style="font-size:22px">${db.paraRevisar.length}</b><div class="muted">para revisar</div></div></div>
+  ${abas([['sabe', 'O que ela sabe'], ['saude', 'Saúde da base'], ['ensinar', 'Ensinar a Sindi'], ['docs', 'Documentos'], ['revisar', `Para revisar (${db.paraRevisar.length})`], ['testar', 'Perguntar à Sindi']], abaIA, 'abaIA')}${corpo}`;
+};
+acoes.abaIA = a => { abaIA = a; if (a === 'ensinar') ens.passo = 1; render(); };
+// saúde da base: o que está velho, repetido, curto demais ou sem palavras para ser encontrado
+function saudeBase() {
+  const B = db.baseIA; const n = B.length || 1;
+  const velhos = B.filter(k => diasAte(k.atualizado) < -180), semPal = B.filter(k => !(k.palavras || '').trim()), curtos = B.filter(k => k.resposta.length < 40);
+  const dup = B.filter((k, i) => B.some((o, j) => j !== i && semAcento(o.pergunta) === semAcento(k.pergunta)));
+  const nota = Math.max(0, Math.round(100 - (velhos.length + semPal.length + curtos.length + dup.length) / n * 50 - db.paraRevisar.length * 3));
+  const item = (t, L, dica) => `<div class="card mb"><div class="row"><b style="flex:1">${t}</b>${L.length ? tag(L.length, 'laranja') : tag('Tudo certo', 'verde')}</div><p class="small muted">${dica}</p>${L.map(k => `<div class="row small" style="padding:3px 0"><span style="flex:1">${esc(k.pergunta)}</span><button class="btn sm" data-act="editarBase" data-arg="${k.id}">Revisar</button></div>`).join('')}</div>`;
+  return `<div class="card mb row"><div style="font-size:42px;font-weight:700;color:var(--${nota >= 80 ? 'salvia' : nota >= 50 ? 'pessego' : 'telhado'})">${nota}</div><div style="flex:1"><b>Nota da base</b><div class="small muted">Quanto mais alta, mais a Sindi acerta sem chamar a equipe.</div></div>${db.paraRevisar.length ? `<button class="btn" data-act="abaIA" data-arg="revisar">${db.paraRevisar.length} pergunta(s) sem resposta</button>` : ''}</div>
+    ${item('Sem revisão há mais de 6 meses', velhos, 'Regras mudam: horários, valores e contatos.')}${item('Sem palavras de busca', semPal, 'Sem palavras, a Sindi demora a achar a resposta.')}${item('Respostas muito curtas', curtos, 'Uma resposta completa evita a segunda pergunta.')}${item('Assuntos repetidos', dup, 'Junte os dois para a Sindi não responder diferente.')}`;
+}
+// ensinar em 3 passos: de onde vem, o que a Sindi entendeu, conferir e ativar
+const ens = { passo: 1, origem: 'texto', texto: '', condoId: '', itens: [] };
+function ensinoWizard() {
+  const passos = ['De onde vem', 'O que a Sindi entendeu', 'Conferir e ativar'];
+  const topo = `<div class="row mb">${passos.map((p, i) => `<span class="tag ${ens.passo === i + 1 ? 'azul' : ens.passo > i + 1 ? 'verde' : ''}">${i + 1}. ${p}</span>`).join('')}</div>`;
+  if (ens.passo === 1) return topo + `<div class="card" style="max-width:760px"><h3>O que a Sindi precisa saber?</h3>
+    <div class="row mb"><label class="chk"><input type="radio" name="ensOrig" value="texto" data-chg="ensOrigem" ${ens.origem === 'texto' ? 'checked' : ''}> Escrever ou falar</label><label class="chk"><input type="radio" name="ensOrig" value="doc" data-chg="ensOrigem" ${ens.origem === 'doc' ? 'checked' : ''}> A partir de um documento</label></div>
+    <label class="f"><span>Condomínio (vazio = vale para todos)</span><select id="ensCondo"><option value="">Todos</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === ens.condoId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
+    ${ens.origem === 'doc' ? `<label class="f"><span>Documento</span><select id="ensDoc">${db.documentos.map(d => `<option value="${d.id}">${esc(d.titulo)} · ${esc(nomeCondo(d.condoId))}${d.texto ? '' : ' (sem texto)'}</option>`).join('')}</select></label><p class="small muted">A Sindi lê o texto do documento e separa cada regra num item.</p>`
+      : `<textarea id="ensinoTexto" style="min-height:140px" placeholder="Explica como explicaria para um colega novo. Ex.: No Jardim das Acácias, a academia abre das 6h às 23h e precisa de agendamento pelo app.">${esc(ens.texto)}</textarea><button class="btn mt" data-act="ditar" data-arg="ensinoTexto">Falar</button>`}
+    <div class="row mt"><span class="spacer"></span><button class="btn ia" data-act="ensAvancar">Montar com a Sindi</button></div></div>`;
+  if (ens.passo === 2) return topo + `<p class="muted">Separei em ${ens.itens.length} item(ns). Ajuste o que precisar.</p>${ens.itens.map((k, i) => `<div class="card mb"><div class="grid g2"><label class="f"><span>Assunto</span><input data-chg="ensItem" data-arg="${i}|pergunta" value="${esc(k.pergunta)}"></label><label class="f"><span>Palavras do morador</span><input data-chg="ensItem" data-arg="${i}|palavras" value="${esc(k.palavras)}"></label></div><label class="f"><span>Resposta</span><textarea data-chg="ensItem" data-arg="${i}|resposta">${esc(k.resposta)}</textarea></label><label class="chk"><input type="checkbox" data-chg="ensItem" data-arg="${i}|usar" ${k.usar ? 'checked' : ''}> Usar este item</label></div>`).join('')}
+    <div class="row"><button class="btn" data-act="ensVoltar">Voltar</button><span class="spacer"></span><button class="btn pri" data-act="ensAvancar">Conferir</button></div>`;
+  const L = ens.itens.filter(k => k.usar);
+  return topo + `<div class="card"><p>Vou passar a responder ${L.length} assunto(s)${ens.condoId ? ' no ' + esc(nomeCondo(ens.condoId)) : ' em todos os condomínios'}:</p><ul class="lista-predinho">${L.map(k => `<li><b>${esc(k.pergunta)}</b>: ${esc(k.resposta)}</li>`).join('')}</ul>
+    <div class="row mt"><button class="btn" data-act="ensVoltar">Voltar</button><span class="spacer"></span><button class="btn pri" data-act="ensAtivar" ${L.length ? '' : 'disabled'}>Pronto, ativar</button></div></div>`;
+}
+acoes.ensOrigem = (_, el) => { ens.origem = el.value; render(); };
+acoes.ensItem = (arg, el) => { const [i, k] = arg.split('|'); ens.itens[i][k] = el.type === 'checkbox' ? el.checked : el.value; };
+acoes.ensVoltar = () => { ens.passo--; render(); };
+acoes.ensAvancar = () => {
+  if (ens.passo === 1) {
+    ens.condoId = $('#ensCondo').value;
+    let t = '';
+    if (ens.origem === 'doc') { const d = db.documentos.find(x => x.id === $('#ensDoc').value); t = d?.texto || ''; if (!t) return toast('Esse documento ainda não tem texto. Cole o texto em Documentos primeiro.'); }
+    else { t = ens.texto = $('#ensinoTexto').value.trim(); if (!t) return toast('Me conta o que eu preciso saber.'); }
+    ens.itens = t.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 8).map(s => { const assunto = (s.split(/[:,]/)[0] || s).slice(0, 60); return { pergunta: assunto, palavras: palavrasChave(s), resposta: corrigir(s), usar: true }; });
+  }
+  ens.passo++; render();
+};
+acoes.ensAtivar = () => { const L = ens.itens.filter(k => k.usar); L.forEach(k => db.baseIA.unshift({ id: uid('k'), pergunta: k.pergunta, palavras: k.palavras, resposta: k.resposta, condoId: ens.condoId, atualizado: hojeIso() })); Object.assign(ens, { passo: 1, texto: '', itens: [] }); abaIA = 'sabe'; salvar(); render(); toast(`Aprendi ${L.length} assunto(s).`); };
+const CAMPOS_BASE = [{ k: 'pergunta', rotulo: 'Assunto', obrig: true }, { k: 'palavras', rotulo: 'Palavras que o morador costuma usar', dica: 'separe por espaço' }, { k: 'resposta', rotulo: 'Resposta da IA', tipo: 'textarea', obrig: true }];
+acoes.editarBase = id => { const k = db.baseIA.find(x => x.id === id); formulario({ titulo: 'Editar conhecimento', campos: CAMPOS_BASE, valores: k, aoSalvar: d => Object.assign(k, d, { atualizado: hojeIso() }) }); };
+acoes.responderRevisao = id => { const r = db.paraRevisar.find(x => x.id === id); formulario({ titulo: 'Ensinar a resposta', campos: CAMPOS_BASE, valores: { pergunta: r.pergunta.slice(0, 60), palavras: palavrasChave(r.pergunta) }, aoSalvar: d => { db.baseIA.unshift({ id: uid('k'), ...d, atualizado: hojeIso() }); db.paraRevisar = db.paraRevisar.filter(x => x.id !== id); } }); };
+acoes.descartarRevisao = id => { db.paraRevisar = db.paraRevisar.filter(x => x.id !== id); salvar(); render(); };
+acoes.testarIA = () => { const q = $('#testeIA').value; const tri = triar(q); const r = buscarBase(q); $('#respIA').innerHTML = `<p>${tag('Triagem: ' + tri.nivel, corGrav(tri.nivel))}</p>` + (r ? `<div class="msg ia">${esc(r.resposta)}</div><p class="small muted">Fonte: ${esc(r.fonte)}</p>` : `<p class="muted">A IA não sabe responder isso ainda: a conversa iria para a equipe e a pergunta entraria em "Para revisar".</p>`); };
+
+// ================= MENSAGENS AUTOMÁTICAS =================
+const EVENTOS = ['Atividade criada', 'Atividade atribuída', 'Atividade criada com fornecedor', 'Atividade finalizada', 'Atividade compartilhada finalizada', 'Manutenção finalizada', 'Obra finalizada', 'Atividade reaberta', 'Orçamento solicitado', 'Orçamento aprovado'];
+rotas.gatilhos = () => `<div class="row"><div><h1>Mensagens automáticas</h1><p class="sub">Quando algo acontece no sistema, uma mensagem sai sozinha pelo WhatsApp.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoGatilho">+ Novo gatilho</button></div>
+  ${['Atividades', 'Orçamentos', 'Personalizados'].map(g => { const L = db.gatilhos.filter(x => (x.grupo || 'Personalizados') === g); return L.length ? `<h3 class="mt">${g}</h3><div class="grid g2">${L.map(x => `<div class="card row"><div style="flex:1"><b>${esc(x.nome)}</b><div class="small muted">Quando: ${esc(x.evento)} · Para: ${esc(x.para)}${x.condoId ? ' · só ' + esc(nomeCondo(x.condoId)) : ''}${x.prioridade ? ' · só prioridade ' + esc(x.prioridade) : ''}</div>${x.mensagem ? `<div class="small mt">“${esc(x.mensagem)}”</div>` : ''}<a href="#" class="small" data-act="editarGatilho" data-arg="${x.id}">Editar</a></div><label class="chk"><input type="checkbox" data-chg="togGatilho" data-arg="${x.id}" ${x.ativo ? 'checked' : ''}> ${x.ativo ? 'Ligado' : 'Desligado'}</label></div>`).join('')}</div>` : ''; }).join('')}
+  <h3 class="mt">Histórico de envios</h3>${tabela([{ t: 'Quando', f: m => new Date(m.quando).toLocaleString('pt-BR') }, { t: 'Gatilho', f: m => esc(m.gatilho) }, { t: 'Para', f: m => esc(m.para) }, { t: 'Mensagem', f: m => esc(m.texto) }], doCondo(db.envios).slice(0, 50), { vazio: 'Nenhuma mensagem automática enviada ainda. Ligue um gatilho e crie ou finalize uma atividade.' })}`;
+acoes.togGatilho = (id, el) => { db.gatilhos.find(x => x.id === id).ativo = el.checked; salvar(); render(); };
+const CAMPOS_GATILHO = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'evento', rotulo: 'Quando', tipo: 'select', opcoes: EVENTOS, obrig: true }, { k: 'para', rotulo: 'Enviar para', tipo: 'select', opcoes: ['Responsável', 'Fornecedor', 'Morador solicitante', 'Condôminos', 'Síndico', 'Grupo da empresa', 'Quem abriu'], obrig: true },
+  { k: 'condoId', rotulo: 'Só neste condomínio (vazio = todos)', tipo: 'select', opcoes: optCondos }, { k: 'prioridade', rotulo: 'Só com esta prioridade (vazio = todas)', tipo: 'select', opcoes: ['Baixa', 'Normal', 'Alta', 'Urgente'] },
+  { k: 'mensagem', rotulo: 'Mensagem (vazio = resumo automático)', tipo: 'textarea', inteiro: true, dica: 'Variáveis: ' + VARIAVEIS.join(' ') }];
+acoes.novoGatilho = () => formulario({ titulo: 'Novo gatilho', largo: true, campos: CAMPOS_GATILHO, aoSalvar: d => { db.gatilhos.push({ id: uid('g'), grupo: 'Personalizados', ativo: true, ...d }); } });
+acoes.editarGatilho = id => { const g = db.gatilhos.find(x => x.id === id); formulario({ titulo: 'Editar gatilho', largo: true, campos: CAMPOS_GATILHO, valores: g, aoSalvar: d => Object.assign(g, d) }); };
+
+// ================= VISTORIA GUIADA =================
+rotas.vistorias = () => {
+  db.modelosVistoria = db.modelosVistoria || [];
+  return `<div class="row"><div><h1>Vistoria guiada</h1><p class="sub">Modelos de vistoria com checklist. O zelador pode começar pelo comando no WhatsApp.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoModelo">+ Novo modelo</button></div>
+  ${tabela([{ t: 'Nome', f: m => `<b>${esc(m.nome)}</b>${m.padrao ? ' ' + tag('Padrão', 'azul') : ''}` }, { t: 'Categoria', f: m => esc(m.categoria || '—') }, { t: 'Condomínio', f: m => esc(m.condoId ? nomeCondo(m.condoId) : 'Todos') }, { t: 'Comando no WhatsApp', f: m => `<code>${esc(m.comando)}</code>` }, { t: 'Itens', f: m => m.itens.split('\n').filter(Boolean).length },
+    { t: 'Situação', f: m => tag(m.ativo === false ? 'Inativo' : 'Ativo', m.ativo === false ? '' : 'verde') }, { t: '', f: m => `<button class="btn sm" data-act="editarModelo" data-arg="${m.id}">Editar</button>${m.ativo === false ? '' : `<button class="btn sm" data-act="usarModelo" data-arg="${m.id}">Iniciar vistoria</button>`}` }],
+    db.modelosVistoria, { vazio: 'Nenhum modelo cadastrado. Crie um modelo (ex.: Ronda da portaria) com os itens a conferir.' })}`;
+};
+const CAMPOS_MODELO = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'categoria', rotulo: 'Categoria', tipo: 'select', opcoes: () => cats() }, { k: 'condoId', rotulo: 'Condomínio (vazio = todos)', tipo: 'select', opcoes: optCondos }, { k: 'comando', rotulo: 'Comando no WhatsApp', dica: '/ronda' },
+  { k: 'padrao', rotulo: 'Modelo padrão', tipo: 'check' }, { k: 'ativo', rotulo: 'Ativo', tipo: 'check', padrao: true }, { k: 'itens', rotulo: 'Itens do checklist (um por linha)', tipo: 'textarea', obrig: true, inteiro: true }];
+acoes.novoModelo = () => formulario({ titulo: 'Novo modelo de vistoria', largo: true, campos: CAMPOS_MODELO, valores: { ativo: true }, aoSalvar: d => { db.modelosVistoria.push({ id: uid('v'), ...d }); } });
+acoes.editarModelo = id => { const m = db.modelosVistoria.find(x => x.id === id); formulario({ titulo: 'Editar modelo', largo: true, campos: CAMPOS_MODELO, valores: m, aoSalvar: d => Object.assign(m, d) }); };
+acoes.usarModelo = id => { const m = db.modelosVistoria.find(x => x.id === id); formulario({ titulo: 'Iniciar: ' + m.nome, campos: [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true, padrao: m.condoId || db.ui.condo }],
+  aoSalvar: d => { const a = criarAtividade({ condoId: d.condoId, tipo: 'Vistoria', categoria: m.categoria || 'Áreas comuns', assunto: m.nome, prioridade: 'Normal', responsavel: db.ui.userId, prazo: hojeIso(), checklist: m.itens.split('\n').filter(Boolean).map(texto => ({ texto, ok: false })) }); setTimeout(() => location.hash = '#/atividade/' + a.id); } }); };
+
+// ================= CONFIGURAÇÕES DO WHATSAPP =================
+let abaWC = 'conexao';
+rotas['whatsapp-config'] = () => {
+  const c = db.config; let corpo = '';
+  const tog = (k, t, d) => `<div class="card mb row"><div style="flex:1"><b>${t}</b><div class="small muted">${d}</div></div><label class="chk"><input type="checkbox" data-chg="togConfig" data-arg="${k}" ${c[k] ? 'checked' : ''}> ${c[k] ? 'Ligado' : 'Desligado'}</label></div>`;
+  if (abaWC === 'conexao') corpo = `<div class="card mb row"><div style="flex:1"><h3>WhatsApp da empresa</h3><p class="small muted">Em modo demonstração: as conversas são simuladas em <a href="#/whatsapp">Conversas</a> e as mensagens automáticas ficam no histórico. Para ligar de verdade, é preciso a API oficial do WhatsApp (Meta) ou um provedor parceiro num servidor.</p></div>${tag('Conectado · demonstração', 'verde')}</div>
+    <div class="card mb"><h3>Mandar uma mensagem de teste</h3><div class="row"><input id="cfgTesteNum" placeholder="Para quem (nome ou número)" style="max-width:260px"><input id="cfgTesteMsg" value="Oi! Aqui é a Sindi, testando a conexão." style="flex:1"><button class="btn pri" data-act="msgTeste">Enviar teste</button></div></div>
+    <div class="card"><h3>Primeiros passos</h3><ul class="lista-predinho"><li>Classifique os grupos em <a href="#" data-act="abaWC" data-arg="grupos">Grupos</a>: grupo sem classificação fica bloqueado.</li><li>Ensine a Sindi em <a href="#/ia">O que a Sindi sabe</a>.</li><li>Defina o horário da equipe e a triagem.</li><li>Ligue as mensagens automáticas que quiser.</li></ul><button class="btn mt" data-act="tourWA">Fazer o tour</button></div>`;
+  if (abaWC === 'grupos') { const G = db.conversas.filter(x => x.tipo === 'Grupo'); corpo = `<p class="muted">Cada grupo precisa de uma classificação para a Sindi saber como agir. Enquanto não tiver, as conversas dele ficam bloqueadas.</p>` +
+    tabela([{ t: 'Grupo', f: x => `<b>${esc(x.contato)}</b>` }, { t: 'Condomínio', f: x => esc(nomeCondo(x.condoId)) }, { t: 'Classificação', f: x => `<select data-chg="classGrupo" data-arg="${x.id}" style="width:auto"><option value="">Sem classificação (bloqueado)</option>${['Moradores', 'Equipe interna', 'Fornecedores', 'Conselho', 'Vistoria'].map(o => `<option ${o === x.classificacao ? 'selected' : ''}>${o}</option>`).join('')}</select>` }, { t: 'Situação', f: x => x.classificacao ? tag('Liberado', 'verde') : tag('Bloqueado', 'vermelho') }], G, { vazio: 'Nenhum grupo encontrado.' }); }
+  if (abaWC === 'identidade') corpo = `<div class="card mb"><label class="f"><span>Mensagem de boas-vindas</span><textarea id="cfgBoas">${esc(c.boasVindas)}</textarea></label><button class="btn pri" data-act="salvarTexto" data-arg="boasVindas|cfgBoas">Salvar</button></div>` + tog('assinatura', 'Assinar as mensagens da equipe', 'O nome de quem respondeu vai em negrito no começo da mensagem.');
+  if (abaWC === 'atendimento') corpo = tog('iaSoCadastrados', 'Atender só moradores já cadastrados', 'Ligado, contatos sem unidade vão direto para a equipe.') + tog('avisoEmergencia', 'Avisar a equipe quando houver emergência', 'O aviso vai para o grupo da empresa com condomínio, contato e situação. Em emergência a Sindi avisa mesmo pausada.');
+  if (abaWC === 'horario') corpo = tog('horarioAtivo', 'Ativar o horário de atendimento da equipe', 'Fora destes horários, o morador recebe o aviso abaixo. Dia sem horário = sem atendimento.') +
+    `<div class="card mb"><label class="f" style="max-width:320px"><span>Fuso horário</span><select data-chg="cfgCampo" data-arg="fuso">${['America/Sao_Paulo', 'America/Manaus', 'America/Cuiaba', 'America/Belem', 'America/Fortaleza', 'America/Recife', 'America/Rio_Branco', 'America/Noronha'].map(f => `<option ${f === c.fuso ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+    ${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="row" style="padding:5px 0;border-bottom:1px solid var(--linha)"><b style="width:90px">${['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][d]}</b><input type="time" value="${c.agenda[d][0]}" data-chg="cfgHora" data-arg="${d}|0" style="width:auto"><span class="muted">às</span><input type="time" value="${c.agenda[d][1]}" data-chg="cfgHora" data-arg="${d}|1" style="width:auto">${c.agenda[d][0] ? '' : tag('Sem atendimento')}</div>`).join('')}</div>
+    <div class="card"><label class="f"><span>Mensagem fora do horário</span><textarea id="cfgFora">${esc(c.foraHorario)}</textarea></label><button class="btn pri" data-act="salvarTexto" data-arg="foraHorario|cfgFora">Salvar</button></div>`;
+  if (abaWC === 'ajustes') corpo = `<div class="card mb row"><div style="flex:1"><b>Arquivar conversas paradas</b><div class="small muted">Sem nada pendente para a equipe, a conversa vai para "Encerradas por inatividade" depois deste tempo. Um dia antes, aparece em "Prestes a encerrar".</div></div><input type="number" min="1" value="${c.arquivarDias}" data-chg="cfgNum" data-arg="arquivarDias" style="width:80px"><span>dias</span></div>
+    <div class="card row"><div style="flex:1"><b>Conversa travada</b><div class="small muted">Se a Sindi ou a equipe não responder neste tempo, a conversa volta para "Pendentes" e avisa o responsável.</div></div><input type="number" min="5" value="${c.travadaMin}" data-chg="cfgNum" data-arg="travadaMin" style="width:80px"><span>minutos</span></div>`;
+  if (abaWC === 'porcondo') corpo = `<div class="card">${db.condominios.map(x => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><span style="flex:1">${esc(x.nome)}</span><label class="chk"><input type="checkbox" data-chg="togIaCondo" data-arg="${x.id}" ${c.iaPorCondo[x.id] !== false ? 'checked' : ''}> IA ${c.iaPorCondo[x.id] !== false ? 'ligada' : 'desligada'}</label></div>`).join('')}</div>`;
+  if (abaWC === 'triagem') corpo = `<div class="card mb"><p>A triagem classifica cada conversa: <b>Emergência</b> (vai para a frente da fila e avisa a equipe), <b>Demanda</b> (pedido que precisa de acompanhamento) e <b>Dúvida</b> (resposta simples).</p></div>` +
+    tabela([{ t: 'Assunto', f: x => `<b>${esc(x.assunto)}</b>` }, { t: 'Palavras', f: x => esc(x.palavras) }, { t: 'Nível', f: x => tag(x.nivel, corGrav(x.nivel)) }, { t: 'Prazo de resposta', f: x => x.prazoHoras ? x.prazoHoras + 'h' : '—' }, { t: '', f: (x) => `<button class="btn sm danger" data-act="delTriagem" data-arg="${esc(x.assunto)}">Remover</button>` }], db.triagem) + `<button class="btn pri mt" data-act="novaTriagem">+ Novo assunto</button>`;
+  if (abaWC === 'assistente') corpo = tog('iaLigada', 'A Sindi atende primeiro', 'Ela responde toda conversa nova e passa para a equipe quando precisa.') +
+    `<div class="card mb row"><div style="flex:1"><b>Gênero da assistente</b><div class="small muted">Muda como ela se apresenta.</div></div><select data-chg="cfgCampo" data-arg="assistGenero" style="width:auto">${['Feminino', 'Masculino', 'Neutro'].map(g => `<option ${g === c.assistGenero ? 'selected' : ''}>${g}</option>`).join('')}</select></div>` +
+    tog('assistVoce', 'Tratar o morador por "você"', 'Desligado, ela usa "o(a) senhor(a)".') + tog('assistDizer', 'Dizer que é uma assistente virtual', 'Ligado, ela se apresenta como assistente na primeira mensagem.') +
+    `<div class="card"><b>Prévia da primeira mensagem</b><div class="msg ia mt" style="max-width:520px">${esc(saudacao())}</div></div>`;
+  return `<h1>Configurações do WhatsApp</h1><p class="sub">Conexão, grupos, o jeito da Sindi, atendimento, horário, ajustes por condomínio e triagem.</p>
+  ${abas([['conexao', 'Conexão'], ['grupos', 'Grupos'], ['identidade', 'Jeito da Sindi'], ['atendimento', 'Atendimento'], ['horario', 'Horário da equipe'], ['porcondo', 'Sindi por condomínio'], ['triagem', 'Triagem'], ['ajustes', 'Ajustes avançados'], ['assistente', 'Sindi']], abaWC, 'abaWC')}${corpo}`;
+};
+acoes.cfgCampo = (k, el) => { db.config[k] = el.value; salvar(); render(); };
+acoes.cfgNum = (k, el) => { db.config[k] = Math.max(1, Number(el.value || 1)); salvar(); toast('Salvo'); };
+acoes.cfgHora = (arg, el) => { const [d, i] = arg.split('|'); db.config.agenda[d][i] = el.value; salvar(); render(); };
+acoes.classGrupo = (id, el) => { db.conversas.find(x => x.id === id).classificacao = el.value; salvar(); render(); toast(el.value ? 'Grupo liberado.' : 'Grupo bloqueado.'); };
+acoes.msgTeste = () => { const p = $('#cfgTesteNum').value.trim(); if (!p) return toast('Para quem vai o teste?'); db.envios.unshift({ id: uid('m'), quando: new Date().toISOString(), gatilho: 'Mensagem de teste', para: p, texto: $('#cfgTesteMsg').value, condoId: '' }); salvar(); toast('Teste registrado no histórico de envios.'); };
+acoes.tourWA = () => { const passos = [['Conversas', 'Aqui chegam as mensagens. As filas separam o que é seu, o que está pendente e o que a Sindi já resolveu.'], ['Triagem', 'Cada mensagem vira Emergência, Demanda ou Dúvida. Emergência vai para a frente e avisa o grupo da empresa.'], ['O que a Sindi sabe', 'Quanto mais você ensina, mais ela responde sozinha.'], ['Mensagens automáticas', 'Avisos que saem sozinhos quando algo acontece no sistema.']]; let i = 0;
+  const mostrar = () => abrirModal({ titulo: `Tour · ${i + 1} de ${passos.length} · ${passos[i][0]}`, corpo: `<div class="row"><img src="img/sindi-acenando.png" alt="" style="height:90px"><p style="flex:1">${passos[i][1]}</p></div>`, rodape: `<button class="btn" data-fechar>Sair</button><button class="btn pri" id="btnTour">${i < passos.length - 1 ? 'Próximo' : 'Pronto'}</button>`, aoAbrir: () => { $('#btnTour').onclick = () => { if (++i < passos.length) mostrar(); else fecharModal(); }; } });
+  mostrar(); };
+acoes.abaWC = a => { abaWC = a; render(); };
+acoes.togConfig = (k, el) => { db.config[k] = el.checked; salvar(); render(); };
+acoes.togIaCondo = (id, el) => { db.config.iaPorCondo[id] = el.checked; salvar(); render(); };
+acoes.salvarTexto = arg => { const [k, el] = arg.split('|'); db.config[k] = $('#' + el).value; salvar(); toast('Salvo'); };
+acoes.novaTriagem = () => formulario({ titulo: 'Novo assunto de triagem', campos: [{ k: 'assunto', rotulo: 'Assunto', obrig: true }, { k: 'palavras', rotulo: 'Palavras que indicam o assunto', obrig: true }, { k: 'nivel', rotulo: 'Nível', tipo: 'select', opcoes: ['Emergência', 'Demanda', 'Dúvida'], semVazio: true }, { k: 'prazoHoras', rotulo: 'Prazo de resposta (horas)', tipo: 'number' }], aoSalvar: d => { db.triagem.push(d); } });
+acoes.delTriagem = a => { db.triagem = db.triagem.filter(x => x.assunto !== a); salvar(); render(); };
+
+// ================= SINDI (assistente do síndico) =================
+function abrirSindi() { $('#sindiPainel').classList.add('show'); document.body.classList.add('sindi-aberta'); desenharSindi(); setTimeout(() => $('#sindiTexto').focus(), 60); }
+acoes.sindi = () => $('#sindiPainel').classList.contains('show') ? acoes.sindiFechar() : abrirSindi();
+acoes.sindiFechar = () => { $('#sindiPainel').classList.remove('show'); document.body.classList.remove('sindi-aberta'); };
+acoes.sindiLimpar = () => { if (db.conversaSindi.length) db.historicoSindi.unshift({ quando: new Date().toISOString(), condoId: db.ui.condo, msgs: db.conversaSindi }); db.historicoSindi = db.historicoSindi.slice(0, 30); db.conversaSindi = []; salvar(); desenharSindi(); };
+acoes.sindiCondo = (_, el) => { db.ui.condo = el.value; salvar(); render(); desenharSindi(); };
+acoes.sindiHist = () => abrirModal({ titulo: 'Conversas anteriores com a Sindi', corpo: db.historicoSindi.length ? db.historicoSindi.map((h, i) => `<div class="card mb row"><div style="flex:1"><b>${esc(h.msgs[0]?.texto || '')}</b><div class="small muted">${new Date(h.quando).toLocaleString('pt-BR')} · ${esc(h.condoId ? nomeCondo(h.condoId) : 'Todos os condomínios')} · ${h.msgs.length} mensagens</div></div><button class="btn sm" data-act="sindiRetomar" data-arg="${i}">Abrir</button></div>`).join('') : '<p class="muted">Ainda não há conversas guardadas. Ao começar uma nova conversa, a anterior fica aqui.</p>' });
+acoes.sindiRetomar = i => { const h = db.historicoSindi.splice(Number(i), 1)[0]; if (db.conversaSindi.length) db.historicoSindi.unshift({ quando: new Date().toISOString(), condoId: db.ui.condo, msgs: db.conversaSindi }); db.conversaSindi = h.msgs; db.ui.condo = h.condoId || ''; salvar(); fecharModal(); render(); abrirSindi(); };
+acoes.sindiSug = t => { $('#sindiTexto').value = t; acoes.sindiEnviar(); };
+acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q) return; db.conversaSindi.push({ de: 'eu', texto: q }, { de: 'ia', ...responderSindi(q) }); salvar(); $('#sindiTexto').value = ''; desenharSindi(); };
+function desenharSindi() {
+  $('#sindiCondo').innerHTML = `<option value="">Todos os condomínios</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}`;
+  const sug = ['O que eu devo fazer hoje?', 'O que está atrasado?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Qual o horário da piscina?', 'Contratos que vencem'];
+  $('#sindiMsgs').innerHTML = db.conversaSindi.length ? db.conversaSindi.map(m => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${m.html}${m.fonte ? `<div class="q">Fonte: ${esc(m.fonte)}</div>` : ''}</div></div>`).join('')
+    : `<div style="text-align:center"><img src="img/sindi-acenando.png" alt="Sindi acenando" style="height:110px"></div><div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">Oi, ${esc(nomeUser(db.ui.userId).split(' ')[0])}! Eu sou a Sindi. Como está o prédio hoje? Pode perguntar de atividades, orçamentos, contatos e documentos. Eu mostro de onde tirei cada resposta.</div></div><div class="sug">${sug.map(s => `<button class="btn" data-act="sindiSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  $('#sindiMsgs').scrollTop = 1e6;
+}
+function responderSindi(q) {
+  const t = semAcento(q); const A = doCondo(db.atividades).filter(aberta);
+  const lista = (L, vazio) => L.length ? '<ul style="padding-left:18px;margin:6px 0">' + L.slice(0, 8).map(a => `<li><a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a> <span class="small muted">· ${esc(nomeCondo(a.condoId))} · ${fmt(a.prazo)}</span></li>`).join('') + '</ul>' + (L.length > 8 ? `<span class="small muted">…e mais ${L.length - 8}.</span>` : '') : vazio;
+  if (/fazer hoje|meu dia|hoje/.test(t)) { const L = A.filter(a => a.responsavel === db.ui.userId && a.prazo && diasAte(a.prazo) <= 0); return { html: `<b>Para hoje (atrasadas e vencendo):</b>${lista(L, '<p>Nada vencendo hoje para você. Fica tranquilo.</p>')}`, fonte: 'Atividades' }; }
+  if (/atrasad/.test(t)) return { html: `<b>${A.filter(atrasada).length} atividades atrasadas:</b>${lista(A.filter(atrasada), '<p>Nenhuma atrasada.</p>')}`, fonte: 'Atividades' };
+  if (/semana|vence|vencem|proxim/.test(t) && !/contrato|apolice|documento/.test(t)) { const L = A.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7); return { html: `<b>Vencem nos próximos 7 dias:</b>${lista(L, '<p>Nada vence esta semana.</p>')}`, fonte: 'Atividades' }; }
+  if (/orcamento/.test(t)) { const L = doCondo(db.orcamentos).filter(o => !['Aprovado', 'Cancelado'].includes(o.status)); return { html: L.length ? '<b>Orçamentos em aberto:</b><ul style="padding-left:18px">' + L.map(o => `<li><a href="#/orcamento/${o.id}">#${o.num} ${esc(o.titulo)}</a> · ${o.propostas.filter(p => p.valor > 0).length}/3 cotações</li>`).join('') + '</ul>' : 'Nenhum orçamento em aberto.', fonte: 'Orçamentos' }; }
+  if (/contrato|apolice|documento|seguro/.test(t)) { const L = doCondo(db.documentos).filter(d => d.vigencia).sort((a, b) => a.vigencia.localeCompare(b.vigencia)); return { html: '<b>Vigência dos documentos:</b><ul style="padding-left:18px">' + L.map(d => `<li>${esc(d.titulo)} · ${esc(nomeCondo(d.condoId))} · vence ${fmt(d.vigencia)} (${diasAte(d.vigencia)} dias)</li>`).join('') + '</ul>', fonte: 'Documentos' }; }
+  if (/telefone|contato|fornecedor|whats|email/.test(t)) {
+    const termos = t.split(/[^a-z0-9]+/).filter(w => w.length > 3 && !['telefone', 'contato', 'fornecedor', 'whats', 'email', 'qual'].includes(w));
+    const f = db.fornecedores.find(f => { const alvo = semAcento(f.servicos + ' ' + f.nome); return termos.some(w => alvo.includes(w)); });
+    if (f) return { html: `<b>${esc(f.nome)}</b> (${esc(f.servicos)})<br>Contato: ${esc(f.contato)} · ${esc(f.celular)}<br>${esc(f.email)}`, fonte: 'Fornecedores' };
+  }
+  if (/relatorio|manutenc/.test(t)) { const L = doCondo(db.atividades).filter(a => a.tipo.startsWith('Manutenção')); return { html: `<b>${L.length} manutenções</b> (${L.filter(a => a.status === 'Resolvido').length} concluídas, ${L.filter(atrasada).length} atrasadas):${lista(L, '')}`, fonte: 'Atividades · tipo Manutenção' }; }
+  const r = buscarBase(q); if (r) return { html: esc(r.resposta), fonte: r.fonte };
+  const L = doCondo(db.atividades).filter(a => semAcento(a.assunto + ' ' + a.descricao).split(/\s+/).some(w => w.length > 4 && t.includes(w)));
+  if (L.length) return { html: `<b>Encontrei estas atividades:</b>${lista(L, '')}`, fonte: 'Busca em atividades' };
+  return { html: 'Essa eu ainda não sei. Me pergunta de atividades atrasadas, do que vence na semana, de orçamentos, documentos ou do contato de um fornecedor?' };
+}
