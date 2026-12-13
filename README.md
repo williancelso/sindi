@@ -27,7 +27,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 
 ## O que ainda é simulado
 
-- Os dados ficam no navegador de cada pessoa (localStorage). Faça backup em Minha conta › Backup.
+- Com o banco ligado, a equipe entra por e-mail e vê os mesmos dados. Sem ele, os dados ficam no navegador de cada pessoa (faça backup em Minha conta › Backup).
 - O WhatsApp não está conectado: as mensagens são simuladas e os envios automáticos ficam registrados.
 - A IA funciona por regras e palavras-chave, sem servidor.
 
@@ -40,7 +40,8 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `img/` | Sindi (expressões, ícone e logotipo) e a cena do jardim, exportadas do brand book |
 | `icones.js` | Ícones da Sindi |
 | `experiencia.js` | Busca rápida, atalhos, boas-vindas e menu no celular |
-| `nuvem.js` | Dados online quando hospedada no Claude |
+| `config.js` | Endereço do banco da equipe (Supabase) |
+| `nuvem.js` | Dados da equipe online: Supabase no link público, banco do Claude na página do Claude |
 | `seed.js` | Dados de exemplo (fictícios) |
 | `core.js` | Dados, formulários, rotas e IA local |
 | `atividades.js` | Início, Painel e Atividades |

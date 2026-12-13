@@ -302,6 +302,13 @@ body.sindi-aberta .fab{display:none}
 .lista-ativ .it{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--linha);cursor:pointer}
 .lista-ativ .it:last-child{border-bottom:0}
 .lista-ativ .it:hover b{text-decoration:underline;text-decoration-color:var(--ceu);text-underline-offset:4px}
+/* entrada da equipe */
+.entrada{position:fixed;inset:0;z-index:95;background:var(--nuvem);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.entrada .cartao{width:min(520px,100%);background:var(--papel);border:1px solid var(--linha);border-radius:28px;overflow:hidden;box-shadow:var(--sombra-flutua);animation:sobe .4s var(--anda) both}
+.entrada .cena{display:block;width:100%;aspect-ratio:1400/549;object-fit:cover}
+.entrada .miolo{padding:26px 32px 30px}
+.entrada .btn.pri{width:100%;min-height:46px;margin-top:4px}
+.entrada #msgEntrada{min-height:1.6em;margin:14px 0 0;color:var(--suave)}
 #faixa{background:var(--pessego-claro);border-bottom:1px solid var(--pessego);padding:10px 40px;font-weight:600;font-size:14px}
 #abrindo{position:fixed;inset:0;z-index:90;background:var(--nuvem);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--suave);font-weight:700}
 #abrindo img{height:120px;animation:pulo 1.6s infinite ease-in-out}
