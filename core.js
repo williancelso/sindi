@@ -24,7 +24,9 @@ function completarDados() {
 }
 // o navegador pode recusar o armazenamento (aba anônima, página hospedada): nesse caso segue sem ele
 const guardado = { ler: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento local */ } } };
-function salvar() { guardado.gravar(CHAVE, JSON.stringify(db)); if (typeof sincronizar === 'function') sincronizar(); }
+// com login, o navegador guarda só o que é da pessoa: os dados da equipe ficam no banco
+function guardarLocal() { guardado.gravar(CHAVE, JSON.stringify(typeof soDaPessoa === 'function' ? soDaPessoa() : db)); }
+function salvar() { guardarLocal(); if (typeof sincronizar === 'function') sincronizar(); }
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

@@ -303,6 +303,8 @@ body.sindi-aberta .fab{display:none}
 .lista-ativ .it:last-child{border-bottom:0}
 .lista-ativ .it:hover b{text-decoration:underline;text-decoration-color:var(--ceu);text-underline-offset:4px}
 /* entrada da equipe */
+/* antes de entrar, o sistema não aparece nem recebe foco */
+body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pular{display:none}
 .entrada{position:fixed;inset:0;z-index:95;background:var(--nuvem);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
 .entrada .cartao{width:min(520px,100%);background:var(--papel);border:1px solid var(--linha);border-radius:28px;overflow:hidden;box-shadow:var(--sombra-flutua);animation:sobe .4s var(--anda) both}
 .entrada .cena{display:block;width:100%;aspect-ratio:1400/549;object-fit:cover}

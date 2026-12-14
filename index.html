@@ -63,9 +63,8 @@
   <script src="nuvem.js"></script>
   <script>
     carregar();
-    window.addEventListener('hashchange', () => { fecharModal(); render(); document.getElementById('content').scrollTop = 0; });
-    render();
-    comecarExperiencia();
+    window.addEventListener('hashchange', () => { if (fechado()) return; fecharModal(); render(); document.getElementById('content').scrollTop = 0; });
+    if (!fecharAteEntrar()) { render(); comecarExperiencia(); }
     conectarNuvem();
   </script>
 </body>

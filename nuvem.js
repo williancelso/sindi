@@ -1,17 +1,56 @@
-// Dados da equipe online.
-// Dois jeitos, o mesmo funcionamento: quem entra vê os mesmos condomínios, atividades e conversas,
+// Dados da equipe online, no banco Supabase (config.js).
+// Quem entra (link por e-mail, só para a equipe) vê os mesmos condomínios, atividades e conversas,
 // e as mudanças de um chegam na tela dos outros sozinhas.
-//  · No link público (GitHub Pages): banco Supabase, com entrada por e-mail só para a equipe (config.js).
-//  · Como página do Claude: banco do próprio Claude.
+//
+// Cada atividade, conversa, fornecedor, campo da configuração etc. é uma linha própria no banco
+// (tabela "registro"). O app manda só os campos que mudaram e o banco junta com o que já está lá.
+// Assim, duas pessoas mexendo ao mesmo tempo não apagam o trabalho uma da outra.
+//
 // O que é de cada pessoa (filtros, usuário escolhido, conversa com a Sindi) fica no navegador dela.
 // Sem banco configurado (abrindo o index.html no computador), tudo continua só no navegador.
+// Como página do Claude, o app usa os downloads e o ditado do Claude, sem banco.
 const HOSPEDADO = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const COM_LOGIN = !HOSPEDADO && typeof SUPABASE !== 'undefined' && !!SUPABASE.url;
 const PESSOAIS = new Set(['ui', 'conversaSindi', 'historicoSindi']);
-const nuvem = { tipo: '', gravar: null, enviados: {}, fila: Promise.resolve(), timer: 0, pendente: false, pronto: false, sb: null, email: '' };
+// em lista, cada item é um registro; o id dele vem daqui (o padrão é o campo "id")
+const ID_NA_LISTA = { lixeira: x => x.item && x.item.id, triagem: x => x.assunto };
+const nuvem = {
+  tipo: '', sb: null, email: '', pessoa: null, gravar: null,
+  pronto: false, pendente: false, timer: 0, fila: Promise.resolve(),
+  base: {},   // o que o banco tem, como este navegador viu por último: { tipo, v } ou { tipo, itens: { id: registro } }
+  ordem: {},  // posição de cada item nas listas: ordem[parte][id]
+  espera: null // mudanças que chegaram antes da primeira leitura terminar
+};
 let capDownloads = null, capDitado = null;
 
+// ---------- utilidades ----------
 // a mesma informação sempre vira o mesmo texto, mesmo que o banco mude a ordem dos campos
 const canonico = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(c => [c, x[c]])) : x);
+const iguais = (a, b) => canonico(a) === canonico(b);
+const copia = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const objeto = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const tipoDe = v => Array.isArray(v) ? 'lista' : objeto(v) ? 'mapa' : 'valor';
+// no banco, todo registro é um objeto: texto, número e lista vão embrulhados
+const embrulha = v => objeto(v) ? v : { $v: v };
+const desembrulha = d => objeto(d) && Object.keys(d).length === 1 && '$v' in d ? d.$v : d;
+const idNaLista = (parte, x) => { const f = ID_NA_LISTA[parte]; const id = objeto(x) ? (f ? f(x) : x.id) : undefined; return id === undefined || id === null ? '' : String(id); };
+// [id, registro] de cada item de uma parte, na ordem da tela
+// duas pessoas criando item ao mesmo tempo podem cair na mesma posição: aí desempata pelo id
+const antesNaLista = (o1, id1, o2, id2) => o1 < o2 || (o1 === o2 && id1 < id2);
+const registrosDe = (parte, v) => Array.isArray(v) ? v.map(x => [idNaLista(parte, x), embrulha(x)]) : Object.entries(v).map(([k, x]) => [k, embrulha(x)]);
+function diferenca(antes, agora) {
+  const dados = {}, removidas = [];
+  for (const k of Object.keys(agora)) if (!(k in antes) || !iguais(antes[k], agora[k])) dados[k] = agora[k];
+  for (const k of Object.keys(antes)) if (!(k in agora)) removidas.push(k);
+  return Object.keys(dados).length || removidas.length ? { dados, removidas } : null;
+}
+// o que fica no navegador quando há login: só o que é da pessoa
+function soDaPessoa() {
+  if (!COM_LOGIN) return db;
+  const fica = { versao: db.versao };
+  for (const k of PESSOAIS) if (db[k] !== undefined) fica[k] = db[k];
+  return fica;
+}
 
 // ---------- enviar o que mudou ----------
 function sincronizar() {
@@ -19,25 +58,112 @@ function sincronizar() {
   clearTimeout(nuvem.timer);
   nuvem.timer = setTimeout(enviarMudancas, 500);
 }
+// item novo numa lista ganha uma posição entre os vizinhos, sem mexer na posição dos outros
+function posicionarNovos(regs, ord) {
+  for (let i = 0; i < regs.length; i++) {
+    const id = regs[i][0]; if (!id || ord[id] !== undefined) continue;
+    let antes, depois;
+    for (let j = i - 1; j >= 0 && antes === undefined; j--) antes = ord[regs[j][0]];
+    for (let j = i + 1; j < regs.length && depois === undefined; j++) depois = ord[regs[j][0]];
+    ord[id] = antes === undefined ? (depois === undefined ? 0 : depois - 1) : depois === undefined ? antes + 1 : (antes + depois) / 2;
+  }
+}
 function enviarMudancas() {
-  for (const k of Object.keys(db)) {
-    if (PESSOAIS.has(k)) continue;
-    const c = canonico(db[k]);
-    if (c === nuvem.enviados[k]) continue;
-    nuvem.enviados[k] = c;
-    const valor = db[k];
-    nuvem.fila = nuvem.fila.then(() => nuvem.gravar(k, valor))
-      .catch(() => { delete nuvem.enviados[k]; faixa('Não consegui salvar online agora. Tento de novo na próxima mudança.'); });
+  const lote = [];
+  for (const parte of Object.keys(db)) {
+    if (PESSOAIS.has(parte)) continue;
+    const v = copia(db[parte]), tipo = tipoDe(v);
+    let b = nuvem.base[parte];
+    if (!b || b.tipo !== tipo) { // parte nova no banco (ou que mudou de forma)
+      if (b && b.itens) for (const id of Object.keys(b.itens)) lote.push({ acao: 'apagar', colecao: parte, id });
+      lote.push({ acao: 'substituir', colecao: '_', id: parte, dados: tipo === 'valor' ? { tipo, v } : { tipo } });
+      b = nuvem.base[parte] = tipo === 'valor' ? { tipo, v: copia(v) } : { tipo, itens: {} };
+      nuvem.ordem[parte] = {};
+      if (tipo === 'valor') continue;
+    }
+    if (tipo === 'valor') {
+      if (!iguais(v, b.v)) { lote.push({ acao: 'substituir', colecao: '_', id: parte, dados: { tipo, v } }); b.v = copia(v); }
+      continue;
+    }
+    const regs = registrosDe(parte, v), ord = nuvem.ordem[parte] || (nuvem.ordem[parte] = {}), vistos = new Set();
+    if (tipo === 'lista') posicionarNovos(regs, ord);
+    for (const [id, reg] of regs) {
+      if (!id || vistos.has(id)) continue;
+      vistos.add(id);
+      const antes = b.itens[id];
+      if (!antes) lote.push({ acao: 'substituir', colecao: parte, id, dados: reg, ordem: tipo === 'lista' ? ord[id] : null });
+      else { const d = diferenca(antes, reg); if (!d) continue; lote.push({ acao: 'juntar', colecao: parte, id, dados: d.dados, removidas: d.removidas }); }
+      b.itens[id] = copia(reg);
+    }
+    for (const id of Object.keys(b.itens)) if (!vistos.has(id)) { lote.push({ acao: 'apagar', colecao: parte, id }); delete b.itens[id]; delete ord[id]; }
+  }
+  if (!lote.length) return;
+  nuvem.fila = nuvem.fila.then(() => nuvem.gravar(lote)).then(() => faixa(''), () => {
+    esquecer(lote);
+    faixa('Não consegui salvar online agora. Tento de novo na próxima mudança.');
+  });
+}
+// o envio falhou: desfaz o que este navegador achava que o banco já tinha, para mandar de novo
+function esquecer(lote) {
+  for (const r of lote) {
+    if (r.colecao === '_') { delete nuvem.base[r.id]; continue; }
+    const b = nuvem.base[r.colecao]; if (!b || !b.itens) continue;
+    if (r.acao === 'apagar') b.itens[r.id] = {}; else delete b.itens[r.id];
   }
 }
 
 // ---------- receber ----------
-function receber(chave, valor) {
-  if (!chave || PESSOAIS.has(chave)) return false;
-  const c = canonico(valor);
-  if (c === nuvem.enviados[chave]) return false;
-  db[chave] = valor; nuvem.enviados[chave] = c;
+// aplica uma linha que mudou no banco. Se a pessoa aqui mudou campos que ainda não foram enviados,
+// esses campos ficam como ela deixou (e seguem no próximo envio); o resto vem do banco.
+function receber(evento, linha) {
+  const parte = linha.colecao, id = linha.id;
+  if (parte === '_') {
+    if (evento === 'apagar' || PESSOAIS.has(id)) return false;
+    const tipo = linha.dados.tipo, b = nuvem.base[id];
+    if (tipo === 'valor') {
+      if (b && b.tipo === 'valor' && iguais(b.v, linha.dados.v)) return false;
+      nuvem.base[id] = { tipo, v: copia(linha.dados.v) }; db[id] = copia(linha.dados.v);
+      return true;
+    }
+    if (b && b.tipo === tipo) return false;
+    nuvem.base[id] = { tipo, itens: {} }; nuvem.ordem[id] = {};
+    if (tipoDe(db[id]) !== tipo) db[id] = tipo === 'lista' ? [] : {};
+    return true;
+  }
+  if (PESSOAIS.has(parte)) return false;
+  const b = nuvem.base[parte], local = db[parte];
+  if (!b || !b.itens || local === undefined) return false;
+  const lista = Array.isArray(local), ord = nuvem.ordem[parte] || (nuvem.ordem[parte] = {});
+  const pos = lista ? local.findIndex(x => idNaLista(parte, x) === id) : -1;
+  const aqui = lista ? (pos >= 0 ? embrulha(local[pos]) : undefined) : (id in local ? embrulha(local[id]) : undefined);
+  if (evento === 'apagar') {
+    if (!(id in b.itens) && aqui === undefined) return false;
+    delete b.itens[id]; delete ord[id];
+    if (lista) { if (pos >= 0) local.splice(pos, 1); } else delete local[id];
+    return true;
+  }
+  const antes = b.itens[id];
+  if (linha.ordem !== null && linha.ordem !== undefined) ord[id] = linha.ordem;
+  if (antes && iguais(antes, linha.dados)) return false; // é o eco do que este navegador mandou
+  b.itens[id] = copia(linha.dados);
+  if (antes && aqui === undefined) return false; // apagado aqui, ainda não enviado: segue apagado
+  const novo = copia(linha.dados);
+  const meu = antes && aqui ? diferenca(antes, aqui) : null;
+  if (meu) { Object.assign(novo, meu.dados); for (const k of meu.removidas) delete novo[k]; }
+  const valor = desembrulha(novo);
+  if (!lista) local[id] = valor;
+  else if (pos >= 0) local[pos] = valor;
+  else { // item novo: entra no lugar dele na lista
+    const o = ord[id] ?? 0, j = local.findIndex(x => { const xi = idNaLista(parte, x); return antesNaLista(o, id, ord[xi] ?? 0, xi); });
+    j < 0 ? local.push(valor) : local.splice(j, 0, valor);
+  }
   return true;
+}
+function chegou(evento, linha) {
+  if (nuvem.espera) { nuvem.espera.push([evento, linha]); return; }
+  if (!receber(evento, linha)) return;
+  guardarLocal(); sincronizar(); // manda o que ficou pendente aqui, se houver
+  redesenharQuandoPuder();
 }
 // não redesenha a tela no meio de um formulário: espera a pessoa terminar
 function redesenharQuandoPuder() {
@@ -46,14 +172,59 @@ function redesenharQuandoPuder() {
   nuvem.pendente = false; render();
 }
 setInterval(() => { if (nuvem.pendente) redesenharQuandoPuder(); }, 1500);
-function primeiraCarga() { nuvem.pronto = true; vincularUsuario(); completarDados(); render(); }
+
+// ---------- primeira leitura ----------
+async function lerTudo(sb) {
+  const linhas = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await sb.from('registro').select('colecao, id, dados, ordem').order('colecao').order('id').range(de, de + 999);
+    if (r.error) throw r.error;
+    linhas.push(...r.data);
+    if (r.data.length < 1000) return linhas;
+  }
+}
+// monta os dados a partir das linhas do banco; diz se o banco já tinha algo
+function montar(linhas) {
+  const partes = {}, porParte = {};
+  for (const l of linhas) if (l.colecao === '_') partes[l.id] = l.dados; else (porParte[l.colecao] = porParte[l.colecao] || []).push(l);
+  for (const [parte, m] of Object.entries(partes)) {
+    if (PESSOAIS.has(parte)) continue;
+    if (m.tipo === 'valor') { db[parte] = copia(m.v); nuvem.base[parte] = { tipo: 'valor', v: copia(m.v) }; continue; }
+    const ls = porParte[parte] || [], b = nuvem.base[parte] = { tipo: m.tipo, itens: {} };
+    if (m.tipo === 'lista') {
+      const ord = nuvem.ordem[parte] = {};
+      ls.sort((x, y) => antesNaLista(x.ordem ?? 0, x.id, y.ordem ?? 0, y.id) ? -1 : 1);
+      db[parte] = ls.map(l => { b.itens[l.id] = copia(l.dados); ord[l.id] = l.ordem ?? 0; return desembrulha(copia(l.dados)); });
+    } else {
+      db[parte] = {};
+      for (const l of ls) { b.itens[l.id] = copia(l.dados); db[parte][l.id] = desembrulha(copia(l.dados)); }
+    }
+  }
+  return Object.keys(partes).length > 0;
+}
+function primeiraCarga() {
+  nuvem.pronto = true;
+  const fila = nuvem.espera || []; nuvem.espera = null;
+  for (const [ev, l] of fila) receber(ev, l);
+  completarDados(); vincularUsuario();
+  abrirSistema();
+  sincronizar();
+}
+
+// ---------- antes de entrar ----------
+const fechado = () => document.body.classList.contains('fechado');
+// com login, o sistema só aparece depois de entrar
+function fecharAteEntrar() { if (COM_LOGIN) document.body.classList.add('fechado'); return COM_LOGIN; }
+function abrirSistema() { if (!fechado()) return render(); document.body.classList.remove('fechado'); render(); comecarExperiencia(); }
 
 function conectarNuvem() {
   if (HOSPEDADO && window.claude && window.claude.use) return conectarClaude();
-  if (typeof SUPABASE !== 'undefined' && SUPABASE.url && window.supabase) return conectarSupabase();
+  if (!COM_LOGIN) return;
+  if (!window.supabase) return avisoFechado('Não consegui abrir a entrada da Sindi. Confira a internet e recarregue a página.');
+  conectarSupabase().catch(() => { abrindo(false); avisoFechado('Não consegui falar com o banco da equipe. Recarregue a página para tentar de novo.'); });
 }
 
-// ---------- Supabase (link público) ----------
+// ---------- Supabase ----------
 async function conectarSupabase() {
   const sb = window.supabase.createClient(SUPABASE.url, SUPABASE.chave, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
   nuvem.sb = sb;
@@ -63,26 +234,28 @@ async function conectarSupabase() {
   if (!data.session) { abrindo(false); telaEntrada(); return; }
   nuvem.email = String(data.session.user.email || '').toLowerCase();
   const eq = await sb.from('equipe').select('email, nome, papel').eq('email', nuvem.email).maybeSingle();
-  if (eq.error) { abrindo(false); faixa('Não consegui falar com o banco da equipe. Recarregue a página para tentar de novo.'); return; }
+  if (eq.error) throw eq.error;
   if (!eq.data) { abrindo(false); telaSemAcesso(); return; }
   nuvem.tipo = 'supabase'; nuvem.pessoa = eq.data;
-  nuvem.gravar = async (k, v) => { const r = await sb.from('estado').upsert({ chave: k, dados: v }); if (r.error) throw r.error; };
-  const est = await sb.from('estado').select('chave, dados');
-  abrindo(false);
-  if (est.error) { faixa('Não consegui buscar os dados da equipe. Recarregue a página para tentar de novo.'); return; }
-  sb.channel('estado').on('postgres_changes', { event: '*', schema: 'public', table: 'estado' }, p => {
-    if (nuvem.pronto && p.new && receber(p.new.chave, p.new.dados)) redesenharQuandoPuder();
+  nuvem.gravar = async lote => { const r = await sb.rpc('gravar_registros', { lote }); if (r.error) throw r.error; };
+  // escuta antes de ler, para não perder nada que mude no meio da leitura
+  nuvem.espera = [];
+  sb.channel('registro').on('postgres_changes', { event: '*', schema: 'public', table: 'registro' }, p => {
+    if (p.eventType === 'DELETE') { if (p.old && p.old.id) chegou('apagar', p.old); }
+    else if (p.new && p.new.id) chegou('gravar', p.new);
   }).subscribe();
-  if (!est.data.length) return oferecerComeco();
-  for (const l of est.data) receber(l.chave, l.dados);
+  const linhas = await lerTudo(sb);
+  abrindo(false);
+  if (!montar(linhas)) return oferecerComeco();
   primeiraCarga();
 }
 // quem entra aparece como ele mesmo: se ainda não for usuário do sistema, vira um, com o nome da equipe
 function vincularUsuario() {
   if (!nuvem.email) return;
   let u = db.usuarios.find(x => String(x.email || '').toLowerCase() === nuvem.email);
-  if (!u) { u = { id: uid('u'), nome: nuvem.pessoa?.nome || nuvem.email, email: nuvem.email, papel: nuvem.pessoa?.papel || '', status: 'Ativo' }; db.usuarios.push(u); salvar(); }
-  if (db.ui.userId !== u.id) { db.ui.userId = u.id; guardado.gravar(CHAVE, JSON.stringify(db)); }
+  if (!u) { u = { id: uid('u'), nome: nuvem.pessoa?.nome || nuvem.email, email: nuvem.email, papel: nuvem.pessoa?.papel || '', status: 'Ativo' }; db.usuarios.push(u); }
+  db.ui.userId = u.id;
+  guardarLocal();
 }
 acoes.sair = async () => {
   if (nuvem.sb) await nuvem.sb.auth.signOut();
@@ -116,33 +289,24 @@ function telaSemAcesso() {
     <p class="muted">O e-mail <b>${esc(nuvem.email)}</b> ainda não está na equipe. Peça para quem cuida da Sindi liberar o seu acesso.</p>
     <button class="btn" data-act="sair">Entrar com outro e-mail</button></div></div></div>`);
 }
+function avisoFechado(texto) {
+  document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada"><div class="cartao"><div class="miolo" style="text-align:center">
+    <img src="img/sindi-pensando.png" alt="" style="height:130px"><h1 class="titulo-calmo">Um instante</h1>
+    <p class="muted">${esc(texto)}</p><button class="btn pri" onclick="location.reload()">Recarregar</button></div></div></div>`);
+}
 
-// ---------- página do Claude ----------
-async function conectarClaude() {
+// ---------- página do Claude: downloads e ditado do Claude ----------
+function conectarClaude() {
   claude.use('downloads').then(c => { capDownloads = c; }, () => {});
   claude.use('dictation').then(c => { capDitado = c; }, () => {});
-  abrindo(true);
-  const limite = setTimeout(() => { abrindo(false); faixa('Ainda não consegui buscar os dados da equipe. O que você fizer agora fica só neste navegador.'); }, 10000);
-  const api = await claude.use('db').catch(() => null);
-  if (!api) { clearTimeout(limite); abrindo(false); faixa('Entre na sua conta do Claude para ver os dados da equipe. Por enquanto, tudo fica só neste navegador.'); return; }
-  nuvem.tipo = 'claude';
-  nuvem.gravar = (k, v) => api.doc('estado/' + k).set({ chave: k, json: JSON.stringify(v), por: nomeUser(db.ui.userId), em: Date.now() });
-  api.collection('estado').onSnapshot(snap => {
-    if (snap.metadata && snap.metadata.fromCache && !snap.docs.length) return; // espera a resposta do servidor
-    clearTimeout(limite); abrindo(false); faixa('');
-    if (!snap.docs.length) { if (!nuvem.pronto) oferecerComeco(); return; }
-    let mudou = false;
-    for (const d of snap.docs) { const x = d.data(); try { if (x && receber(x.chave, JSON.parse(x.json))) mudou = true; } catch (e) { /* documento estragado: fica o que já está aqui */ } }
-    if (!nuvem.pronto) return primeiraCarga();
-    if (mudou) redesenharQuandoPuder();
-  }, () => { clearTimeout(limite); abrindo(false); faixa('Perdi a conexão com os dados da equipe. Recarregue a página para tentar de novo.'); });
 }
 
 // ---------- primeiro acesso, sem dados ainda ----------
 function oferecerComeco() {
+  abrirSistema();
   abrirModal({ titulo: 'Ainda não há dados da equipe', corpo: '<p>Este é o primeiro acesso. Quer começar com os condomínios e atividades de exemplo? Depois dá para editar tudo.</p>',
     rodape: '<button class="btn" data-fechar>Agora não</button><button class="btn pri" id="btnComecar">Começar com o exemplo</button>',
-    aoAbrir: () => { $('#btnComecar').onclick = () => { primeiraCarga(); enviarMudancas(); fecharModal(); toast('Pronto. Os dados da equipe estão online.'); }; } });
+    aoAbrir: () => { $('#btnComecar').onclick = () => { primeiraCarga(); fecharModal(); toast('Pronto. Os dados da equipe estão online.'); }; } });
 }
 
 // ---------- avisos na tela ----------

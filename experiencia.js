@@ -72,6 +72,7 @@ const ATALHOS = [['⌘K ou /', 'Buscar ou perguntar à Sindi'], ['N', 'Cadastrar
 acoes.atalhos = () => abrirModal({ titulo: 'Atalhos do teclado', corpo: `<div class="atalhos">${ATALHOS.map(([k, t]) => `<div class="row"><span style="flex:1">${t}</span>${k.split(' ').map(p => ['e', 'ou', 'depois'].includes(p) ? `<span class="small muted">${p}</span>` : `<kbd>${p}</kbd>`).join(' ')}</div>`).join('')}</div>` });
 let gEspera = 0;
 document.addEventListener('keydown', e => {
+  if (fechado()) return; // antes de entrar, os atalhos não abrem nada
   const digitando = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#paleta').classList.contains('show') ? fecharBusca() : acoes.busca(); return; }
   if (e.key === 'Escape') {
