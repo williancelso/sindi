@@ -229,6 +229,13 @@ async function conectarSupabase() {
   const sb = window.supabase.createClient(SUPABASE.url, SUPABASE.chave, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
   nuvem.sb = sb;
   abrindo(true);
+  // link de acesso pessoal (#acesso=email~chave): entra direto, sem e-mail
+  const acesso = /^#acesso=([^~]+)~([\w-]+)$/.exec(location.hash);
+  if (acesso) {
+    history.replaceState(null, '', location.pathname + location.search); // o link não fica na barra nem no histórico
+    const r = await sb.auth.signInWithPassword({ email: decodeURIComponent(acesso[1]).toLowerCase(), password: acesso[2] });
+    if (r.error) { abrindo(false); telaEntrada('Esse link de acesso não vale mais. Peça um novo para a equipe, ou receba um link por e-mail aqui.'); return; }
+  }
   const { data } = await sb.auth.getSession();
   if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash); // tira o código do link de acesso
   if (!data.session) { abrindo(false); telaEntrada(); return; }
@@ -262,14 +269,14 @@ acoes.sair = async () => {
   try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento local */ }
   location.reload();
 };
-function telaEntrada() {
+function telaEntrada(aviso = '') {
   document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada"><div class="cartao">
     <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio">
     <div class="miolo"><div class="etiqueta">Equipe</div><h1 class="titulo-calmo">Entrar na Sindi</h1>
       <p class="muted">Digite o seu e-mail. Eu mando um link de acesso, sem senha.</p>
       <form id="frmEntrada" novalidate><label class="f"><span>Seu e-mail</span><input type="email" id="emailEntrada" autocomplete="email" inputmode="email" required></label>
         <button class="btn pri" id="btnEntrada" type="submit">Receber o link de acesso</button></form>
-      <p id="msgEntrada" class="small" role="status"></p></div></div></div>`);
+      <p id="msgEntrada" class="small" role="status">${esc(aviso)}</p></div></div></div>`);
   const inp = $('#emailEntrada'); setTimeout(() => inp.focus(), 50);
   $('#frmEntrada').addEventListener('submit', async e => {
     e.preventDefault();

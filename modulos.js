@@ -271,7 +271,7 @@ rotas.conta = () => {
     <h3 class="mt">Cores dos documentos</h3><p class="small muted">Usadas nos relatórios e nas notificações que saem com a sua marca.</p>
     <div class="row"><label class="f"><span>Cor principal</span><input type="color" id="corPri" value="${db.empresa.corPrincipal || '#5B7DA3'}" style="width:80px;height:40px"></label><label class="f"><span>Cor secundária</span><input type="color" id="corSec" value="${db.empresa.corSecundaria || '#7A9A7E'}" style="width:80px;height:40px"></label></div>
     <button class="btn pri" data-act="salvarEmp">Atualizar</button></div>`;
-  if (abaConta === 'usuarios') corpo = (COM_LOGIN ? `<p class="small muted mb">Quem está aqui como Ativo pode entrar na Sindi pelo link de acesso, com o mesmo e-mail. Inativo perde o acesso.</p>` : '') + `<button class="btn pri mb" data-act="novoUser">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: u => `<b>${esc(u.nome)}</b>${u.id === db.ui.userId ? ' ' + tag('você', 'verde') : ''}` }, { t: 'E-mail', f: u => esc(u.email) }, { t: 'Papel', f: u => esc(u.papel) }, { t: 'Status', f: u => tag(u.status, u.status === 'Ativo' ? 'verde' : '') }, { t: '', f: u => u.id !== db.ui.userId ? `<button class="btn sm" data-act="entrarComo" data-arg="${u.id}">Usar como</button>` : '' }], db.usuarios, { attrs: u => `data-act="editUser" data-arg="${u.id}"` });
+  if (abaConta === 'usuarios') corpo = (COM_LOGIN ? `<p class="small muted mb">Quem está aqui como Ativo pode entrar na Sindi. Toque em Link de acesso, mande o link para a pessoa e pronto: ela abre e já entra. Inativo perde o acesso.</p>` : '') + `<button class="btn pri mb" data-act="novoUser">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: u => `<b>${esc(u.nome)}</b>${u.id === db.ui.userId ? ' ' + tag('você', 'verde') : ''}` }, { t: 'E-mail', f: u => esc(u.email) }, { t: 'Papel', f: u => esc(u.papel) }, { t: 'Status', f: u => tag(u.status, u.status === 'Ativo' ? 'verde' : '') }, { t: '', f: u => (COM_LOGIN && u.status === 'Ativo' && u.email ? `<button class="btn sm" data-act="linkAcesso" data-arg="${u.id}">Link de acesso</button> ` : '') + (u.id !== db.ui.userId ? `<button class="btn sm" data-act="entrarComo" data-arg="${u.id}">Usar como</button>` : '') }], db.usuarios, { attrs: u => `data-act="editUser" data-arg="${u.id}"` });
   if (abaConta === 'condominios') corpo = `<button class="btn pri mb" data-act="novoCondo">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: c => `<b>${esc(c.nome)}</b>` }, { t: 'CNPJ', f: c => esc(c.cnpj) }, { t: 'Unidades', f: c => c.unidades }, { t: 'Mandato até', f: c => fmt(c.mandato) },
     { t: 'Links de cadastro', f: c => `<button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|morador">Morador</button><button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|fornecedor">Fornecedor</button>` }, { t: '', f: c => `<button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button>` }], db.condominios, { attrs: c => `data-act="editCondo" data-arg="${c.id}"` });
   if (abaConta === 'categorias') corpo = `${abas([['atividades', 'Atividades'], ['pagamentos', 'Pagamentos'], ['fornecedores', 'Fornecedores']], abaCat, 'abaCat')}
@@ -313,6 +313,24 @@ acoes.enviarCadastro = arg => { const [quem, cid] = arg.split('|'); const f = $(
     db.conversas.unshift({ id: uid('w'), condoId: cid, contato: d.nome, unidade: '', tipo: 'Morador', cadastroPendente: d.unidade, ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: `Cadastro pelo link: ${d.nome}, unidade ${d.unidade}, ${d.celular}${d.email ? ', ' + d.email : ''}.`, hora: horaAgora() }] }); }
   salvar(); location.hash = '#/'; toast('Cadastro enviado. Obrigado!'); };
 acoes.novoUser = () => formulario({ titulo: 'Novo usuário', campos: CAMPOS_USER, aoSalvar: d => { db.usuarios.push({ id: uid('u'), ...d }); } });
+// link pessoal: quem abre entra direto. Gerar de novo faz o anterior parar de funcionar.
+acoes.linkAcesso = async id => {
+  const u = db.usuarios.find(x => x.id === id); if (!u || !nuvem.sb) return;
+  toast('Gerando o link…');
+  const { data, error } = await nuvem.sb.functions.invoke('link-de-acesso', { body: { email: u.email } });
+  if (error || !data?.chave) {
+    let m = 'Não consegui gerar o link agora. Tenta de novo daqui a pouco?';
+    try { const j = await error.context.json(); if (j?.erro) m = j.erro; } catch (e) { /* fica a mensagem padrão */ }
+    toast(m); return;
+  }
+  const link = `${location.origin}${location.pathname}#acesso=${encodeURIComponent(data.email)}~${data.chave}`;
+  abrirModal({ titulo: `Link de acesso de ${u.nome}`,
+    corpo: `<p>Mande este link para ${esc(u.nome)}. É só abrir e já entra, sem senha, em qualquer aparelho.</p>
+      <textarea readonly style="min-height:90px">${esc(link)}</textarea>
+      <p class="small muted">Guarde como uma chave: quem tiver o link entra. Se gerar outro, este para de funcionar.</p>`,
+    rodape: `<button class="btn pri" id="btnCopiarLink">Copiar link</button>`,
+    aoAbrir: () => { $('#btnCopiarLink').onclick = () => copiar(link, 'Link copiado.'); } });
+};
 acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
 acoes.entrarComo = id => { db.ui.userId = id; salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
 acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: CAMPOS_CONDO, aoSalvar: d => { const id = uid('c'); db.condominios.push({ id, ...d }); db.config.iaPorCondo[id] = true; } });
