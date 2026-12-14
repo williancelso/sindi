@@ -286,7 +286,7 @@ function telaEntrada() {
 function telaSemAcesso() {
   document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada"><div class="cartao"><div class="miolo" style="text-align:center">
     <img src="img/sindi-pensando.png" alt="" style="height:130px"><h1 class="titulo-calmo">Quase lá</h1>
-    <p class="muted">O e-mail <b>${esc(nuvem.email)}</b> ainda não está na equipe. Peça para quem cuida da Sindi liberar o seu acesso.</p>
+    <p class="muted">O e-mail <b>${esc(nuvem.email)}</b> ainda não está na equipe. Peça para alguém da equipe cadastrar esse e-mail em Minha conta, na aba Usuários, como Ativo. Depois é só entrar de novo.</p>
     <button class="btn" data-act="sair">Entrar com outro e-mail</button></div></div></div>`);
 }
 function avisoFechado(texto) {
