@@ -167,7 +167,7 @@ rotas.atividades = (preset) => {
   if (v === 'prioridade') corpo = `<div class="kanban">${PRIOS.map(p => colunaCards(p, L.filter(a => a.prioridade === p), false)).join('')}</div>`;
   if (v === 'kanban') { corpo = `<div class="kanban">${STATUS.map(s => colunaCards(s, (fa.status === 'Abertas' && s === 'Resolvido' ? doCondo(db.atividades).filter(a => a.status === 'Resolvido' && (fa.tipo === 'Todas' || a.tipo === fa.tipo)) : L).filter(a => a.status === s), true)).join('')}</div>`; depois(ligarKanban); }
   if (v === 'calendario') corpo = calendario(L);
-  return `<div class="row"><div><h1>Atividades</h1><p class="sub">Chamados, manutenções, obras e vistorias num lugar só.</p></div><span class="spacer"></span>
+  return `<div class="row mb"><div><h1>Atividades</h1><p class="sub">Chamados, manutenções, obras e vistorias num lugar só.</p></div><span class="spacer"></span>
     <button class="btn" data-act="manualAtiv">Ver manual</button><button class="btn" data-act="relatorioAtiv">Relatórios</button>
     <button class="btn" data-go="#/estatisticas">Estatísticas</button><button class="btn" data-act="lixeira">Lixeira (${db.lixeira.length})</button>
     <button class="btn pri" data-go="#/nova">+ Cadastrar</button></div>
