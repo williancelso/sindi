@@ -11,6 +11,7 @@ function completarDados() {
   const ini = criarDadosIniciais();
   // nomes antigos da conversa com a Sindi (antes de 13/12/2026): leva o que já estava salvo para os nomes novos
   for (const [velho, novo] of [['maria', 'conversaSindi'], ['mariaHistorico', 'historicoSindi']]) if (db[velho] !== undefined) { if (db[novo] === undefined) db[novo] = db[velho]; delete db[velho]; }
+  if (db.modelosVistoria) { if (!db.checklists) db.checklists = db.modelosVistoria.map(deModeloAntigo); delete db.modelosVistoria; } // viraram Checklists em 15/12/2026
   for (const k of Object.keys(ini)) if (db[k] === undefined) db[k] = ini[k];
   for (const k of Object.keys(ini.config)) if (db.config[k] === undefined) db.config[k] = ini.config[k];
   for (const k of Object.keys(ini.categorias)) if (!db.categorias[k]) db.categorias[k] = ini.categorias[k];
@@ -195,14 +196,14 @@ document.addEventListener('change', e => {
 
 // [rota, ícone, nome, etiqueta da página]
 const MENU = [
-  ['home', 'sol', 'Início', 'Hoje'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
+  ['home', 'sol', 'Início', 'Hoje'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['checklists', 'lupa', 'Checklists', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
-  ['vistorias', 'lupa', 'Vistoria guiada', 'WhatsApp'], ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
+  ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
   ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
   ['grp', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
-const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', orcamento: 'orcamentos', condominio: 'condominios' };
+const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', orcamento: 'orcamentos', condominio: 'condominios' };
 
 function render() {
   const partes = (location.hash || '#/home').slice(2).split('/');

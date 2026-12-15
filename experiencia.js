@@ -32,6 +32,7 @@ function itensBusca(q) {
   MENU.filter(m => m[0] !== 'grp' && tem(m[2], m[3])).forEach(m => add('Ir para', m[1], m[2], m[3], () => location.hash = '#/' + m[0]));
   if (t) {
     doCondo(db.atividades).filter(a => tem('#' + a.num, a.assunto, a.descricao, a.categoria)).slice(0, 6).forEach(a => add('Atividades', 'prancheta', `#${a.num} ${a.assunto}`, `${nomeCondo(a.condoId)} · ${a.status}`, () => location.hash = '#/atividade/' + a.id));
+    doCondo(db.checklists).filter(c => tem(c.nome, c.local)).slice(0, 4).forEach(c => add('Checklists', 'lupa', c.nome, quandoRepete(c), () => location.hash = '#/checklist/' + c.id));
     doCondo(db.conversas).filter(c => tem(c.contato, c.unidade, c.msgs.at(-1)?.texto)).slice(0, 4).forEach(c => add('Conversas', 'interfone', c.contato, c.msgs.at(-1)?.texto || '', () => { wa.conv = c.id; wa.fila = 'Todas'; wa.aba = 'Todas'; location.hash = '#/whatsapp'; render(); }));
     db.fornecedores.filter(f => tem(f.nome, f.servicos, f.contato)).slice(0, 4).forEach(f => add('Fornecedores', 'ferramentas', f.nome, `${f.servicos} · ${f.celular || ''}`, () => { location.hash = '#/fornecedores'; setTimeout(() => acoes.editForn(f.id), 60); }));
     doCondo(db.documentos).filter(d => tem(d.titulo, d.tipo)).slice(0, 4).forEach(d => add('Documentos', 'pasta', d.titulo, nomeCondo(d.condoId), () => { location.hash = '#/documentos'; setTimeout(() => acoes.editDoc(d.id), 60); }));

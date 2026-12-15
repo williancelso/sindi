@@ -1,4 +1,4 @@
-// WhatsApp: conversas, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações. E a Sindi, a assistente.
+// WhatsApp: conversas, o que a Sindi sabe, mensagens automáticas, configurações. E a Sindi, a assistente.
 const FILAS = [['Minhas', 'Minhas conversas'], ['Pendentes', 'Pendentes'], ['Em andamento', 'Em andamento'], ['IA', 'Com a Sindi'], ['Encerradas', 'Encerradas'], ['IAEnc', 'Encerradas pela Sindi'], ['Inatividade', 'Encerradas por inatividade'], ['Prestes', 'Prestes a encerrar'],
   ['sep', 'Por tipo'], ['Fornecedores', 'Fornecedores'], ['Vistoria', 'Vistoria'], ['Grupos', 'Grupos WhatsApp'], ['Todas', 'Todas']];
 const ABAS_WA = ['Todas', 'Não atribuídas', 'Não identificados', 'Aguardando resposta', 'Aprovar cadastro'];
@@ -223,21 +223,6 @@ const CAMPOS_GATILHO = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'evento
   { k: 'mensagem', rotulo: 'Mensagem (vazio = resumo automático)', tipo: 'textarea', inteiro: true, dica: 'Variáveis: ' + VARIAVEIS.join(' ') }];
 acoes.novoGatilho = () => formulario({ titulo: 'Novo gatilho', largo: true, campos: CAMPOS_GATILHO, aoSalvar: d => { db.gatilhos.push({ id: uid('g'), grupo: 'Personalizados', ativo: true, ...d }); } });
 acoes.editarGatilho = id => { const g = db.gatilhos.find(x => x.id === id); formulario({ titulo: 'Editar gatilho', largo: true, campos: CAMPOS_GATILHO, valores: g, aoSalvar: d => Object.assign(g, d) }); };
-
-// ================= VISTORIA GUIADA =================
-rotas.vistorias = () => {
-  db.modelosVistoria = db.modelosVistoria || [];
-  return `<div class="row"><div><h1>Vistoria guiada</h1><p class="sub">Modelos de vistoria com checklist. O zelador pode começar pelo comando no WhatsApp.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoModelo">+ Novo modelo</button></div>
-  ${tabela([{ t: 'Nome', f: m => `<b>${esc(m.nome)}</b>${m.padrao ? ' ' + tag('Padrão', 'azul') : ''}` }, { t: 'Categoria', f: m => esc(m.categoria || '—') }, { t: 'Condomínio', f: m => esc(m.condoId ? nomeCondo(m.condoId) : 'Todos') }, { t: 'Comando no WhatsApp', f: m => `<code>${esc(m.comando)}</code>` }, { t: 'Itens', f: m => m.itens.split('\n').filter(Boolean).length },
-    { t: 'Situação', f: m => tag(m.ativo === false ? 'Inativo' : 'Ativo', m.ativo === false ? '' : 'verde') }, { t: '', f: m => `<button class="btn sm" data-act="editarModelo" data-arg="${m.id}">Editar</button>${m.ativo === false ? '' : `<button class="btn sm" data-act="usarModelo" data-arg="${m.id}">Iniciar vistoria</button>`}` }],
-    db.modelosVistoria, { vazio: 'Nenhum modelo cadastrado. Crie um modelo (ex.: Ronda da portaria) com os itens a conferir.' })}`;
-};
-const CAMPOS_MODELO = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'categoria', rotulo: 'Categoria', tipo: 'select', opcoes: () => cats() }, { k: 'condoId', rotulo: 'Condomínio (vazio = todos)', tipo: 'select', opcoes: optCondos }, { k: 'comando', rotulo: 'Comando no WhatsApp', dica: '/ronda' },
-  { k: 'padrao', rotulo: 'Modelo padrão', tipo: 'check' }, { k: 'ativo', rotulo: 'Ativo', tipo: 'check', padrao: true }, { k: 'itens', rotulo: 'Itens do checklist (um por linha)', tipo: 'textarea', obrig: true, inteiro: true }];
-acoes.novoModelo = () => formulario({ titulo: 'Novo modelo de vistoria', largo: true, campos: CAMPOS_MODELO, valores: { ativo: true }, aoSalvar: d => { db.modelosVistoria.push({ id: uid('v'), ...d }); } });
-acoes.editarModelo = id => { const m = db.modelosVistoria.find(x => x.id === id); formulario({ titulo: 'Editar modelo', largo: true, campos: CAMPOS_MODELO, valores: m, aoSalvar: d => Object.assign(m, d) }); };
-acoes.usarModelo = id => { const m = db.modelosVistoria.find(x => x.id === id); formulario({ titulo: 'Iniciar: ' + m.nome, campos: [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true, padrao: m.condoId || db.ui.condo }],
-  aoSalvar: d => { const a = criarAtividade({ condoId: d.condoId, tipo: 'Vistoria', categoria: m.categoria || 'Áreas comuns', assunto: m.nome, prioridade: 'Normal', responsavel: db.ui.userId, prazo: hojeIso(), checklist: m.itens.split('\n').filter(Boolean).map(texto => ({ texto, ok: false })) }); setTimeout(() => location.hash = '#/atividade/' + a.id); } }); };
 
 // ================= CONFIGURAÇÕES DO WHATSAPP =================
 let abaWC = 'conexao';

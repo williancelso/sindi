@@ -99,7 +99,7 @@ acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: [{ k: '
 const doPredio = (x, id) => (x.condoId || x.item?.condoId) === id;
 acoes.excluirCondo = id => {
   const c = condo(id); if (!c) return;
-  const tem = [['atividades', 'atividade', 'atividades'], ['orcamentos', 'orçamento', 'orçamentos'], ['pagamentos', 'pagamento', 'pagamentos'], ['documentos', 'documento', 'documentos'], ['notificacoes', 'notificação', 'notificações'], ['funcionarios', 'funcionário', 'funcionários'], ['conversas', 'conversa', 'conversas']]
+  const tem = [['atividades', 'atividade', 'atividades'], ['checklists', 'checklist', 'checklists'], ['orcamentos', 'orçamento', 'orçamentos'], ['pagamentos', 'pagamento', 'pagamentos'], ['documentos', 'documento', 'documentos'], ['notificacoes', 'notificação', 'notificações'], ['funcionarios', 'funcionário', 'funcionários'], ['conversas', 'conversa', 'conversas']]
     .map(([k, um, varios]) => [db[k].filter(x => doPredio(x, id)).length, um, varios]).filter(p => p[0]);
   const itens = (db.inventario[id]?.itens || []).length; if (itens) tem.push([itens, 'item do inventário', 'itens do inventário']);
   confirmar(`Excluir o ${c.nome}? ${tem.length ? `Saem junto a ficha e o que é só dele: ${contados(tem)}.` : 'A ficha dele sai junto.'}`, () => {

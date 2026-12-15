@@ -1,6 +1,6 @@
-// Arquivos de verdade (PDF ou foto) dos documentos, como a ata de eleição.
-// No espaço por link ficam no Supabase (banco/006). Na demonstração, no próprio navegador (IndexedDB).
-// O documento guarda só a referência: arquivoId e arquivo (o nome). O conteúdo é lido quando alguém abre.
+// Arquivos de verdade: PDF ou foto dos documentos, como a ata de eleição, e as fotos dos checklists.
+// No espaço por link ficam no Supabase (banco/006 e 007). Na demonstração, no próprio navegador (IndexedDB).
+// Quem usa o arquivo guarda só a referência: arquivoId e arquivo (o nome). O conteúdo é lido quando alguém abre.
 const TIPOS_ARQUIVO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 const LIMITE_ARQUIVO = 10 * 1024 * 1024;
 
@@ -32,26 +32,27 @@ const arquivoNoBanco = {
 };
 const arquivos = () => ESPACO ? arquivoNoBanco : arquivoLocal;
 
-// foto grande de celular sai menor, ainda legível
-async function encolherFoto(arq) {
-  if (arq.type === 'application/pdf' || arq.size < 1500000) return arq;
-  const img = await createImageBitmap(arq), k = Math.min(1, 2400 / Math.max(img.width, img.height)), t = document.createElement('canvas');
+// foto grande de celular sai menor, ainda legível. A de checklist é de todo dia, então sai menor ainda
+async function encolherFoto(arq, soFoto) {
+  if (arq.type === 'application/pdf' || arq.size < (soFoto ? 300000 : 1500000)) return arq;
+  const img = await createImageBitmap(arq), k = Math.min(1, (soFoto ? 1600 : 2400) / Math.max(img.width, img.height)), t = document.createElement('canvas');
   t.width = Math.round(img.width * k); t.height = Math.round(img.height * k);
   const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(img, 0, 0, t.width, t.height);
-  return new Promise(ok => t.toBlob(b => ok(b && b.size < arq.size ? b : arq), 'image/jpeg', .85));
+  return new Promise(ok => t.toBlob(b => ok(b && b.size < arq.size ? b : arq), 'image/jpeg', soFoto ? .75 : .85));
 }
 // abre a escolha do arquivo, guarda e devolve a referência para o documento
-function anexar(aoGuardar) {
+function anexar(aoGuardar, soFoto) {
+  const aceitos = soFoto ? TIPOS_ARQUIVO.slice(1) : TIPOS_ARQUIVO;
   if (COM_LOGIN) return toast('Com login, ainda não guardo arquivos.');
   $('#escolheArquivo')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<input type="file" id="escolheArquivo" accept="${TIPOS_ARQUIVO.join(',')}" hidden>`);
+  document.body.insertAdjacentHTML('beforeend', `<input type="file" id="escolheArquivo" accept="${aceitos.join(',')}" hidden>`);
   const campo = $('#escolheArquivo');
   campo.onchange = async () => {
     const arq = campo.files[0]; campo.remove(); if (!arq) return;
-    if (!TIPOS_ARQUIVO.includes(arq.type)) return toast('Aceito PDF ou foto (JPG, PNG). Consegue salvar assim?');
+    if (!aceitos.includes(arq.type)) return toast(soFoto ? 'Aqui aceito só foto (JPG, PNG).' : 'Aceito PDF ou foto (JPG, PNG). Consegue salvar assim?');
     toast('Guardando o arquivo…');
     try {
-      const blob = await encolherFoto(arq);
+      const blob = await encolherFoto(arq, soFoto);
       if (blob.size > LIMITE_ARQUIVO) return toast('Esse arquivo passa de 10 MB. Tenta um menor?');
       const id = uid('arq'); await arquivos().guardar(id, blob);
       aoGuardar({ arquivoId: id, arquivo: arq.name, arquivoEm: hojeIso() });

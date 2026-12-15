@@ -216,6 +216,7 @@ function montar(linhas) {
       for (const l of ls) { b.itens[l.id] = copia(l.dados); db[parte][l.id] = desembrulha(copia(l.dados)); }
     }
   }
+  if (partes.modelosVistoria && !partes.checklists) delete db.checklists; // banco de antes dos Checklists: valem os modelos que a equipe tinha, não os de exemplo (completarDados)
   return Object.keys(partes).length > 0;
 }
 function primeiraCarga() {
@@ -313,8 +314,9 @@ function trazerDesteNavegador() {
     if (meu.inventario?.[id]) db.inventario[id] = meu.inventario[id];
     for (const m of ['iaPorCondo', 'appModulos']) if (meu.config?.[m]?.[id] !== undefined) db.config[m][id] = meu.config[m][id];
   }
-  // os arquivos dos documentos dele também sobem
-  for (const d of meu.documentos || []) if (d.arquivoId && ids.has(d.condoId)) arquivoLocal.ler(d.arquivoId).then(b => b && arquivoNoBanco.guardar(d.arquivoId, b)).catch(() => toast(`Não consegui trazer o arquivo ${d.arquivo}. Anexa de novo?`));
+  // os arquivos dos documentos e as fotos dos checklists dele também sobem
+  const comArquivo = [...(meu.documentos || []), ...(meu.atividades || []).flatMap(a => Object.keys(a).filter(k => k.startsWith('foto_')).map(k => ({ ...a[k], condoId: a.condoId })))];
+  for (const d of comArquivo) if (d.arquivoId && ids.has(d.condoId)) arquivoLocal.ler(d.arquivoId).then(b => b && arquivoNoBanco.guardar(d.arquivoId, b)).catch(() => toast(`Não consegui trazer o arquivo ${d.arquivo}. Anexa de novo?`));
   setTimeout(() => toast(`Trouxe para cá: ${novos.map(c => c.nome).join(', ')}.`), 900);
 }
 const linkEspaco = () => `${location.origin}${location.pathname}#espaco=${ESPACO}`;

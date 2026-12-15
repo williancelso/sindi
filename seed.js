@@ -61,6 +61,13 @@ function criarDadosIniciais() {
     at({ condoId: 'c1', tipo: 'Vistoria', categoria: 'Incêndio', assunto: 'Vistoria para renovação do AVCB', prioridade: 'Urgente', status: 'Pendente', prazo: d(20), responsavel: 'u1' }),
     at({ condoId: 'c4', tipo: 'Obra', categoria: 'Áreas comuns', assunto: 'Reforma da brinquedoteca e coworking', prioridade: 'Normal', status: 'Pendente', prazo: d(-12), responsavel: 'u2' }),
   ];
+  // checklists: um que se repete no fim de semana, com a próxima conferência já na agenda, e um para usar quando precisar
+  const salao = { id: 'k1', nome: 'Salão de festas e churrasqueira', condoId: 'c1', local: 'Salão de festas', categoria: 'Áreas comuns', comando: '', responsavel: 'u2', recorrencia: 'Semanal', dias: ['5', '6', '0'], inicio: d(0), fim: '',
+    itens: ['Mesas', 'Cadeiras', 'Churrasqueira, grelha e utensílios', 'Geladeira', 'Iluminação', 'Banheiros', 'Limpeza geral'].map((texto, i) => ({ id: 't' + i, texto })) };
+  const checklists = [salao, { id: 'v1', nome: 'Ronda da portaria', condoId: '', local: 'Portaria', categoria: 'Segurança', comando: '/ronda', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
+    itens: ['Interfone funcionando', 'Câmeras gravando', 'Livro de ocorrências em dia', 'Iluminação externa'].map((texto, i) => ({ id: 't' + i, texto })) }];
+  const fimDeSemana = dataDoChecklist(salao, d(0));
+  atividades.push(at({ id: 'k1-' + fimDeSemana, checklistId: 'k1', condoId: 'c1', tipo: 'Vistoria', categoria: salao.categoria, assunto: salao.nome, prioridade: 'Normal', status: 'Pendente', origem: 'Interno', responsavel: 'u2', abertura: fimDeSemana, prazo: fimDeSemana, checklist: salao.itens.map(i => ({ ...i })) }));
   atividades[0].acompanhamentos.push({ data: d(-1), autor: 'u3', texto: 'Fornecedor acionado, visita marcada.', publico: true });
   atividades[1].acompanhamentos.push({ data: d(-3), autor: 'u1', texto: 'Extintores retirados para recarga.', publico: false });
 
@@ -157,8 +164,7 @@ function criarDadosIniciais() {
       fornecedores: [['Manutenção', 'Hidráulica'], ['Manutenção', 'Elétrica'], ['Manutenção', 'Elevadores'], ['Segurança', 'Incêndio'], ['Segurança', 'Segurança'], ['Conservação', 'Pintura'], ['Conservação', 'Limpeza'], ['Outros', 'Geral']].map(([grupo, nome]) => ({ grupo, nome })),
     },
     series: {}, historicoSindi: [],
-    modelosVistoria: [{ id: 'v1', nome: 'Ronda da portaria', condoId: '', comando: '/ronda', categoria: 'Segurança', padrao: true, ativo: true, itens: 'Interfone funcionando\nCâmeras gravando\nLivro de ocorrências em dia\nIluminação externa' }],
-    condominios, usuarios, fornecedores, atividades, orcamentos, pagamentos, documentos, inventario,
+    condominios, usuarios, fornecedores, atividades, checklists, orcamentos, pagamentos, documentos, inventario,
     notificacoes, funcionarios, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [],
     config: {
       iaLigada: true, iaSoCadastrados: false, avisoEmergencia: true, horarioAtivo: true, horario: '08:00–18:00, seg a sex',
