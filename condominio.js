@@ -3,7 +3,7 @@
 const AREAS = ['Academia', 'Piscina', 'Quadra', 'Brinquedoteca', 'Playground', 'Salão de festas', 'Salão de jogos', 'Churrasqueira', 'Espaço gourmet', 'Sauna', 'Coworking', 'Cinema', 'Espaço pet', 'Bicicletário', 'Lavanderia', 'Minimercado', 'Horta', 'Jardim'];
 const FUNCOES_CORPO = ['Subsíndico', 'Presidente do conselho', 'Conselheiro', 'Suplente'];
 const SERVICOS_PREST = ['Portaria', 'Zelador', 'Bombas', 'Elevadores', 'Limpeza', 'Portões', 'Interfone', 'Câmeras', 'Jardim', 'Piscina', 'Dedetização', 'Gás', 'Outro'];
-const SETORES_ADM = ['Gerente da conta', 'Financeiro', 'Cobrança', 'Departamento pessoal', 'Jurídico', 'Manutenção', 'Atendimento'];
+const SETORES_ADM = ['Gerente', 'Assistente', 'Financeiro', 'Notificações', 'Outro'];
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const qtd = (k, rotulo) => ({ k, rotulo, tipo: 'number', dica: '0' });
 
@@ -42,8 +42,12 @@ const SECOES_CONDO = [
     { k: 'fluxoMorador', rotulo: 'Quando um morador se cadastra', tipo: 'opcao', opcoes: [{ v: 'Aprovação', t: 'A equipe aprova' }, { v: 'Automático', t: 'Entra direto' }] }] },
 ];
 const LISTAS_FICHA = {
-  setores: { titulo: 'Contatos dos setores da administradora', novo: 'Novo contato da administradora', edita: 'Editar contato', chave: 'cargo', atalhos: SETORES_ADM, outro: true, vazio: 'Nenhum setor ainda. Toque no setor para cadastrar.', campos: [
-    { k: 'cargo', rotulo: 'Cargo ou setor', obrig: true, sugestoes: () => SETORES_ADM }, { k: 'nome', rotulo: 'Responsável' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
+  setores: { titulo: 'Contatos dos setores da administradora', novo: 'Novo contato da administradora', edita: 'Editar contato', chave: 'cargo', atalhos: SETORES_ADM,
+    // setor fora da lista: fica guardado pelo nome que a pessoa escreveu
+    ler: x => x.cargo && !SETORES_ADM.includes(x.cargo) ? { ...x, cargo: 'Outro', qualSetor: x.cargo } : x,
+    guardar: ({ qualSetor, ...d }) => d.cargo === 'Outro' && qualSetor ? { ...d, cargo: qualSetor } : d,
+    vazio: 'Nenhum setor ainda. Toque no setor para cadastrar.', campos: [
+    { k: 'cargo', rotulo: 'Setor', tipo: 'opcao', opcoes: SETORES_ADM, obrig: true }, { k: 'qualSetor', rotulo: 'Qual setor?', dica: 'Ex.: Jurídico, Departamento pessoal' }, { k: 'nome', rotulo: 'Responsável' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   corpo: { novo: 'Novo membro do corpo diretivo', edita: 'Editar membro', chave: 'funcao', atalhos: FUNCOES_CORPO, vazio: 'Ninguém por aqui ainda. Toque na função para cadastrar.', campos: [
     { k: 'funcao', rotulo: 'Função', tipo: 'opcao', opcoes: FUNCOES_CORPO, obrig: true }, { k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail oficial', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   prestadores: { novo: 'Novo prestador', edita: 'Editar prestador', chave: 'servico', atalhos: SERVICOS_PREST, vazio: 'Nenhum contato ainda. Toque no serviço para cadastrar.', campos: [
@@ -127,7 +131,7 @@ rotas.condominio = (id, sec) => {
     <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" style="width:0"></i></div>
       <div class="partes">${SECOES_CONDO.map(s => `<button data-act="irSecao" data-arg="${s.k}" data-parte="${s.k}"><span class="marca"></span>${s.curto}</button>`).join('')}</div></nav>
     <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><div class="row topico"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.k === 'moradores' ? '' : seletorAcesso(c, s.k, s.t)}</div>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
-      ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.lista ? listaFicha(c, s.lista) : ''}
+      ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.k === 'administracao' ? ataFicha(c) : ''}${s.lista ? listaFicha(c, s.lista) : ''}
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
       ${s.k === 'moradores' ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
@@ -138,7 +142,7 @@ const logoFicha = c => `<div class="row mb"><span class="logo-ficha">${c.logo ? 
 function listaFicha(c, lista) {
   const L = LISTAS_FICHA[lista], itens = c[lista] || [];
   return `${L.titulo ? `<div class="row topico"><h3>${L.titulo}</h3>${seletorAcesso(c, lista, L.titulo)}</div>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div><button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
-    <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}${L.outro ? `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||">+ Outro</button>` : ''}</div>`;
+    <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}</div>`;
 }
 // marca as partes prontas, esconde o que não se aplica e mostra as contas, sem redesenhar a tela
 function atualizarFicha(c) {
@@ -203,7 +207,8 @@ acoes.irSecao = k => { const s = $('#sec-' + k); if (s) s.scrollIntoView({ block
 acoes.concluirFicha = id => { condo(id).fichaVista = true; acoes.abrirCondo(id); toast('Guardado. Pode me perguntar sobre este prédio quando quiser.'); };
 acoes.fichaItem = arg => {
   const [id, lista, itemId, preset] = arg.split('|'); const c = condo(id), L = LISTAS_FICHA[lista], x = (c[lista] || []).find(i => i.id === itemId);
-  formulario({ titulo: x ? L.edita : L.novo, campos: L.campos, valores: x || { [L.chave]: preset }, aoSalvar: d => {
+  formulario({ titulo: x ? L.edita : L.novo, campos: L.campos, valores: L.ler ? L.ler(x || { [L.chave]: preset }) : x || { [L.chave]: preset }, aoSalvar: d => {
+    if (L.guardar) d = L.guardar(d);
     const f = lista === 'prestadores' && db.fornecedores.find(y => semAcento(y.nome) === semAcento(d.nome));
     if (f) { d.telefone = d.telefone || f.celular || ''; d.email = d.email || f.email || ''; }
     const atual = x && (c[lista] || []).find(i => i.id === itemId); // procura de novo: outra pessoa pode ter mudado a lista
@@ -288,8 +293,9 @@ const condoNoTexto = t => db.condominios.filter(c => semAcento(c.nome).split(/\s
 const areaNoTexto = t => AREAS.find(a => t.includes(semAcento(a)) || (a === 'Quadra' && /\bquadra/.test(t)));
 // o síndico pergunta: responde do prédio citado, do selecionado ou de todos
 function responderFicha(q) {
-  const t = semAcento(q), A = assuntoDe(t, db.condominios); if (!A) return null;
+  const t = semAcento(q), A = assuntoDe(t, db.condominios), pedeAta = /\bata\b/.test(t) && !/assembleia/.test(t); if (!A && !pedeAta) return null;
   const citados = condoNoTexto(t), L = citados.length ? citados : db.ui.condo ? [condo(db.ui.condo)].filter(Boolean) : db.condominios;
+  if (pedeAta) return { html: `<p style="margin:0 0 8px">Ata de eleição do síndico:</p>${L.map(c => { const d = ataDe(c.id); return `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${d ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir ata de eleição</button>` : `Ainda não tenho. <a href="#/condominio/${c.id}/administracao">Anexar na ficha</a>`}</p>`; }).join('')}`, fonte: 'Documentos' };
   const R = L.map(c => [c, A.txt(c, t) || '']), sim = R.filter(r => r[1]), nao = R.filter(r => !r[1]);
   if (A.opcional && !sim.length) return null;
   const falta = nao.length && !A.opcional ? `<p class="small">Ainda não tenho ${esc(A.nome)} de: ${nao.map(([c]) => `<a href="#/condominio/${c.id}/${A.k}">${esc(c.nome)}</a>`).join(', ')}. Quer preencher?</p>` : '';

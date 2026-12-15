@@ -246,6 +246,11 @@ tr.click:hover td{background:var(--nuvem)}
 .topico h2,.topico h3{margin:0;flex:1;min-width:200px}
 .acesso{border:0;padding:0;margin:0;display:flex;gap:6px;flex:none}
 .acesso .opc span{padding:4px 13px;font-size:13px}
+.ata{margin:6px 0 22px}
+.ata h3{margin:0 0 10px}
+.ata p{margin:8px 0 0}
+/* "Qual setor?" só aparece com Outro marcado */
+form:has([name="cargo"]):not(:has([name="cargo"][value="Outro"]:checked))>div:has([name="qualSetor"]){display:none}
 .ficha-partes .grid{gap:0 18px}
 .ficha-partes .inteiro{grid-column:1/-1}
 .ficha-partes h3.inteiro{margin:10px 0 8px}
