@@ -40,33 +40,38 @@ async function encolherFoto(arq, soFoto) {
   const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, t.width, t.height); x.drawImage(img, 0, 0, t.width, t.height);
   return new Promise(ok => t.toBlob(b => ok(b && b.size < arq.size ? b : arq), 'image/jpeg', soFoto ? .75 : .85));
 }
-// abre a escolha do arquivo, guarda e devolve a referência para o documento
+const aceitos = soFoto => soFoto ? TIPOS_ARQUIVO.slice(1) : TIPOS_ARQUIVO;
+// diz o que impede de guardar um arquivo; vazio quando está tudo certo
+const problemaNoArquivo = (arq, soFoto) => COM_LOGIN ? 'Com login, ainda não guardo arquivos.' : !aceitos(soFoto).includes(arq.type) ? (soFoto ? 'Aqui aceito só foto (JPG, PNG).' : 'Aceito PDF ou foto (JPG, PNG). Consegue salvar assim?')
+  : arq.type === 'application/pdf' && arq.size > LIMITE_ARQUIVO ? 'Esse arquivo passa de 10 MB. Tenta um menor?' : '';
+// guarda o arquivo escolhido e devolve a referência para quem vai usar
+async function guardarArquivo(arq, aoGuardar, soFoto) {
+  const problema = problemaNoArquivo(arq, soFoto); if (problema) return toast(problema);
+  toast('Guardando o arquivo…');
+  try {
+    const blob = await encolherFoto(arq, soFoto);
+    if (blob.size > LIMITE_ARQUIVO) return toast('Esse arquivo passa de 10 MB. Tenta um menor?');
+    const id = uid('arq'); await arquivos().guardar(id, blob);
+    aoGuardar({ arquivoId: id, arquivo: arq.name, arquivoEm: hojeIso() });
+    salvar(); render();
+  } catch (e) { toast(/cheio/.test(e?.message || '') ? 'O espaço para arquivos encheu. Tire algum que não usa mais.' : 'Não consegui guardar o arquivo. Tenta de novo?'); }
+}
+// abre a escolha do arquivo e guarda
 function anexar(aoGuardar, soFoto) {
-  const aceitos = soFoto ? TIPOS_ARQUIVO.slice(1) : TIPOS_ARQUIVO;
-  if (COM_LOGIN) return toast('Com login, ainda não guardo arquivos.');
   $('#escolheArquivo')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<input type="file" id="escolheArquivo" accept="${aceitos.join(',')}" hidden>`);
+  document.body.insertAdjacentHTML('beforeend', `<input type="file" id="escolheArquivo" accept="${aceitos(soFoto).join(',')}" hidden>`);
   const campo = $('#escolheArquivo');
-  campo.onchange = async () => {
-    const arq = campo.files[0]; campo.remove(); if (!arq) return;
-    if (!aceitos.includes(arq.type)) return toast(soFoto ? 'Aqui aceito só foto (JPG, PNG).' : 'Aceito PDF ou foto (JPG, PNG). Consegue salvar assim?');
-    toast('Guardando o arquivo…');
-    try {
-      const blob = await encolherFoto(arq, soFoto);
-      if (blob.size > LIMITE_ARQUIVO) return toast('Esse arquivo passa de 10 MB. Tenta um menor?');
-      const id = uid('arq'); await arquivos().guardar(id, blob);
-      aoGuardar({ arquivoId: id, arquivo: arq.name, arquivoEm: hojeIso() });
-      salvar(); render();
-    } catch (e) { toast(/cheio/.test(e?.message || '') ? 'O espaço para arquivos encheu. Tire algum que não usa mais.' : 'Não consegui guardar o arquivo. Tenta de novo?'); }
-  };
+  campo.onchange = () => { const arq = campo.files[0]; campo.remove(); if (arq) guardarArquivo(arq, aoGuardar, soFoto); };
   campo.click();
 }
 const apagarArquivo = id => { if (id) arquivos().apagar(id).catch(() => { /* sobra no banco sai sozinha depois (006) */ }); };
 
-acoes.anexarDoc = id => anexar(ref => {
-  const d = db.documentos.find(x => x.id === id); if (!d) return;
+// põe o arquivo no documento; o que estava antes sai
+const noDocumento = id => ref => {
+  const d = db.documentos.find(x => x.id === id); if (!d) return apagarArquivo(ref.arquivoId);
   const velho = d.arquivoId; Object.assign(d, ref); apagarArquivo(velho); toast('Arquivo guardado.');
-});
+};
+acoes.anexarDoc = id => anexar(noDocumento(id));
 // a aba abre já no toque, senão o navegador bloqueia; o arquivo entra nela quando chega
 acoes.abrirDoc = async id => {
   const d = db.documentos.find(x => x.id === id); if (!d) return toast('Esse documento não está mais aqui.');
@@ -81,18 +86,17 @@ acoes.abrirDoc = async id => {
   } catch (e) { aba?.close(); toast('Não consegui abrir o arquivo agora. Tenta de novo?'); }
 };
 
-// ---------- ata de eleição: um documento como os outros, com lugar certo na ficha ----------
+// ---------- ata de eleição: fica em Documentos, e a ficha do prédio puxa de lá ----------
 const TIPO_ATA = 'Ata de eleição';
-const ataDe = condoId => db.documentos.filter(d => d.condoId === condoId && d.tipo === TIPO_ATA && d.arquivoId).at(-1);
-acoes.anexarAta = condoId => anexar(ref => {
-  if (!condo(condoId)) return;
-  const d = ataDe(condoId) || db.documentos.find(x => x.condoId === condoId && x.tipo === TIPO_ATA), velho = d?.arquivoId;
-  if (d) Object.assign(d, ref); else db.documentos.push({ id: uid('d'), condoId, tipo: TIPO_ATA, titulo: 'Ata de eleição do síndico', fornecedorId: '', vigencia: '', valor: 0, renovacao: '', moradores: false, assistente: false, texto: '', ...ref });
-  apagarArquivo(velho); toast('Ata guardada. Ela também está em Documentos.');
-});
-acoes.tirarAta = condoId => { const d = ataDe(condoId); if (d) confirmar(`Tirar a ata "${d.arquivo}"? O arquivo é apagado e não dá para desfazer.`, () => { db.documentos = db.documentos.filter(x => x.id !== d.id); apagarArquivo(d.arquivoId); }, 'Tirar'); };
+// vale o tipo ou um título com "ata" e "eleição". Quem já tem arquivo vem antes, depois o mais novo, depois o do tipo certo
+function ataDe(condoId) {
+  const ordem = d => (d.arquivoId ? '1' : '0') + (d.arquivoEm || '') + (d.tipo === TIPO_ATA ? '1' : '0');
+  return db.documentos.filter(d => d.condoId === condoId && (d.tipo === TIPO_ATA || /\bata\b.*\beleica/.test(semAcento(d.titulo)))).sort((a, b) => ordem(a) < ordem(b) ? -1 : 1).at(-1);
+}
+acoes.incluirAta = condoId => { const d = ataDe(condoId); if (d) return acoes.editDoc(d.id); acoes.novoDoc({ condoId, tipo: TIPO_ATA, titulo: 'Ata de eleição do síndico' }); };
 function ataFicha(c) {
-  const d = ataDe(c.id);
-  return `<div class="ata"><h3>Ata de eleição do síndico</h3>${d ? `<div class="row"><button type="button" class="btn pri" data-act="abrirDoc" data-arg="${d.id}">Abrir ata de eleição</button><button type="button" class="btn sm" data-act="anexarAta" data-arg="${c.id}">Trocar</button><button type="button" class="btn sm" data-act="tirarAta" data-arg="${c.id}">Tirar</button></div><p class="small muted">${esc(d.arquivo)} · guardada em ${fmt(d.arquivoEm)} · fica só com a equipe</p>`
-    : `<button type="button" class="btn" data-act="anexarAta" data-arg="${c.id}">Anexar ata de eleição</button><p class="small muted">PDF ou foto, até 10 MB. Depois é só tocar para abrir. Fica só com a equipe.</p>`}</div>`;
+  const d = ataDe(c.id), botao = (cor, acao, arg, t) => `<button type="button" class="btn ${cor}" data-act="${acao}" data-arg="${arg}">${t}</button>`;
+  return `<div class="ata"><h3>Ata de eleição do síndico</h3>${d?.arquivoId ? `<div class="row">${botao('pri', 'abrirDoc', d.id, 'Abrir ata de eleição')}${botao('sm', 'editDoc', d.id, 'Ver o documento')}</div><p class="small muted">Vem de Documentos: ${esc(d.titulo)} · ${esc(d.arquivo)} · ${fmt(d.arquivoEm)}</p>`
+    : d ? `${botao('', 'anexarDoc', d.id, 'Anexar o arquivo')}<p class="small muted">Achei "${esc(d.titulo)}" em Documentos, mas ainda sem o arquivo.</p>`
+    : `${botao('', 'incluirAta', c.id, 'Incluir em Documentos')}<p class="small muted">Eu puxo a ata da aba Documentos. Quando ela estiver lá, com o tipo "Ata de eleição", o botão de abrir aparece aqui.</p>`}</div>`;
 }

@@ -44,10 +44,11 @@ const SECOES_CONDO = [
 const LISTAS_FICHA = {
   setores: { titulo: 'Contatos dos setores da administradora', novo: 'Novo contato da administradora', edita: 'Editar contato', chave: 'cargo', atalhos: SETORES_ADM,
     // setor fora da lista: fica guardado pelo nome que a pessoa escreveu
-    ler: x => x.cargo && !SETORES_ADM.includes(x.cargo) ? { ...x, cargo: 'Outro', qualSetor: x.cargo } : x,
+    ler: (x, c) => ({ ...x, acesso: x.id && contatoPublico(c, x) ? 'Público' : 'Interno', ...(x.cargo && !SETORES_ADM.includes(x.cargo) ? { cargo: 'Outro', qualSetor: x.cargo } : {}) }),
     guardar: ({ qualSetor, ...d }) => d.cargo === 'Outro' && qualSetor ? { ...d, cargo: qualSetor } : d,
     vazio: 'Nenhum setor ainda. Toque no setor para cadastrar.', campos: [
-    { k: 'cargo', rotulo: 'Setor', tipo: 'opcao', opcoes: SETORES_ADM, obrig: true }, { k: 'qualSetor', rotulo: 'Qual setor?', dica: 'Ex.: Jurídico, Departamento pessoal' }, { k: 'nome', rotulo: 'Responsável' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
+    { k: 'cargo', rotulo: 'Setor', tipo: 'opcao', opcoes: SETORES_ADM, obrig: true }, { k: 'qualSetor', rotulo: 'Qual setor?', dica: 'Ex.: Jurídico, Departamento pessoal' }, { k: 'nome', rotulo: 'Responsável' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' },
+    { k: 'acesso', rotulo: 'Quem pode saber', tipo: 'opcao', opcoes: ['Interno', 'Público'], nota: 'Interno: só a equipe do síndico. Público: eu também posso contar aos moradores.' }] },
   corpo: { novo: 'Novo membro do corpo diretivo', edita: 'Editar membro', chave: 'funcao', atalhos: FUNCOES_CORPO, vazio: 'Ninguém por aqui ainda. Toque na função para cadastrar.', campos: [
     { k: 'funcao', rotulo: 'Função', tipo: 'opcao', opcoes: FUNCOES_CORPO, obrig: true }, { k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail oficial', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   prestadores: { novo: 'Novo prestador', edita: 'Editar prestador', chave: 'servico', atalhos: SERVICOS_PREST, vazio: 'Nenhum contato ainda. Toque no serviço para cadastrar.', campos: [
@@ -55,15 +56,18 @@ const LISTAS_FICHA = {
 };
 // cada tópico da ficha é Interno (só a equipe) ou Público (a Sindi pode contar aos moradores). Sem escolha, vale o padrão
 const PUBLICO_PADRAO = ['dados', 'estrutura', 'areas', 'garagem'];
-const TOPICOS = [...SECOES_CONDO.filter(s => s.k !== 'moradores'), { k: 'setores', t: LISTAS_FICHA.setores.titulo, lista: 'setores' }];
+const TOPICOS = SECOES_CONDO.filter(s => s.k !== 'moradores');
 const ehPublico = (c, k) => (c['acesso_' + k] || (PUBLICO_PADRAO.includes(k) ? 'Público' : 'Interno')) === 'Público';
-// a ficha como o morador pode conhecer: só entra o que é de tópico público. É dela que saem todas as respostas a moradores
+// nos setores da administradora, a escolha é de cada contato. Quem ainda não tem segue a da lista toda, como era até 15/12/2026
+const contatoPublico = (c, x) => (x.acesso || c.acesso_setores) === 'Público';
+// a ficha como o morador pode conhecer: só entra o que é de tópico ou contato público. É dela que saem todas as respostas a moradores
 function fichaPublica(c) {
   const p = { id: c.id, nome: c.nome };
-  for (const s of TOPICOS) if (ehPublico(c, s.k)) for (const k of s.k === 'setores' ? ['setores'] : s.campos ? s.campos.map(f => f.k).filter(Boolean) : [s.lista]) if (c[k] !== undefined) p[k] = c[k];
+  for (const s of TOPICOS) if (ehPublico(c, s.k)) for (const k of s.campos ? s.campos.map(f => f.k).filter(Boolean) : [s.lista]) if (c[k] !== undefined) p[k] = c[k];
+  p.setores = (c.setores || []).filter(x => contatoPublico(c, x));
   return p;
 }
-const seletorAcesso = (c, k, t) => `<fieldset class="acesso"><legend class="vis-oculto">Quem pode saber: ${t}</legend>${['Interno', 'Público'].map(v => `<label class="opc"><input type="radio" name="acesso_${k}" value="${v}" ${ehPublico(c, k) === (v === 'Público') ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>`;
+const seletorAcesso = (nome, publico, t) => `<fieldset class="acesso"><legend class="vis-oculto">Quem pode saber: ${esc(t)}</legend>${['Interno', 'Público'].map(v => `<label class="opc"><input type="radio" name="${nome}" value="${v}" ${publico === (v === 'Público') ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>`;
 const temValor = v => Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '';
 const areasDe = c => [...(c.areas || []), ...String(c.outrasAreas || '').split(',').map(a => a.trim()).filter(Boolean)];
 const secaoPronta = (c, s) => s.essencial.every(k => temValor(c[k])) && !(s.k === 'garagem' && c.garagem === 'Sim' && !temValor(c.vagas));
@@ -130,7 +134,7 @@ rotas.condominio = (id, sec) => {
   <div class="ficha">
     <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" style="width:0"></i></div>
       <div class="partes">${SECOES_CONDO.map(s => `<button data-act="irSecao" data-arg="${s.k}" data-parte="${s.k}"><span class="marca"></span>${s.curto}</button>`).join('')}</div></nav>
-    <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><div class="row topico"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.k === 'moradores' ? '' : seletorAcesso(c, s.k, s.t)}</div>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
+    <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><div class="row topico"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.k === 'moradores' ? '' : seletorAcesso('acesso_' + s.k, ehPublico(c, s.k), s.t)}</div>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
       ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.k === 'administracao' ? ataFicha(c) : ''}${s.lista ? listaFicha(c, s.lista) : ''}
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
@@ -141,7 +145,7 @@ rotas.condominio = (id, sec) => {
 const logoFicha = c => `<div class="row mb"><span class="logo-ficha">${c.logo ? `<img src="${esc(c.logo)}" alt="Logo do condomínio">` : ic('predinho', 40)}</span><div><label class="btn sm">${c.logo ? 'Trocar logo' : 'Colocar logo'}<input type="file" accept="image/*" id="fichaLogo" class="vis-oculto"></label>${c.logo ? ` <button type="button" class="btn sm" data-act="tirarLogo" data-arg="${c.id}">Tirar</button>` : ''}<div class="small muted">Aparece na lista e na página de cadastro dos moradores.</div></div></div>`;
 function listaFicha(c, lista) {
   const L = LISTAS_FICHA[lista], itens = c[lista] || [];
-  return `${L.titulo ? `<div class="row topico"><h3>${L.titulo}</h3>${seletorAcesso(c, lista, L.titulo)}</div>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div><button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
+  return `${L.titulo ? `<h3>${L.titulo}</h3>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div>${lista === 'setores' ? seletorAcesso('contato_' + x.id, contatoPublico(c, x), x.nome || x[L.chave]) : ''}<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
     <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}</div>`;
 }
 // marca as partes prontas, esconde o que não se aplica e mostra as contas, sem redesenhar a tela
@@ -161,6 +165,7 @@ document.addEventListener('change', e => {
   const c = condo(form.dataset.ficha); if (!c) return;
   if (e.target.id === 'fichaLogo') return lerLogo(c, e.target.files[0]);
   if (e.target.name.startsWith('acesso_')) return mudarAcesso(c, e.target);
+  if (e.target.name.startsWith('contato_')) return mudarAcessoContato(c, e.target);
   const f = SECOES_CONDO.flatMap(s => s.campos || []).find(x => x.k === e.target.name); if (!f) return;
   let v = lerCampos([f], form)[f.k];
   if (f.tipo === 'number') { v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value)); e.target.value = v; }
@@ -181,18 +186,24 @@ function mudarAcesso(c, el) {
   c[el.name] = el.value; salvar();
   toast(publico ? `${t}: agora posso contar aos moradores.` : `${t}: fica só com a equipe.`);
 }
+function mudarAcessoContato(c, el) {
+  const x = (c.setores || []).find(i => 'contato_' + i.id === el.name); if (!x) return render();
+  x.acesso = el.value; salvar();
+  toast(`${x.cargo}${x.nome ? `, ${x.nome}` : ''}: ${el.value === 'Público' ? 'agora posso contar aos moradores.' : 'fica só com a equipe.'}`);
+}
 // mostra, tópico por tópico, o que a Sindi pode contar aos moradores deste prédio
 acoes.verComoMorador = id => {
   const c = condo(id), p = fichaPublica(c);
   const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
   const bloco = s => {
     let grupo = ''; const L = [];
-    if (s.k !== 'setores') for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(p[f.k]) && (!f.se || f.se(p))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, p[f.k])}`); }
+    for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(p[f.k]) && (!f.se || f.se(p))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, p[f.k])}`); }
     if (!s.campos) for (const x of p[s.lista] || []) L.push(`${x[LISTAS_FICHA[s.lista].chave]}: ${[x.nome, contatoDe(x)].filter(Boolean).join(' · ')}`);
     return `<h3>${s.t}</h3>${L.length ? `<ul>${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small muted">Público, mas ainda sem nada preenchido.</p>'}`;
   };
-  const pub = TOPICOS.filter(s => ehPublico(c, s.k)), int = TOPICOS.filter(s => !ehPublico(c, s.k));
-  abrirModal({ titulo: 'O que o morador pode saber', largo: true, corpo: `<p>É isto que eu posso contar a um morador do ${esc(c.nome)}, quando ele perguntar.</p>${pub.map(bloco).join('') || '<p class="muted">Nenhum tópico público. Tudo fica com a equipe.</p>'}${int.length ? `<h3>Fica só com a equipe</h3><p>${int.map(s => esc(s.t)).join(' · ')}</p>` : ''}` });
+  const doContato = { k: 'setores', t: LISTAS_FICHA.setores.titulo, lista: 'setores' }, guardados = (c.setores || []).filter(x => !contatoPublico(c, x));
+  const pub = [...TOPICOS.filter(s => ehPublico(c, s.k)), ...(p.setores.length ? [doContato] : [])], int = [...TOPICOS.filter(s => !ehPublico(c, s.k)).map(s => s.t), ...guardados.map(x => `${x.cargo} da administradora`)];
+  abrirModal({ titulo: 'O que o morador pode saber', largo: true, corpo: `<p>É isto que eu posso contar a um morador do ${esc(c.nome)}, quando ele perguntar.</p>${pub.map(bloco).join('') || '<p class="muted">Nenhum tópico público. Tudo fica com a equipe.</p>'}${int.length ? `<h3>Fica só com a equipe</h3><p>${int.map(esc).join(' · ')}</p>` : ''}` });
 };
 // a logo é reduzida antes de guardar, para não encher o navegador
 function lerLogo(c, arq) {
@@ -207,7 +218,7 @@ acoes.irSecao = k => { const s = $('#sec-' + k); if (s) s.scrollIntoView({ block
 acoes.concluirFicha = id => { condo(id).fichaVista = true; acoes.abrirCondo(id); toast('Guardado. Pode me perguntar sobre este prédio quando quiser.'); };
 acoes.fichaItem = arg => {
   const [id, lista, itemId, preset] = arg.split('|'); const c = condo(id), L = LISTAS_FICHA[lista], x = (c[lista] || []).find(i => i.id === itemId);
-  formulario({ titulo: x ? L.edita : L.novo, campos: L.campos, valores: L.ler ? L.ler(x || { [L.chave]: preset }) : x || { [L.chave]: preset }, aoSalvar: d => {
+  formulario({ titulo: x ? L.edita : L.novo, campos: L.campos, valores: L.ler ? L.ler(x || { [L.chave]: preset }, c) : x || { [L.chave]: preset }, aoSalvar: d => {
     if (L.guardar) d = L.guardar(d);
     const f = lista === 'prestadores' && db.fornecedores.find(y => semAcento(y.nome) === semAcento(d.nome));
     if (f) { d.telefone = d.telefone || f.celular || ''; d.email = d.email || f.email || ''; }
@@ -295,7 +306,7 @@ const areaNoTexto = t => AREAS.find(a => t.includes(semAcento(a)) || (a === 'Qua
 function responderFicha(q) {
   const t = semAcento(q), A = assuntoDe(t, db.condominios), pedeAta = /\bata\b/.test(t) && !/assembleia/.test(t); if (!A && !pedeAta) return null;
   const citados = condoNoTexto(t), L = citados.length ? citados : db.ui.condo ? [condo(db.ui.condo)].filter(Boolean) : db.condominios;
-  if (pedeAta) return { html: `<p style="margin:0 0 8px">Ata de eleição do síndico:</p>${L.map(c => { const d = ataDe(c.id); return `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${d ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir ata de eleição</button>` : `Ainda não tenho. <a href="#/condominio/${c.id}/administracao">Anexar na ficha</a>`}</p>`; }).join('')}`, fonte: 'Documentos' };
+  if (pedeAta) return { html: `<p style="margin:0 0 8px">Ata de eleição do síndico:</p>${L.map(c => { const d = ataDe(c.id); return `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${d ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir ata de eleição</button>` : `Ainda não tenho. <button class="link" data-act="incluirAta" data-arg="${c.id}">Incluir em Documentos</button>`}</p>`; }).join('')}`, fonte: 'Documentos' };
   const R = L.map(c => [c, A.txt(c, t) || '']), sim = R.filter(r => r[1]), nao = R.filter(r => !r[1]);
   if (A.opcional && !sim.length) return null;
   const falta = nao.length && !A.opcional ? `<p class="small">Ainda não tenho ${esc(A.nome)} de: ${nao.map(([c]) => `<a href="#/condominio/${c.id}/${A.k}">${esc(c.nome)}</a>`).join(', ')}. Quer preencher?</p>` : '';

@@ -277,8 +277,12 @@ form:has([name="cargo"]):not(:has([name="cargo"][value="Outro"]:checked))>div:ha
 .ficha-partes h3.inteiro{margin:10px 0 8px}
 .ficha-partes .conta{margin:-8px 0 12px}
 .ficha-partes .conta:empty{display:none}
+input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:700;color:var(--noite);background:var(--telhado-t);border:0;border-radius:99px;padding:4px 13px;margin-right:10px;cursor:pointer}
 .contatos{margin-bottom:16px}
 .contatos .row{padding:10px 0;border-bottom:1px solid var(--linha)}
+.contatos .row>div{flex:1;min-width:0}
+/* no celular, o contato em cima, a escolha embaixo e os botões por último */
+@media (max-width:640px){.contatos .row:has(.acesso)>div,.contatos .acesso{flex:1 0 100%}}
 .logo-ficha{width:84px;height:84px;border-radius:var(--raio);background:var(--ceu-t);display:grid;place-items:center;overflow:hidden;flex:none}
 .logo-ficha img{width:100%;height:100%;object-fit:contain}
 .logo-mini{width:32px;height:32px;border-radius:9px;object-fit:contain;flex:none}

@@ -155,9 +155,22 @@ const CAMPOS_DOC = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoe
 const situDoc = d => !d.vigencia ? ['Sem vencimento', ''] : diasAte(d.vigencia) < 0 ? ['Vencido', 'vermelho'] : diasAte(d.vigencia) <= 60 ? [`Vence em ${diasAte(d.vigencia)} dias`, 'laranja'] : ['Vigente', 'verde'];
 rotas.documentos = () => `<div class="row"><div><h1>Documentos</h1><p class="sub">Contratos, apólices, AVCB e regimentos. Os que vencem em 60 dias aparecem no Início.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
   ${tabela([{ t: 'Condomínio', f: d => esc(nomeCondo(d.condoId)) }, { t: 'Título', f: d => `<b>${esc(d.titulo)}</b>` }, { t: 'Tipo', f: d => esc(d.tipo) }, { t: 'Vigência', f: d => fmt(d.vigencia) }, { t: 'Situação', f: d => tag(...situDoc(d)) },
-    { t: 'Arquivos', f: d => d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button> <button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Trocar</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` }, { t: 'Moradores', f: d => d.moradores ? tag('Sim', 'verde') : '—' }, { t: 'Sindi', f: d => d.assistente ? tag('Usa', 'roxo') : '—' }], doCondo(db.documentos).sort((a, b) => (a.vigencia || '9').localeCompare(b.vigencia || '9')), { attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
-acoes.novoDoc = () => formulario({ titulo: 'Novo documento', campos: CAMPOS_DOC, largo: true, valores: { condoId: db.ui.condo }, aoSalvar: d => { db.documentos.push({ id: uid('d'), ...d }); } });
-acoes.editDoc = id => { const x = db.documentos.find(d => d.id === id); formulario({ titulo: 'Editar documento', campos: CAMPOS_DOC, largo: true, valores: x, aoSalvar: d => Object.assign(x, d) }); };
+    { t: 'Arquivos', f: d => d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button> <button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Trocar</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` }, { t: 'Moradores', f: d => d.moradores ? tag('Sim', 'verde') : '—' }, { t: 'Sindi', f: d => d.assistente ? tag('Usa', 'roxo') : '—' }, { t: '', f: d => `<button class="btn sm danger" data-act="excluirDoc" data-arg="${d.id}" aria-label="Excluir ${esc(d.titulo)}">Excluir</button>` }], doCondo(db.documentos).sort((a, b) => (a.vigencia || '9').localeCompare(b.vigencia || '9')), { attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
+// o arquivo vai junto no mesmo formulário: guarda o documento e, em seguida, o arquivo dele
+const camposDoc = d => [...CAMPOS_DOC.slice(0, 3), { k: 'novoArquivo', rotulo: 'Arquivo', tipo: 'arquivo', aceita: TIPOS_ARQUIVO.join(','), nota: d?.arquivoId ? `Já tem: ${d.arquivo}. Escolha outro só para trocar.` : 'PDF ou foto, até 10 MB.' }, ...CAMPOS_DOC.slice(3)];
+function salvarDoc({ novoArquivo, ...d }, doc) {
+  const problema = novoArquivo && problemaNoArquivo(novoArquivo); if (problema) { toast(problema); return false; }
+  if (doc) Object.assign(doc, d); else db.documentos.push(doc = { id: uid('d'), ...d });
+  if (novoArquivo) guardarArquivo(novoArquivo, noDocumento(doc.id));
+}
+acoes.novoDoc = valores => formulario({ titulo: 'Novo documento', campos: camposDoc(), largo: true, valores: { condoId: db.ui.condo, ...valores }, aoSalvar: d => salvarDoc(d) });
+acoes.editDoc = id => { const x = db.documentos.find(d => d.id === id); formulario({ titulo: 'Editar documento', campos: camposDoc(x), largo: true, valores: x, aoSalvar: d => salvarDoc(d, x) }); };
+// o arquivo só é apagado depois que o "Desfazer" some
+acoes.excluirDoc = id => {
+  const d = db.documentos.find(x => x.id === id); db.documentos = db.documentos.filter(x => x.id !== id); salvar(); render();
+  toast(`${d.titulo} foi excluído.`, { desfazer: () => { db.documentos.push(d); } });
+  setTimeout(() => { if (!db.documentos.some(x => x.id === id)) apagarArquivo(d.arquivoId); }, 8000);
+};
 
 // ================= INVENTÁRIO =================
 const NORMAS = { // obrigações por categoria de equipamento

@@ -128,6 +128,7 @@ function campo(f, valor) {
   if (f.tipo === 'textarea') return `<label class="f">${rot}<textarea name="${f.k}" placeholder="${esc(f.dica || '')}">${esc(v)}</textarea></label>`;
   if (f.tipo === 'opcao' || f.tipo === 'multi') return `<fieldset class="f opcoes"><legend>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</legend><div class="row">${opcoes(f.opcoes).map(o => `<label class="opc"><input type="${f.tipo === 'multi' ? 'checkbox' : 'radio'}" name="${f.k}" value="${esc(o.v)}" ${(f.tipo === 'multi' ? (v || []).includes(o.v) : o.v === v) ? 'checked' : ''}><span>${esc(o.t)}</span></label>`).join('')}</div>${nota}</fieldset>`;
   if (f.tipo === 'check') return `<label class="f chk"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}> ${esc(f.rotulo)}</label>`;
+  if (f.tipo === 'arquivo') return `<label class="f">${rot}<input type="file" name="${f.k}" accept="${f.aceita}">${nota}</label>`;
   return `<label class="f">${rot}<input type="${f.tipo || 'text'}" name="${f.k}" value="${esc(v)}" placeholder="${esc(f.dica || '')}" ${f.tipo === 'number' ? 'step="any" min="0"' : ''} ${lista ? `list="${lista}"` : ''}>${lista ? `<datalist id="${lista}">${f.sugestoes().map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}${nota}</label>`;
 }
 function lerCampos(campos, raiz = document) {
@@ -136,7 +137,7 @@ function lerCampos(campos, raiz = document) {
     if (f.tipo === 'opcao') { r[f.k] = $(`[name="${f.k}"]:checked`, raiz)?.value || ''; continue; }
     if (f.tipo === 'multi') { r[f.k] = $$(`[name="${f.k}"]:checked`, raiz).map(x => x.value); continue; }
     const el = $(`[name="${f.k}"]`, raiz); if (!el) continue;
-    r[f.k] = f.tipo === 'check' ? el.checked : f.tipo === 'number' ? Number(el.value || 0) : el.value.trim();
+    r[f.k] = f.tipo === 'arquivo' ? el.files[0] : f.tipo === 'check' ? el.checked : f.tipo === 'number' ? Number(el.value || 0) : el.value.trim();
   }
   return r;
 }
