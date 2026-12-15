@@ -189,7 +189,7 @@ const MENU = [
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
   ['vistorias', 'lupa', 'Vistoria guiada', 'WhatsApp'], ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
+  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
   ['grp', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
 const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', orcamento: 'orcamentos' };
@@ -201,7 +201,7 @@ function render() {
   $('#nav').innerHTML = MENU.map(m => m[0] === 'grp' ? `<div class="grp">${m[1]}</div>` :
     `<a href="#/${m[0]}" class="${m[0] === ativo ? 'on' : ''}" ${m[0] === ativo ? 'aria-current="page"' : ''}>${ic(m[1], 22)}<span>${m[2]}</span>${contadorMenu(m[0])}</a>`).join('');
   const opCondos = `<option value="">Todos os condomínios</option>` + db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('');
-  $('#selCondo').innerHTML = opCondos; $('#selCondoM').innerHTML = opCondos;
+  for (const s of ['#selCondo', '#selCondoM']) $(s).innerHTML = opCondos + '<option value="+novo">+ Cadastrar condomínio</option>';
   const nu = nomeUser(db.ui.userId);
   $('#usuario').innerHTML = `<button class="avatar-btn" data-act="menuUsuario" aria-label="Menu de ${esc(nu)}"><span class="avatar">${esc(nu.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span class="nome">${esc(nu.split(' ')[0])}</span>${ic('abaixo', 16)}</button>`;
   depoisRender = [];
@@ -219,7 +219,7 @@ function render() {
   document.title = (m ? m[2] + ' · ' : '') + 'Sindi';
   depoisRender.forEach(f => f());
 }
-acoes.trocarCondo = (_, el) => { db.ui.condo = el.value; salvar(); render(); };
+acoes.trocarCondo = (_, el) => { if (el.value === '+novo') { el.value = db.ui.condo; return acoes.novoCondo(); } db.ui.condo = el.value; salvar(); render(); };
 acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted" style="margin-top:0">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
   <div class="menu-lista"><a href="#/conta" data-fechar>${ic('chaves', 22)}<span>Minha conta</span></a><a href="#" data-act="atalhos">${ic('teclado', 20)}<span>Atalhos do teclado</span></a><a href="#" data-act="boasVindas">${ic('sol', 22)}<span>Rever as boas-vindas</span></a></div>
   <div class="etiqueta mt">Entrar como</div><div class="menu-lista">${db.usuarios.filter(u => u.id !== db.ui.userId && u.status === 'Ativo').map(u => `<a href="#" data-act="entrarComo" data-arg="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel)}</span></span></a>`).join('')}</div>

@@ -284,6 +284,7 @@ body.sindi-aberta .fab{display:none}
 .label-qr .cod{font-family:ui-monospace,Menlo,monospace;font-size:18px;font-weight:700;letter-spacing:2px;margin:6px 0}
 .step{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--linha)}
 .step:last-child{border-bottom:0}
+.step>.btn{align-self:center;flex:none}
 .step .bola{width:30px;height:30px;border-radius:50%;border:2px solid var(--linha-forte);display:grid;place-items:center;font-weight:800;flex:none}
 .step.feito .bola{background:var(--salvia);border-color:var(--salvia);color:var(--nuvem)}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);display:flex;align-items:center;gap:10px;background:var(--salvia);color:var(--nuvem);padding:8px 18px 8px 8px;border-radius:999px;font-weight:700;z-index:80;opacity:0;transition:opacity .25s,transform .3s var(--anda);pointer-events:none;box-shadow:var(--sombra-flutua);max-width:calc(100vw - 32px)}

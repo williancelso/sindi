@@ -61,10 +61,11 @@ rotas.home = () => {
   const h = new Date().getHours(); const nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const passos = primeirosPassos(db.ui.condo);
   // o resumo da Sindi: primeiro o que ela viu, depois o próximo passo
   const primeira = minhasAtr[0] || atr[0] || minhasHoje[0];
   const partes = [atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, docs.length && `${docs.length} contrato${docs.length > 1 ? 's' : ''} perto de vencer`].filter(Boolean);
-  const resumo = partes.length ? `Já vi aqui: ${partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.at(-1) : partes[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : 'Está tudo em dia por aqui. Aproveita o café com calma.';
+  const resumo = partes.length ? `Já vi aqui: ${partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.at(-1) : partes[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : passos ? 'Este prédio é novo por aqui. Vamos montar juntos? Os primeiros passos estão logo abaixo.' : 'Está tudo em dia por aqui. Aproveita o café com calma.';
   const kpi = (n, txt, icone, ir, atencao) => `<div class="card kpi ${atencao ? 'atencao' : ''}" data-go="${ir}" role="link" tabindex="0">${ic(icone, 42)}<div><div class="n">${n}</div><div class="muted">${txt}</div></div></div>`;
   const lista = (titulo, itens, ir) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
       <div class="it" data-go="#/atividade/${a.id}" role="link" tabindex="0">
@@ -76,6 +77,7 @@ rotas.home = () => {
       <div class="atalhos-rapidos"><a class="btn pri" href="#/nova">${ic('mais', 18)} Cadastrar atividade</a><button class="btn" data-act="sindi">Fala com a Sindi</button><button class="btn" data-act="busca">${ic('busca', 17)} Buscar</button></div></div>
     <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio, com sol e nuvens">
   </div>
+  ${passos}
   <div class="grid g4 kpis">
     ${kpi(atr.length, 'Atrasadas', 'guarda-chuva', '#/atividades/atrasadas', atr.length > 0)}
     ${kpi(sete.length, 'Vencem em 7 dias', 'calendario', '#/atividades/avencer')}

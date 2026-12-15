@@ -1,4 +1,4 @@
-// Notificações, Orçamentos, Pagamentos, Fornecedores, Documentos, Inventário, Férias, Minha conta e Ajuda.
+// Notificações, Orçamentos, Pagamentos, Fornecedores, Documentos, Inventário, Férias, Condomínios, Minha conta e Ajuda.
 
 // ================= NOTIFICAÇÕES A MORADORES =================
 const SITUACOES = ['Rascunho', 'Com o jurídico', 'Para enviar', 'Enviada ao morador', 'Defesa recebida', 'Concluída'];
@@ -263,6 +263,32 @@ acoes.novoFunc = () => formulario({ titulo: 'Novo funcionário', campos: CAMPOS_
 acoes.editFunc = id => { const e = db.funcionarios.find(x => x.id === id); formulario({ titulo: 'Editar funcionário', campos: CAMPOS_FUNC, largo: true, valores: e, aoSalvar: d => Object.assign(e, d) }); };
 acoes.registrarFerias = id => { const e = db.funcionarios.find(x => x.id === id); confirmar(`Registrar que ${e.nome} tirou as férias do ${ferias(e).ref}?`, () => { e.feriasTiradas = Number(e.feriasTiradas || 0) + 1; }, 'Registrar'); };
 
+// ================= CONDOMÍNIOS =================
+rotas.condominios = () => `<div class="row mb"><h1 style="margin:0;flex:1">Condomínios</h1><button class="btn pri" data-act="novoCondo">+ Cadastrar condomínio</button></div>
+  <p class="sub">Os prédios de que você cuida. Toque em um para editar.</p>
+  ${tabela([{ t: 'Nome', f: c => `<b>${esc(c.nome)}</b>` }, { t: 'CNPJ', f: c => esc(c.cnpj || '—') }, { t: 'Unidades', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
+    { t: 'Links de cadastro', f: c => `<button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|morador">Morador</button> <button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|fornecedor">Fornecedor</button>` },
+    { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Abrir</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button>` }], db.condominios, { attrs: c => `data-act="editCondo" data-arg="${c.id}"` })}`;
+// mostra o sistema só com este condomínio
+acoes.abrirCondo = id => { db.ui.condo = id; salvar(); location.hash = '#/home'; };
+// condomínio cadastrado do zero: o Início mostra o que falta montar, até ficar tudo pronto
+function primeirosPassos(id) {
+  const c = condo(id); if (!c || !c.criadoEm) return '';
+  const tem = lista => lista.some(x => x.condoId === id);
+  const passos = [
+    [tem(db.documentos), 'Guardar o primeiro documento', 'Regimento, contrato ou seguro. Eu aviso antes de vencer.', 'data-act="novoDoc"'],
+    [(db.inventario[id]?.itens || []).length > 0, 'Montar o inventário', 'Locais e equipamentos do prédio: elevador, bomba, extintor.', `data-go="#/inventario/${id}"`],
+    [tem(db.funcionarios), 'Cadastrar um funcionário', 'Zelador, porteiro, limpeza. Eu cuido do controle de férias.', 'data-act="novoFunc"'],
+    [tem(db.atividades), 'Cadastrar a primeira atividade', 'Escreva do seu jeito. Eu organizo e você confere.', 'data-go="#/nova"'],
+    [tem(db.conversas), 'Simular a mensagem de um morador', 'Veja como eu atendo e o que eu passo para você.', 'data-act="primeiraConversa"'],
+  ];
+  const feitos = passos.filter(p => p[0]).length;
+  if (feitos === passos.length) return '';
+  return `<section class="secao"><div class="etiqueta">Primeiros passos</div><div class="card"><h3>${esc(c.nome)}<span class="spacer"></span>${tag(`${feitos} de ${passos.length}`, 'azul')}</h3>
+    <div class="steps">${passos.map(([ok, t, d, abrir], n) => `<div class="step ${ok ? 'feito' : ''}"><div class="bola">${ok ? ic('check', 16) : n + 1}</div><div style="flex:1"><b>${t}</b><div class="small muted">${d}</div></div>${ok ? '' : `<button class="btn sm" ${abrir} aria-label="${t}">Começar</button>`}</div>`).join('')}</div></div></section>`;
+}
+acoes.primeiraConversa = () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); };
+
 // ================= MINHA CONTA =================
 let abaConta = 'dados';
 rotas.conta = () => {
@@ -272,8 +298,6 @@ rotas.conta = () => {
     <div class="row"><label class="f"><span>Cor principal</span><input type="color" id="corPri" value="${db.empresa.corPrincipal || '#5B7DA3'}" style="width:80px;height:40px"></label><label class="f"><span>Cor secundária</span><input type="color" id="corSec" value="${db.empresa.corSecundaria || '#7A9A7E'}" style="width:80px;height:40px"></label></div>
     <button class="btn pri" data-act="salvarEmp">Atualizar</button></div>`;
   if (abaConta === 'usuarios') corpo = (COM_LOGIN ? `<p class="small muted mb">Quem está aqui como Ativo pode entrar na Sindi. Toque em Link de acesso, mande o link para a pessoa e pronto: ela abre e já entra. Inativo perde o acesso.</p>` : '') + `<button class="btn pri mb" data-act="novoUser">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: u => `<b>${esc(u.nome)}</b>${u.id === db.ui.userId ? ' ' + tag('você', 'verde') : ''}` }, { t: 'E-mail', f: u => esc(u.email) }, { t: 'Papel', f: u => esc(u.papel) }, { t: 'Status', f: u => tag(u.status, u.status === 'Ativo' ? 'verde' : '') }, { t: '', f: u => (COM_LOGIN && u.status === 'Ativo' && u.email && String(u.email).trim().toLowerCase() !== nuvem.email ? `<button class="btn sm" data-act="linkAcesso" data-arg="${u.id}">Link de acesso</button> ` : '') + (u.id !== db.ui.userId ? `<button class="btn sm" data-act="entrarComo" data-arg="${u.id}">Usar como</button>` : '') }], db.usuarios, { attrs: u => `data-act="editUser" data-arg="${u.id}"` });
-  if (abaConta === 'condominios') corpo = `<button class="btn pri mb" data-act="novoCondo">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: c => `<b>${esc(c.nome)}</b>` }, { t: 'CNPJ', f: c => esc(c.cnpj) }, { t: 'Unidades', f: c => c.unidades }, { t: 'Mandato até', f: c => fmt(c.mandato) },
-    { t: 'Links de cadastro', f: c => `<button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|morador">Morador</button><button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|fornecedor">Fornecedor</button>` }, { t: '', f: c => `<button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button>` }], db.condominios, { attrs: c => `data-act="editCondo" data-arg="${c.id}"` });
   if (abaConta === 'categorias') corpo = `${abas([['atividades', 'Atividades'], ['pagamentos', 'Pagamentos'], ['fornecedores', 'Fornecedores']], abaCat, 'abaCat')}
     <p class="muted">Categorias em dois níveis: o grupo (macro) e a categoria. O painel de atividades mostra a distribuição por grupo.</p><button class="btn pri mb" data-act="novaCat">+ Nova categoria</button>
     ${[...new Set(db.categorias[abaCat].map(c => c.grupo))].map(g => `<div class="card mb"><h3>${esc(g)}</h3><div class="row">${db.categorias[abaCat].filter(c => c.grupo === g).map(c => `<span class="tag azul">${esc(c.nome)} <a href="#" data-act="delCat" data-arg="${esc(c.nome)}" title="Remover">×</a></span>`).join('')}</div></div>`).join('')}`;
@@ -285,11 +309,11 @@ rotas.conta = () => {
     <div class="card mt"><b>WhatsApp e Sindi</b><p class="small muted">Ficam em <a href="#/whatsapp-config">WhatsApp › Configurações</a>.</p></div>`; }
   if (abaConta === 'dadosapp') corpo = `<div class="card" style="max-width:640px"><h3>Seus dados</h3><p class="small muted">Este protótipo guarda tudo no próprio navegador, neste computador. Faça um backup para não perder.</p>
     <div class="row"><button class="btn" data-act="backup">${ic('baixar', 17)} Baixar backup (JSON)</button><label class="btn">${ic('subir', 17)} Restaurar backup<input type="file" accept=".json" id="restaurarArq" hidden></label><button class="btn danger" data-act="resetar">Voltar aos dados de exemplo</button></div></div>`;
-  return `<h1>Minha conta</h1><p class="sub">Empresa, equipe, condomínios e preferências.</p>${abas([['dados', 'Dados'], ['usuarios', 'Usuários'], ['condominios', 'Condomínios'], ['categorias', 'Categorias'], ['preferencias', 'Preferências'], ['dadosapp', 'Backup']], abaConta, 'abaConta')}${corpo}`;
+  return `<h1>Minha conta</h1><p class="sub">Empresa, equipe e preferências.</p>${abas([['dados', 'Dados'], ['usuarios', 'Usuários'], ['categorias', 'Categorias'], ['preferencias', 'Preferências'], ['dadosapp', 'Backup']], abaConta, 'abaConta')}${corpo}`;
 };
 const CAMPOS_EMP = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'email', rotulo: 'E-mail principal' }, { k: 'telefone', rotulo: 'Telefone principal' }, { k: 'grupoWhats', rotulo: 'Grupo de WhatsApp da empresa' }];
 const CAMPOS_USER = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail', obrig: true }, { k: 'papel', rotulo: 'Papel', tipo: 'select', opcoes: ['Síndica profissional', 'Síndico profissional', 'Gerente predial', 'Assistente', 'Zelador'] }, { k: 'status', rotulo: 'Status', tipo: 'select', opcoes: ['Ativo', 'Inativo'], semVazio: true }];
-const CAMPOS_CONDO = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'unidades', rotulo: 'Número de unidades', tipo: 'number' }, { k: 'mandato', rotulo: 'Mandato do síndico até', tipo: 'date' }];
+const CAMPOS_CONDO = [{ k: 'nome', rotulo: 'Nome', obrig: true, dica: 'Ex.: Residencial das Palmeiras' }, { k: 'cnpj', rotulo: 'CNPJ (pode deixar para depois)' }, { k: 'unidades', rotulo: 'Número de unidades', tipo: 'number' }, { k: 'mandato', rotulo: 'Mandato do síndico até', tipo: 'date' }];
 acoes.abaConta = a => { abaConta = a; render(); };
 acoes.salvarEmp = () => { Object.assign(db.empresa, lerCampos(CAMPOS_EMP, $('#frmEmp')), { corPrincipal: $('#corPri').value, corSecundaria: $('#corSec').value }); salvar(); render(); toast('Dados atualizados'); };
 let abaCat = 'atividades';
@@ -333,8 +357,18 @@ acoes.linkAcesso = async id => {
 };
 acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
 acoes.entrarComo = id => { db.ui.userId = id; salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
-acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: CAMPOS_CONDO, aoSalvar: d => { const id = uid('c'); db.condominios.push({ id, ...d }); db.config.iaPorCondo[id] = true; } });
-acoes.editCondo = id => { const c = condo(id); formulario({ titulo: 'Editar condomínio', campos: CAMPOS_CONDO, valores: c, aoSalvar: d => Object.assign(c, d) }); };
+acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: CAMPOS_CONDO, textoSalvar: 'Cadastrar', aoSalvar: d => {
+  if (nomeRepetido(d.nome)) return false;
+  const id = uid('c');
+  db.condominios.push({ id, ...d, criadoEm: hojeIso() });
+  db.config.iaPorCondo[id] = true;
+  db.config.appModulos[id] = { chamados: true, compartilhadas: true, documentos: true, notificacoes: true, sindi: true };
+  db.ui.condo = id; // já abre o condomínio novo, no Início, com os primeiros passos
+  location.hash = '#/home';
+  toast('Pronto. O ' + d.nome + ' já está comigo.');
+} });
+const nomeRepetido = (nome, id) => { const tem = db.condominios.some(c => c.id !== id && semAcento(c.nome) === semAcento(nome)); if (tem) toast('Já existe um condomínio com esse nome.'); return tem; };
+acoes.editCondo = id => { const c = condo(id); formulario({ titulo: 'Editar condomínio', campos: CAMPOS_CONDO, valores: c, aoSalvar: d => { if (nomeRepetido(d.nome, id)) return false; Object.assign(c, d); } }); };
 acoes.backup = () => baixar(`sindi-backup-${hojeIso()}.json`, JSON.stringify(db, null, 2), 'application/json');
 acoes.resetar = () => confirmar('Apagar tudo o que foi feito e voltar aos dados de exemplo? Faça um backup antes se quiser guardar.', () => { db = criarDadosIniciais(); }, 'Voltar ao exemplo');
 document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' || !e.target.files[0]) return; e.target.files[0].text().then(t => { try { const d = JSON.parse(t); if (d.versao !== 1) throw 0; db = d; salvar(); render(); toast('Backup restaurado'); } catch (_) { toast('Arquivo de backup inválido'); } }); });
@@ -342,6 +376,7 @@ document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' ||
 // ================= CENTRAL DE AJUDA =================
 rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e o que ainda é simulado neste protótipo.</p>
   <div class="grid g2">
+    <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu mostro os primeiros passos no Início.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
     <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. Cadastre escrevendo ou falando: a Sindi preenche e você confere.</p></div>
     <div class="card"><h3>${ic('interfone', 30)} WhatsApp</h3><p>Use “Simular mensagem de morador” para ver a triagem e a Sindi respondendo pela base de conhecimento. Emergências avisam o grupo da empresa.</p></div>
     <div class="card"><h3>${ic('regador', 30)} Mensagens automáticas</h3><p>Ligue os gatilhos e eles registram a mensagem que sairia pelo WhatsApp quando algo acontece (atividade criada, finalizada, orçamento aprovado…).</p></div>
