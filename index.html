@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@1,400;1,500&family=Caveat:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=47c943aacc">
+  <link rel="stylesheet" href="styles.css?v=6c6a420736">
 </head>
 <body>
   <a class="pular" href="#content">Ir para o conteúdo</a>
@@ -51,20 +51,20 @@
   <div class="paleta-bg" id="paleta" role="dialog" aria-modal="true" aria-label="Busca"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="icones.js?v=47c943aacc"></script>
-  <script src="seed.js?v=47c943aacc"></script>
-  <script src="core.js?v=47c943aacc"></script>
-  <script src="atividades.js?v=47c943aacc"></script>
-  <script src="whatsapp.js?v=47c943aacc"></script>
-  <script src="modulos.js?v=47c943aacc"></script>
-  <script src="condominio.js?v=47c943aacc"></script>
-  <script src="experiencia.js?v=47c943aacc"></script>
-  <script src="config.js?v=47c943aacc"></script>
+  <script src="icones.js?v=6c6a420736"></script>
+  <script src="seed.js?v=6c6a420736"></script>
+  <script src="core.js?v=6c6a420736"></script>
+  <script src="atividades.js?v=6c6a420736"></script>
+  <script src="whatsapp.js?v=6c6a420736"></script>
+  <script src="modulos.js?v=6c6a420736"></script>
+  <script src="condominio.js?v=6c6a420736"></script>
+  <script src="experiencia.js?v=6c6a420736"></script>
+  <script src="config.js?v=6c6a420736"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-  <script src="nuvem.js?v=47c943aacc"></script>
+  <script src="nuvem.js?v=6c6a420736"></script>
   <script>
     carregar();
-    window.addEventListener('hashchange', () => { if (fechado()) return; fecharModal(); render(); document.getElementById('content').scrollTop = 0; });
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#espaco=')) return location.reload(); if (fechado()) return; fecharModal(); render(); document.getElementById('content').scrollTop = 0; });
     if (!fecharAteEntrar()) { render(); comecarExperiencia(); }
     conectarNuvem();
   </script>

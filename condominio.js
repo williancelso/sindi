@@ -167,7 +167,8 @@ acoes.fichaItem = arg => {
   formulario({ titulo: x ? L.edita : L.novo, campos: L.campos, valores: x || { [L.chave]: preset }, aoSalvar: d => {
     const f = lista === 'prestadores' && db.fornecedores.find(y => semAcento(y.nome) === semAcento(d.nome));
     if (f) { d.telefone = d.telefone || f.celular || ''; d.email = d.email || f.email || ''; }
-    if (x) Object.assign(x, d); else c[lista] = [...(c[lista] || []), { id: uid('x'), ...d }];
+    const atual = x && (c[lista] || []).find(i => i.id === itemId); // procura de novo: outra pessoa pode ter mudado a lista
+    if (atual) Object.assign(atual, d); else c[lista] = [...(c[lista] || []), { id: uid('x'), ...d }];
   } });
 };
 acoes.tirarItemFicha = arg => { const [id, lista, itemId] = arg.split('|'); const c = condo(id), antes = c[lista]; c[lista] = antes.filter(x => x.id !== itemId); salvar(); render(); toast('Contato tirado da ficha.', { desfazer: () => { c[lista] = antes; } }); };

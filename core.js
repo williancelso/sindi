@@ -1,5 +1,5 @@
 // Núcleo: dados, utilidades, modal, formulários, rotas e IA local.
-const CHAVE = 'sindi-v1';
+let CHAVE = 'sindi-v1'; // com o espaço por link, nuvem.js troca por outra
 let db;
 function carregar() {
   try { db = JSON.parse(guardado.ler(CHAVE)); } catch (e) { db = null; }
@@ -32,7 +32,7 @@ function completarDados() {
 }
 // o navegador pode recusar o armazenamento (aba anônima, página hospedada): nesse caso segue sem ele
 const guardado = { ler: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento local */ } } };
-// com login, o navegador guarda só o que é da pessoa: os dados da equipe ficam no banco
+// com os dados no banco, o navegador guarda só o que é da pessoa
 function guardarLocal() { guardado.gravar(CHAVE, JSON.stringify(typeof soDaPessoa === 'function' ? soDaPessoa() : db)); }
 function salvar() { guardarLocal(); if (typeof sincronizar === 'function') sincronizar(); }
 
@@ -233,7 +233,7 @@ acoes.trocarCondo = (_, el) => { if (el.value === '+novo') { el.value = db.ui.co
 acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted" style="margin-top:0">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
   <div class="menu-lista"><a href="#/conta" data-fechar>${ic('chaves', 22)}<span>Minha conta</span></a><a href="#" data-act="atalhos">${ic('teclado', 20)}<span>Atalhos do teclado</span></a><a href="#" data-act="boasVindas">${ic('sol', 22)}<span>Rever as boas-vindas</span></a></div>
   <div class="etiqueta mt">Entrar como</div><div class="menu-lista">${db.usuarios.filter(u => u.id !== db.ui.userId && u.status === 'Ativo').map(u => `<a href="#" data-act="entrarComo" data-arg="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel)}</span></span></a>`).join('')}</div>
-  ${typeof nuvem !== 'undefined' && nuvem.tipo === 'supabase' ? `<div class="menu-lista mt"><a href="#" data-act="sair">${ic('sair', 20)}<span>Sair <span class="small muted">· ${esc(nuvem.email)}</span></span></a></div>` : '<p class="small muted mt">Neste protótipo não há login: trocar de usuário mostra o sistema do jeito que cada pessoa da equipe vê.</p>'}` });
+  ${typeof nuvem !== 'undefined' && nuvem.tipo === 'supabase' ? `<div class="menu-lista mt"><a href="#" data-act="sair">${ic('sair', 20)}<span>Sair <span class="small muted">· ${esc(nuvem.email)}</span></span></a></div>` : typeof ESPACO !== 'undefined' && ESPACO ? `<div class="menu-lista mt"><a href="#" data-act="copiarEspaco">${ic('copiar', 20)}<span>Copiar o link para entrar aqui</span></a></div>` : '<p class="small muted mt">Neste protótipo não há login: trocar de usuário mostra o sistema do jeito que cada pessoa da equipe vê.</p>'}` });
 // número pequeno ao lado do menu: só o que pede atenção
 function contadorMenu(rota) {
   const n = rota === 'atividades' ? doCondo(db.atividades).filter(a => aberta(a) && atrasada(a)).length

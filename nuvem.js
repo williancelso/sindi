@@ -1,5 +1,6 @@
 // Dados da equipe online, no banco Supabase (config.js).
-// Quem entra (link por e-mail, só para a equipe) vê os mesmos condomínios, atividades e conversas,
+// Dois jeitos de entrar: pelo link do espaço (sem login, para testes) ou com login (só a equipe).
+// Nos dois, quem entra vê os mesmos condomínios, atividades e conversas,
 // e as mudanças de um chegam na tela dos outros sozinhas.
 //
 // Cada atividade, conversa, fornecedor, campo da configuração etc. é uma linha própria no banco
@@ -10,7 +11,17 @@
 // Sem banco configurado (abrindo o index.html no computador), tudo continua só no navegador.
 // Como página do Claude, o app usa os downloads e o ditado do Claude, sem banco.
 const HOSPEDADO = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
-const COM_LOGIN = !HOSPEDADO && typeof SUPABASE !== 'undefined' && !!SUPABASE.url;
+const COM_LOGIN = !HOSPEDADO && typeof SUPABASE !== 'undefined' && !!SUPABASE.url && SUPABASE.login;
+// espaço por link: a chave vem no endereço uma vez e fica guardada, para a pessoa voltar direto
+const CHAVE_ESPACO = 'sindi-espaco';
+const ESPACO = (() => {
+  if (HOSPEDADO || COM_LOGIN || typeof SUPABASE === 'undefined' || !SUPABASE.url) return '';
+  const m = /^#espaco=([\w-]{20,})$/.exec(location.hash);
+  if (m) { guardado.gravar(CHAVE_ESPACO, m[1]); history.replaceState(null, '', location.pathname + location.search); return m[1]; }
+  return guardado.ler(CHAVE_ESPACO) || '';
+})();
+const COMPARTILHADO = COM_LOGIN || !!ESPACO; // os dados ficam no banco, não no navegador
+if (ESPACO) CHAVE = CHAVE_ESPACO + '-pessoa'; // a demonstração que a pessoa tinha neste navegador fica intacta
 const PESSOAIS = new Set(['ui', 'conversaSindi', 'historicoSindi']);
 // em lista, cada item é um registro; o id dele vem daqui (o padrão é o campo "id")
 const ID_NA_LISTA = { lixeira: x => x.item && x.item.id, triagem: x => x.assunto };
@@ -19,6 +30,7 @@ const nuvem = {
   pronto: false, pendente: false, timer: 0, fila: Promise.resolve(),
   base: {},   // o que o banco tem, como este navegador viu por último: { tipo, v } ou { tipo, itens: { id: registro } }
   ordem: {},  // posição de cada item nas listas: ordem[parte][id]
+  versao: 0, envios: 0, falhou: false, // espaço por link: até onde já leu, quantos envios fez, se o último falhou
   espera: null // mudanças que chegaram antes da primeira leitura terminar
 };
 let capDownloads = null, capDitado = null;
@@ -44,9 +56,9 @@ function diferenca(antes, agora) {
   for (const k of Object.keys(antes)) if (!(k in agora)) removidas.push(k);
   return Object.keys(dados).length || removidas.length ? { dados, removidas } : null;
 }
-// o que fica no navegador quando há login: só o que é da pessoa
+// o que fica no navegador quando os dados estão no banco: só o que é da pessoa
 function soDaPessoa() {
-  if (!COM_LOGIN) return db;
+  if (!COMPARTILHADO) return db;
   const fica = { versao: db.versao };
   for (const k of PESSOAIS) if (db[k] !== undefined) fica[k] = db[k];
   return fica;
@@ -98,9 +110,10 @@ function enviarMudancas() {
     for (const id of Object.keys(b.itens)) if (!vistos.has(id)) { lote.push({ acao: 'apagar', colecao: parte, id }); delete b.itens[id]; delete ord[id]; }
   }
   if (!lote.length) return;
-  nuvem.fila = nuvem.fila.then(() => nuvem.gravar(lote)).then(() => faixa(''), () => {
-    esquecer(lote);
-    faixa('Não consegui salvar online agora. Tento de novo na próxima mudança.');
+  nuvem.envios++;
+  nuvem.fila = nuvem.fila.then(() => nuvem.gravar(lote)).then(() => { nuvem.falhou = false; faixa(''); }, () => {
+    esquecer(lote); nuvem.falhou = true;
+    faixa(ESPACO ? 'Sem conexão com o banco agora. Deixe esta tela aberta: eu tento de novo sozinha.' : 'Não consegui salvar online agora. Tento de novo na próxima mudança.');
   });
 }
 // o envio falhou: desfaz o que este navegador achava que o banco já tinha, para mandar de novo
@@ -151,7 +164,10 @@ function receber(evento, linha) {
   const meu = antes && aqui ? diferenca(antes, aqui) : null;
   if (meu) { Object.assign(novo, meu.dados); for (const k of meu.removidas) delete novo[k]; }
   const valor = desembrulha(novo);
-  if (!lista) local[id] = valor;
+  // muda o mesmo objeto, sem trocar por outro: um formulário aberto continua editando o registro certo
+  const alvo = lista ? local[pos] : local[id];
+  if (objeto(alvo) && objeto(valor)) { for (const k of Object.keys(alvo)) if (!(k in valor)) delete alvo[k]; Object.assign(alvo, valor); }
+  else if (!lista) local[id] = valor;
   else if (pos >= 0) local[pos] = valor;
   else { // item novo: entra no lugar dele na lista
     const o = ord[id] ?? 0, j = local.findIndex(x => { const xi = idNaLista(parte, x); return antesNaLista(o, id, ord[xi] ?? 0, xi); });
@@ -213,18 +229,97 @@ function primeiraCarga() {
 
 // ---------- antes de entrar ----------
 const fechado = () => document.body.classList.contains('fechado');
-// com login, o sistema só aparece depois de entrar
-function fecharAteEntrar() { if (COM_LOGIN) document.body.classList.add('fechado'); return COM_LOGIN; }
+// com os dados no banco, o sistema só aparece depois de ler o que está lá
+function fecharAteEntrar() { if (COMPARTILHADO) document.body.classList.add('fechado'); return COMPARTILHADO; }
 function abrirSistema() { if (!fechado()) return render(); document.body.classList.remove('fechado'); render(); comecarExperiencia(); }
 
 function conectarNuvem() {
   if (HOSPEDADO && window.claude && window.claude.use) return conectarClaude();
+  if (ESPACO) return conectarEspaco();
   if (!COM_LOGIN) return;
   if (!window.supabase) return avisoFechado('Não consegui abrir a entrada da Sindi. Confira a internet e recarregue a página.');
   conectarSupabase().catch(() => { abrindo(false); avisoFechado('Não consegui falar com o banco da equipe. Recarregue a página para tentar de novo.'); });
 }
 
-// ---------- Supabase ----------
+// ---------- espaço por link, sem login ----------
+async function pedir(funcao, dados, fechando) {
+  const corpo = JSON.stringify({ chave: ESPACO, ...dados });
+  const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/${funcao}`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: corpo, keepalive: !!fechando && corpo.length < 30000 });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw Object.assign(new Error(e.message || 'erro'), { codigo: e.code }); }
+  return r.status === 204 ? null : r.json();
+}
+let saindoDaTela = false;
+async function conectarEspaco() {
+  abrindo(true);
+  try {
+    nuvem.gravar = lote => pedir('espaco_gravar', { lote }, saindoDaTela);
+    const r = await pedir('espaco_ler', { desde: 0 });
+    nuvem.versao = r.versao; nuvem.tipo = 'espaco';
+    montar(r.linhas); // espaço ainda vazio: começa com os dados de exemplo
+    trazerDesteNavegador();
+    abrindo(false); primeiraCarga();
+    setInterval(buscarNovidades, 3000);
+  } catch (e) {
+    abrindo(false);
+    if (e.codigo !== 'P0002') return avisoFechado('Não consegui falar com o banco. Confira a internet e recarregue a página.');
+    guardado.gravar(CHAVE_ESPACO, '');
+    avisoFechado('Esse link não vale mais. Peça o link novo para quem te mandou, ou recarregue para ver a demonstração.');
+  }
+}
+// pergunta ao banco o que mudou desde a última leitura. Só com a tela à vista
+let buscando = false;
+async function buscarNovidades() {
+  if (buscando || document.hidden || !nuvem.pronto) return;
+  buscando = true;
+  try {
+    if (nuvem.falhou) enviarMudancas();
+    await nuvem.fila;
+    const envios = nuvem.envios, r = await pedir('espaco_ler', { desde: nuvem.versao });
+    if (envios === nuvem.envios) { // se algo foi enviado no meio da leitura, ela já nasceu velha: lê de novo na próxima
+      nuvem.versao = r.versao;
+      for (const l of r.linhas) chegou(l.apagado ? 'apagar' : 'gravar', l);
+    }
+  } catch (e) { /* sem internet: tenta na próxima */ }
+  buscando = false;
+}
+// saindo da tela: manda na hora o que ainda esperava; voltando, busca na hora
+document.addEventListener('visibilitychange', () => {
+  if (!ESPACO || !nuvem.pronto) return;
+  if (!document.hidden) return buscarNovidades();
+  clearTimeout(nuvem.timer); saindoDaTela = true; enviarMudancas(); nuvem.fila.finally(() => { saindoDaTela = false; });
+});
+// quem já testava sem o link leva para o espaço os condomínios que cadastrou, com tudo o que é deles. Uma vez só
+function trazerDesteNavegador() {
+  const marca = CHAVE_ESPACO + '-trouxe';
+  if (guardado.ler(marca) === ESPACO) return;
+  guardado.gravar(marca, ESPACO);
+  let meu; try { meu = JSON.parse(guardado.ler('sindi-v1')); } catch (e) { return; }
+  if (!meu || !Array.isArray(meu.condominios)) return;
+  const novos = meu.condominios.filter(c => c.criadoEm && !condo(c.id)); if (!novos.length) return;
+  const ids = new Set(novos.map(c => c.id));
+  for (const c of novos) { if (db.condominios.some(x => x.slug && x.slug === c.slug)) delete c.slug; db.condominios.push(c); }
+  for (const k of Object.keys(db)) {
+    if (k === 'condominios' || PESSOAIS.has(k) || !Array.isArray(db[k]) || !Array.isArray(meu[k])) continue;
+    const tem = new Set(db[k].map(x => idNaLista(k, x)));
+    for (const x of meu[k]) {
+      const id = idNaLista(k, x); if (!id || tem.has(id)) continue;
+      const dele = ids.has(x.condoId || x.item?.condoId); if (!dele && k !== 'fornecedores' && k !== 'usuarios') continue;
+      if (x.num && db[k].some(y => y.num === x.num)) x.num = Math.max(...db[k].map(y => y.num || 0)) + 1; // o número não repete
+      db[k].push(x);
+    }
+  }
+  for (const [k, s] of Object.entries(meu.series || {})) if (ids.has(s.condoId)) db.series[k] = s;
+  for (const id of ids) {
+    if (meu.inventario?.[id]) db.inventario[id] = meu.inventario[id];
+    for (const m of ['iaPorCondo', 'appModulos']) if (meu.config?.[m]?.[id] !== undefined) db.config[m][id] = meu.config[m][id];
+  }
+  setTimeout(() => toast(`Trouxe para cá: ${novos.map(c => c.nome).join(', ')}.`), 900);
+}
+const linkEspaco = () => `${location.origin}${location.pathname}#espaco=${ESPACO}`;
+acoes.copiarEspaco = () => copiar(linkEspaco(), 'Link copiado. Quem abrir já entra.');
+acoes.sairEspaco = () => confirmar('Sair deste espaço neste navegador? Os dados continuam no banco. Para voltar, abra o link de novo.', () => { clearTimeout(nuvem.timer); enviarMudancas(); nuvem.fila.finally(() => { guardado.gravar(CHAVE_ESPACO, ''); location.reload(); }); }, 'Sair');
+
+// ---------- Supabase, com login ----------
 async function conectarSupabase() {
   const sb = window.supabase.createClient(SUPABASE.url, SUPABASE.chave, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
   nuvem.sb = sb;
