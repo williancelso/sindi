@@ -3,6 +3,7 @@
 const AREAS = ['Academia', 'Piscina', 'Quadra', 'Brinquedoteca', 'Playground', 'Salão de festas', 'Salão de jogos', 'Churrasqueira', 'Espaço gourmet', 'Sauna', 'Coworking', 'Cinema', 'Espaço pet', 'Bicicletário', 'Lavanderia', 'Minimercado', 'Horta', 'Jardim'];
 const FUNCOES_CORPO = ['Subsíndico', 'Presidente do conselho', 'Conselheiro', 'Suplente'];
 const SERVICOS_PREST = ['Portaria', 'Zelador', 'Bombas', 'Elevadores', 'Limpeza', 'Portões', 'Interfone', 'Câmeras', 'Jardim', 'Piscina', 'Dedetização', 'Gás', 'Outro'];
+const SETORES_ADM = ['Gerente da conta', 'Financeiro', 'Cobrança', 'Departamento pessoal', 'Jurídico', 'Manutenção', 'Atendimento'];
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const qtd = (k, rotulo) => ({ k, rotulo, tipo: 'number', dica: '0' });
 
@@ -12,7 +13,7 @@ const SECOES_CONDO = [
     { k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ', dica: '00.000.000/0001-00' }, { k: 'cep', rotulo: 'CEP' }, { k: 'endereco', rotulo: 'Endereço', dica: 'Rua ou avenida' }, { k: 'numero', rotulo: 'Número' }, { k: 'complemento', rotulo: 'Complemento' },
     { k: 'bairro', rotulo: 'Bairro' }, { k: 'cidade', rotulo: 'Cidade' }, { k: 'uf', rotulo: 'Estado', tipo: 'select', opcoes: UFS }] },
   { k: 'contato', t: 'Contato do condomínio', curto: 'Contato', icone: 'correio', essencial: ['telefone'], campos: [{ k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
-  { k: 'administracao', t: 'Administração', curto: 'Administração', icone: 'chaves', essencial: ['sindico', 'mandatoInicio'], campos: [
+  { k: 'administracao', t: 'Administração', curto: 'Administração', icone: 'chaves', essencial: ['sindico', 'mandatoInicio'], lista: 'setores', campos: [
     { k: 'sindico', rotulo: 'Síndico responsável', sugestoes: () => db.usuarios.map(u => u.nome) }, { k: 'administradora', rotulo: 'Administradora', sugestoes: () => db.fornecedores.map(f => f.nome) },
     { k: 'admContato', rotulo: 'Contato da administradora', dica: 'Nome e telefone' }, { k: 'admEmail', rotulo: 'E-mail da administradora', tipo: 'email' },
     { k: 'mandatoInicio', rotulo: 'Início do mandato', tipo: 'date' }, { k: 'mandato', rotulo: 'Fim do mandato', tipo: 'date' },
@@ -41,6 +42,8 @@ const SECOES_CONDO = [
     { k: 'fluxoMorador', rotulo: 'Quando um morador se cadastra', tipo: 'opcao', opcoes: [{ v: 'Aprovação', t: 'A equipe aprova' }, { v: 'Automático', t: 'Entra direto' }] }] },
 ];
 const LISTAS_FICHA = {
+  setores: { titulo: 'Contatos dos setores da administradora', nota: 'Só para consulta da equipe. Eu não passo estes contatos para moradores.', novo: 'Novo contato da administradora', edita: 'Editar contato', chave: 'cargo', atalhos: SETORES_ADM, outro: true, vazio: 'Nenhum setor ainda. Toque no setor para cadastrar.', campos: [
+    { k: 'cargo', rotulo: 'Cargo ou setor', obrig: true, sugestoes: () => SETORES_ADM }, { k: 'nome', rotulo: 'Responsável' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   corpo: { novo: 'Novo membro do corpo diretivo', edita: 'Editar membro', chave: 'funcao', atalhos: FUNCOES_CORPO, vazio: 'Ninguém por aqui ainda. Toque na função para cadastrar.', campos: [
     { k: 'funcao', rotulo: 'Função', tipo: 'opcao', opcoes: FUNCOES_CORPO, obrig: true }, { k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail oficial', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   prestadores: { novo: 'Novo prestador', edita: 'Editar prestador', chave: 'servico', atalhos: SERVICOS_PREST, vazio: 'Nenhum contato ainda. Toque no serviço para cadastrar.', campos: [
@@ -112,7 +115,7 @@ rotas.condominio = (id, sec) => {
     <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" style="width:0"></i></div>
       <div class="partes">${SECOES_CONDO.map(s => `<button data-act="irSecao" data-arg="${s.k}" data-parte="${s.k}"><span class="marca"></span>${s.curto}</button>`).join('')}</div></nav>
     <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
-      ${s.lista ? listaFicha(c, s.lista) : `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>`}
+      ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.lista ? listaFicha(c, s.lista) : ''}
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
       ${s.k === 'moradores' ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
@@ -122,8 +125,8 @@ rotas.condominio = (id, sec) => {
 const logoFicha = c => `<div class="row mb"><span class="logo-ficha">${c.logo ? `<img src="${esc(c.logo)}" alt="Logo do condomínio">` : ic('predinho', 40)}</span><div><label class="btn sm">${c.logo ? 'Trocar logo' : 'Colocar logo'}<input type="file" accept="image/*" id="fichaLogo" class="vis-oculto"></label>${c.logo ? ` <button type="button" class="btn sm" data-act="tirarLogo" data-arg="${c.id}">Tirar</button>` : ''}<div class="small muted">Aparece na lista e na página de cadastro dos moradores.</div></div></div>`;
 function listaFicha(c, lista) {
   const L = LISTAS_FICHA[lista], itens = c[lista] || [];
-  return `${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.nome)}</b> ${tag(x[L.chave], 'azul')}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div><button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome)}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome)}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
-    <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}</div>`;
+  return `${L.titulo ? `<h3>${L.titulo}</h3>` : ''}${L.nota ? `<p class="small muted">${L.nota}</p>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div><button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
+    <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}${L.outro ? `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||">+ Outro</button>` : ''}</div>`;
 }
 // marca as partes prontas, esconde o que não se aplica e mostra as contas, sem redesenhar a tela
 function atualizarFicha(c) {
@@ -203,13 +206,23 @@ const juntar = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' e ' + L.at(-1) 
 const contados = pares => juntar(pares.filter(p => temValor(p[0])).map(p => conta(...p)));
 const reservatorio = (c, k, um, varios) => temValor(c[k + 'Qtd']) ? conta(c[k + 'Qtd'], um, varios) + (c[k + 'Litros'] > 0 ? `, com ${Number(c[k + 'Litros']).toLocaleString('pt-BR')} litros ${c[k + 'Qtd'] > 1 ? `cada (${(c[k + 'Qtd'] * c[k + 'Litros']).toLocaleString('pt-BR')} no total)` : ''}`.trimEnd() : '') + '.' : '';
 const contatoDe = x => [x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'sem contato na ficha';
+const linhaSetor = x => `${x.cargo}: ${[x.nome, contatoDe(x)].filter(Boolean).join(' · ')}`;
+// os setores da administradora citados na pergunta, pelo cargo ou pelo nome de quem responde
+const GERAIS = ['administradora', 'condominio', 'predio', 'contato', 'telefone', 'email', 'responsavel', 'setor', 'conta'];
+function setoresNoTexto(c, t) {
+  const W = t.split(/[^a-z0-9]+/).filter(w => !GERAIS.includes(w)).map(w => w.length > 3 ? w.replace(/(es|s)$/, '') : w);
+  return (c.setores || []).filter(s => semAcento(`${s.cargo} ${s.nome || ''}`).split(/[^a-z0-9]+/).some(x => !GERAIS.includes(x) && W.some(w => w.length > 3 ? x.startsWith(w) : ['rh', 'dp', 'ti'].includes(w) && x === w)));
+}
 const frase = t => t ? t + '.' : '';
 // se: quando a pergunta é deste assunto · coisa: basta perguntar "quantos" ou "tem" · morador: pode responder a moradores
 const ASSUNTOS_FICHA = [
   { k: 'banco', nome: 'a conta', se: /dados? bancari|conta bancaria|conta d[oe] (condominio|predio)|qual .{0,6}banco|\bagencia\b|\bpix\b/, txt: c => [c.banco && `Banco: ${c.banco}`, c.agencia && `Agência: ${c.agencia}`, c.conta && `Conta${c.tipoConta ? ' ' + c.tipoConta.toLowerCase() : ''}: ${c.conta}`, c.titular && `Titular: ${c.titular}`, c.pix && `Pix: ${c.pix}`].filter(Boolean).join('\n') },
   { k: 'corpo', nome: 'o corpo diretivo', se: /subsindic|conselh|suplente|corpo diretivo/, txt: (c, t) => { const F = { subsindic: 'Subsíndico', president: 'Presidente do conselho', suplente: 'Suplente', conselheir: 'Conselheiro' }, quer = Object.keys(F).filter(p => t.includes(p)).map(p => F[p]); return (c.corpo || []).filter(x => !quer.length || quer.includes(x.funcao)).map(x => `${x.funcao}: ${x.nome} · ${contatoDe(x)}`).join('\n'); } },
   { k: 'administracao', nome: 'o síndico e o mandato', morador: true, se: /\bmandato|quem e [oa] sindic|sindic[oa] responsavel|nome d[oa] sindic/, txt: (c, t, morador) => [c.sindico && `Síndico responsável: ${c.sindico}`, !morador && (c.mandatoInicio || c.mandato) && `Mandato: ${c.mandatoInicio ? 'desde ' + fmt(c.mandatoInicio) : ''}${c.mandato ? ' até ' + fmt(c.mandato) : ''}`.replace(/: +/, ': ')].filter(Boolean).join('\n') },
-  { k: 'administracao', nome: 'a administradora', morador: true, se: /administradora/, txt: (c, t, morador) => morador ? c.administradora && `Administradora: ${c.administradora}` : [c.administradora && `Administradora: ${c.administradora}`, c.admContato && `Contato: ${c.admContato}`, c.admEmail && `E-mail: ${c.admEmail}`].filter(Boolean).join('\n') },
+  { k: 'administracao', nome: 'a administradora', morador: true, se: /administradora/, txt: (c, t, morador) => {
+    if (morador) return c.administradora && `Administradora: ${c.administradora}`;
+    const quer = setoresNoTexto(c, t); if (quer.length) return quer.map(linhaSetor).join('\n');
+    return [c.administradora && `Administradora: ${c.administradora}`, c.admContato && `Contato: ${c.admContato}`, c.admEmail && `E-mail: ${c.admEmail}`, ...(/contato|telefone|setor|falar/.test(t) ? (c.setores || []).map(linhaSetor) : [])].filter(Boolean).join('\n'); } },
   { k: 'administracao', nome: 'quem da equipe cuida do prédio', se: /quem (da equipe )?cuida/, txt: c => juntar((c.equipe || []).map(nomeUser)) },
   { k: 'dados', nome: 'o CNPJ', morador: true, se: /\bcnpj\b/, txt: c => c.cnpj && `CNPJ: ${c.cnpj}` },
   { k: 'dados', nome: 'o endereço', morador: true, se: /\bendereco|\bcep\b/, txt: c => c.endereco && enderecoDe(c) },
@@ -241,8 +254,13 @@ const areaNoTexto = t => AREAS.find(a => t.includes(semAcento(a)) || (a === 'Qua
 // o síndico pergunta: responde do prédio citado, do selecionado ou de todos
 function responderFicha(q) {
   const t = semAcento(q); let A = null;
+  // o setor da administradora vale mesmo sem dizer "administradora": "telefone do financeiro", "quem cuida da cobrança"
   const pedeContato = /telefone|contato|whats|e-?mail|numero d|quem e|chamar|falar com/.test(t);
-  if (pedeContato && !ASSUNTOS_FICHA.some(a => a.se && a.se.test(t))) {
+  if ((pedeContato || /cuida|responsavel/.test(t)) && !/administradora/.test(t) && db.condominios.some(c => setoresNoTexto(c, t).length)) {
+    const prest = c => (c.prestadores || []).filter(p => setoresNoTexto({ setores: [{ cargo: p.servico, nome: p.nome }] }, t).length);
+    A = { k: 'administracao', nome: 'esse contato', txt: c => [...setoresNoTexto(c, t).map(linhaSetor), ...prest(c).map(p => `${p.servico}: ${p.nome} · ${contatoDe(p)}`)].join('\n') };
+  }
+  if (!A && pedeContato && !ASSUNTOS_FICHA.some(a => a.se && a.se.test(t))) {
     const palavras = t.split(/[^a-z0-9]+/).filter(w => w.length > 3).map(w => w.replace(/(es|s)$/, ''));
     const acha = c => (c.prestadores || []).filter(p => semAcento(p.servico + ' ' + p.nome).split(/[^a-z0-9]+/).some(x => x.length > 3 && palavras.some(w => w.length > 3 && x.startsWith(w))));
     A = { k: 'prestadores', nome: 'esse contato', txt: c => acha(c).map(p => `${p.servico}: ${p.nome} · ${contatoDe(p)}`).join('\n'), opcional: true };

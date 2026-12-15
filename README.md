@@ -11,7 +11,7 @@ A Sindi é um sistema de gestão de condomínio para síndicos e equipes de admi
 
 ## O que tem
 
-Início, Painel, Atividades (lista, por prioridade, calendário com recorrências previstas, kanban com arrastar, cadastro por texto ou voz com IA, ficha com acompanhamentos, checklist de vistoria, finalização que gera a próxima ocorrência, lixeira, relatórios CSV/JSON/PDF e estatísticas), Notificações a moradores (rascunho → jurídico → envio → defesa → decisão, com etapa sugerida pela reincidência), WhatsApp (caixa de conversas com filas e triagem, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações), Orçamentos (cotações, aprovação que gera o pagamento), Pagamentos, Fornecedores, Documentos (alerta de vencimento), Inventário (6 passos até as manutenções obrigatórias e etiquetas), Controle de férias, Condomínios (cadastro do zero com primeiros passos no Início e ficha completa: dados, administração, corpo diretivo, conta, estrutura, áreas comuns, incêndio, garagem, prestadores e cadastro de moradores; a Sindi responde com a ficha e ela sugere itens para o inventário; excluir leva junto o que é só do prédio e dá para desfazer), Minha conta (empresa, usuários, backup) e a Sindi, a assistente com quem o síndico conversa.
+Início, Painel, Atividades (lista, por prioridade, calendário com recorrências previstas, kanban com arrastar, cadastro por texto ou voz com IA, ficha com acompanhamentos, checklist de vistoria, finalização que gera a próxima ocorrência, lixeira, relatórios CSV/JSON/PDF e estatísticas), Notificações a moradores (rascunho → jurídico → envio → defesa → decisão, com etapa sugerida pela reincidência), WhatsApp (caixa de conversas com filas e triagem, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações), Orçamentos (cotações, aprovação que gera o pagamento), Pagamentos, Fornecedores, Documentos (alerta de vencimento), Inventário (6 passos até as manutenções obrigatórias e etiquetas), Controle de férias, Condomínios (cadastro do zero com primeiros passos no Início e ficha completa: dados, administração com os contatos dos setores da administradora, corpo diretivo, conta, estrutura, áreas comuns, incêndio, garagem, prestadores e cadastro de moradores; a Sindi responde com a ficha e ela sugere itens para o inventário; excluir leva junto o que é só do prédio e dá para desfazer), Minha conta (empresa, usuários, backup) e a Sindi, a assistente com quem o síndico conversa.
 
 O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itálico, o predinho no fim do título). 
 
@@ -42,6 +42,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `experiencia.js` | Busca rápida, atalhos, boas-vindas e menu no celular |
 | `config.js` | Endereço do banco da equipe (Supabase) |
 | `nuvem.js` | Dados compartilhados no Supabase: espaço por link (sem login) ou equipe com login |
+| `atualizacao.js` | Aviso de versão nova no ar, com botão para atualizar |
 | `seed.js` | Dados de exemplo (fictícios) |
 | `core.js` | Dados, formulários, rotas e IA local |
 | `atividades.js` | Início, Painel e Atividades |
