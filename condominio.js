@@ -59,7 +59,7 @@ rotas.condominios = () => `<div class="row mb"><h1 style="margin:0;flex:1">Condo
   <p class="sub">Os prédios de que você cuida. Toque em um para abrir a ficha.</p>
   ${tabela([{ t: 'Nome', f: c => `<span class="row" style="flex-wrap:nowrap">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<b>${esc(c.nome)}</b></span>` }, { t: 'CNPJ', f: c => esc(c.cnpj || '—') }, { t: 'Apartamentos', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
     { t: 'Ficha', f: c => { const p = partesFicha(c), n = p.filter(Boolean).length; return tag(n === p.length ? 'Completa' : `${n} de ${p.length}`, n === p.length ? 'verde' : 'azul'); } },
-    { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Ver no Início</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button>` }], db.condominios, { attrs: c => `data-go="#/condominio/${c.id}"` })}`;
+    { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Ver no Início</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button> <button class="btn sm danger" data-act="excluirCondo" data-arg="${c.id}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` }], db.condominios, { attrs: c => `data-go="#/condominio/${c.id}"` })}`;
 // mostra o sistema só com este condomínio
 acoes.abrirCondo = id => { db.ui.condo = id; salvar(); location.hash = '#/home'; };
 acoes.copiarCondo = id => { const c = condo(id); copiar([c.nome, `CNPJ: ${c.cnpj || '—'}`, `Endereço: ${enderecoDe(c) || '—'}`, `Apartamentos: ${c.unidades || '—'}`, `Síndico: ${c.sindico || '—'}`, `Mandato até: ${fmt(c.mandato)}`].join('\n'), 'Dados do condomínio copiados.'); };
@@ -75,6 +75,25 @@ acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: [{ k: '
   location.hash = '#/condominio/' + id;
   toast('Pronto. O ' + d.nome + ' já está comigo.');
 } });
+
+// excluir leva junto tudo o que é só deste prédio; fornecedores, equipe e o que vale para todos continuam
+const doPredio = (x, id) => (x.condoId || x.item?.condoId) === id;
+acoes.excluirCondo = id => {
+  const c = condo(id); if (!c) return;
+  const tem = [['atividades', 'atividade', 'atividades'], ['orcamentos', 'orçamento', 'orçamentos'], ['pagamentos', 'pagamento', 'pagamentos'], ['documentos', 'documento', 'documentos'], ['notificacoes', 'notificação', 'notificações'], ['funcionarios', 'funcionário', 'funcionários'], ['conversas', 'conversa', 'conversas']]
+    .map(([k, um, varios]) => [db[k].filter(x => doPredio(x, id)).length, um, varios]).filter(p => p[0]);
+  const itens = (db.inventario[id]?.itens || []).length; if (itens) tem.push([itens, 'item do inventário', 'itens do inventário']);
+  confirmar(`Excluir o ${c.nome}? ${tem.length ? `Saem junto a ficha e o que é só dele: ${contados(tem)}.` : 'A ficha dele sai junto.'}`, () => {
+    const antes = JSON.stringify(db);
+    db.condominios = db.condominios.filter(x => x.id !== id);
+    for (const k of Object.keys(db)) if (Array.isArray(db[k])) db[k] = db[k].filter(x => !doPredio(x, id));
+    for (const [k, s] of Object.entries(db.series)) if (s.condoId === id) delete db.series[k];
+    for (const o of [db.inventario, db.config.iaPorCondo, db.config.appModulos]) delete o[id];
+    if (db.ui.condo === id) db.ui.condo = '';
+    location.hash = '#/condominios';
+    toast(`${c.nome} foi excluído.`, { desfazer: () => { db = JSON.parse(antes); } });
+  }, 'Excluir');
+};
 
 // ---------- ficha ----------
 let fichaVista = '';
@@ -96,7 +115,7 @@ rotas.condominio = (id, sec) => {
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
       ${s.k === 'moradores' ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
-      <div class="row"><span class="small muted" style="flex:1">O que faltar, você completa depois.</span><button type="button" class="btn pri" data-act="concluirFicha" data-arg="${id}">Concluir</button></div></form>
+      <div class="row"><button type="button" class="btn danger" data-act="excluirCondo" data-arg="${id}">Excluir condomínio</button><span class="small muted" style="flex:1">O que faltar, você completa depois.</span><button type="button" class="btn pri" data-act="concluirFicha" data-arg="${id}">Concluir</button></div></form>
   </div>`;
 };
 const logoFicha = c => `<div class="row mb"><span class="logo-ficha">${c.logo ? `<img src="${esc(c.logo)}" alt="Logo do condomínio">` : ic('predinho', 40)}</span><div><label class="btn sm">${c.logo ? 'Trocar logo' : 'Colocar logo'}<input type="file" accept="image/*" id="fichaLogo" class="vis-oculto"></label>${c.logo ? ` <button type="button" class="btn sm" data-act="tirarLogo" data-arg="${c.id}">Tirar</button>` : ''}<div class="small muted">Aparece na lista e na página de cadastro dos moradores.</div></div></div>`;
