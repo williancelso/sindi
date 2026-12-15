@@ -19,7 +19,7 @@ const SECOES_CONDO = [
     { k: 'mandatoInicio', rotulo: 'Início do mandato', tipo: 'date' }, { k: 'mandato', rotulo: 'Fim do mandato', tipo: 'date' },
     { k: 'equipe', rotulo: 'Quem da equipe cuida deste prédio', tipo: 'multi', opcoes: optUsers, inteiro: true, nota: 'Serve para organizar. Por enquanto, toda a equipe continua vendo todos os condomínios.' }] },
   { k: 'corpo', t: 'Corpo diretivo', curto: 'Corpo diretivo', icone: 'balao', essencial: ['corpo'], lista: 'corpo' },
-  { k: 'banco', t: 'Conta do condomínio', curto: 'Conta', icone: 'carteira', essencial: ['banco', 'conta'], nota: 'Só para a equipe. Eu nunca passo estes dados para moradores. Nos testes, use dados inventados.', campos: [
+  { k: 'banco', t: 'Conta do condomínio', curto: 'Conta', icone: 'carteira', essencial: ['banco', 'conta'], nota: 'Nos testes, use dados inventados.', campos: [
     { k: 'banco', rotulo: 'Banco' }, { k: 'tipoConta', rotulo: 'Tipo', tipo: 'opcao', opcoes: ['Corrente', 'Poupança'] }, { k: 'agencia', rotulo: 'Agência' }, { k: 'conta', rotulo: 'Conta com dígito' }, { k: 'titular', rotulo: 'Titular' }, { k: 'pix', rotulo: 'Chave Pix' }] },
   { k: 'estrutura', t: 'Estrutura do prédio', curto: 'Estrutura', icone: 'ajustes', essencial: ['torres', 'andares', 'unidades'], campos: [
     { k: 'tipoTorre', rotulo: 'Aqui se fala', tipo: 'opcao', opcoes: ['Torre', 'Bloco'] }, qtd('torres', 'Quantidade de torres ou blocos'), qtd('andares', 'Andares'), qtd('aptosAndar', 'Apartamentos por andar'), { ...qtd('unidades', 'Total de apartamentos'), conta: 'contaAptos' },
@@ -42,13 +42,24 @@ const SECOES_CONDO = [
     { k: 'fluxoMorador', rotulo: 'Quando um morador se cadastra', tipo: 'opcao', opcoes: [{ v: 'Aprovação', t: 'A equipe aprova' }, { v: 'Automático', t: 'Entra direto' }] }] },
 ];
 const LISTAS_FICHA = {
-  setores: { titulo: 'Contatos dos setores da administradora', nota: 'Só para consulta da equipe. Eu não passo estes contatos para moradores.', novo: 'Novo contato da administradora', edita: 'Editar contato', chave: 'cargo', atalhos: SETORES_ADM, outro: true, vazio: 'Nenhum setor ainda. Toque no setor para cadastrar.', campos: [
+  setores: { titulo: 'Contatos dos setores da administradora', novo: 'Novo contato da administradora', edita: 'Editar contato', chave: 'cargo', atalhos: SETORES_ADM, outro: true, vazio: 'Nenhum setor ainda. Toque no setor para cadastrar.', campos: [
     { k: 'cargo', rotulo: 'Cargo ou setor', obrig: true, sugestoes: () => SETORES_ADM }, { k: 'nome', rotulo: 'Responsável' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   corpo: { novo: 'Novo membro do corpo diretivo', edita: 'Editar membro', chave: 'funcao', atalhos: FUNCOES_CORPO, vazio: 'Ninguém por aqui ainda. Toque na função para cadastrar.', campos: [
     { k: 'funcao', rotulo: 'Função', tipo: 'opcao', opcoes: FUNCOES_CORPO, obrig: true }, { k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail oficial', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }] },
   prestadores: { novo: 'Novo prestador', edita: 'Editar prestador', chave: 'servico', atalhos: SERVICOS_PREST, vazio: 'Nenhum contato ainda. Toque no serviço para cadastrar.', campos: [
     { k: 'servico', rotulo: 'Serviço', tipo: 'opcao', opcoes: SERVICOS_PREST, obrig: true }, { k: 'nome', rotulo: 'Nome da pessoa ou empresa', obrig: true, sugestoes: () => db.fornecedores.map(f => f.nome), nota: 'Se já estiver em Fornecedores, eu completo o contato.' }, { k: 'telefone', rotulo: 'Telefone', tipo: 'tel' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' }, { k: 'obs', rotulo: 'Observação', dica: 'Ex.: plantão 24 horas' }] },
 };
+// cada tópico da ficha é Interno (só a equipe) ou Público (a Sindi pode contar aos moradores). Sem escolha, vale o padrão
+const PUBLICO_PADRAO = ['dados', 'estrutura', 'areas', 'garagem'];
+const TOPICOS = [...SECOES_CONDO.filter(s => s.k !== 'moradores'), { k: 'setores', t: LISTAS_FICHA.setores.titulo, lista: 'setores' }];
+const ehPublico = (c, k) => (c['acesso_' + k] || (PUBLICO_PADRAO.includes(k) ? 'Público' : 'Interno')) === 'Público';
+// a ficha como o morador pode conhecer: só entra o que é de tópico público. É dela que saem todas as respostas a moradores
+function fichaPublica(c) {
+  const p = { id: c.id, nome: c.nome };
+  for (const s of TOPICOS) if (ehPublico(c, s.k)) for (const k of s.k === 'setores' ? ['setores'] : s.campos ? s.campos.map(f => f.k).filter(Boolean) : [s.lista]) if (c[k] !== undefined) p[k] = c[k];
+  return p;
+}
+const seletorAcesso = (c, k, t) => `<fieldset class="acesso"><legend class="vis-oculto">Quem pode saber: ${t}</legend>${['Interno', 'Público'].map(v => `<label class="opc"><input type="radio" name="acesso_${k}" value="${v}" ${ehPublico(c, k) === (v === 'Público') ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>`;
 const temValor = v => Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '';
 const areasDe = c => [...(c.areas || []), ...String(c.outrasAreas || '').split(',').map(a => a.trim()).filter(Boolean)];
 const secaoPronta = (c, s) => s.essencial.every(k => temValor(c[k])) && !(s.k === 'garagem' && c.garagem === 'Sim' && !temValor(c.vagas));
@@ -111,10 +122,11 @@ rotas.condominio = (id, sec) => {
   return `<div class="row mb no-print"><button class="btn sm" data-go="#/condominios">← Condomínios</button></div>
   <div class="row"><h1 style="margin:0;flex:1" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Início</button></div>
   <p class="sub">Preencha o que souber. Eu guardo na hora e respondo quando você precisar.</p>
+  <div class="row mb"><p class="small muted" style="flex:1;margin:0;min-width:220px"><b>Interno:</b> só a equipe do síndico. <b>Público:</b> eu também posso contar aos moradores.</p><button type="button" class="btn sm" data-act="verComoMorador" data-arg="${id}">O que o morador pode saber</button></div>
   <div class="ficha">
     <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" style="width:0"></i></div>
       <div class="partes">${SECOES_CONDO.map(s => `<button data-act="irSecao" data-arg="${s.k}" data-parte="${s.k}"><span class="marca"></span>${s.curto}</button>`).join('')}</div></nav>
-    <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
+    <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><div class="row topico"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.k === 'moradores' ? '' : seletorAcesso(c, s.k, s.t)}</div>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
       ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.lista ? listaFicha(c, s.lista) : ''}
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
@@ -125,7 +137,7 @@ rotas.condominio = (id, sec) => {
 const logoFicha = c => `<div class="row mb"><span class="logo-ficha">${c.logo ? `<img src="${esc(c.logo)}" alt="Logo do condomínio">` : ic('predinho', 40)}</span><div><label class="btn sm">${c.logo ? 'Trocar logo' : 'Colocar logo'}<input type="file" accept="image/*" id="fichaLogo" class="vis-oculto"></label>${c.logo ? ` <button type="button" class="btn sm" data-act="tirarLogo" data-arg="${c.id}">Tirar</button>` : ''}<div class="small muted">Aparece na lista e na página de cadastro dos moradores.</div></div></div>`;
 function listaFicha(c, lista) {
   const L = LISTAS_FICHA[lista], itens = c[lista] || [];
-  return `${L.titulo ? `<h3>${L.titulo}</h3>` : ''}${L.nota ? `<p class="small muted">${L.nota}</p>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div><button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
+  return `${L.titulo ? `<div class="row topico"><h3>${L.titulo}</h3>${seletorAcesso(c, lista, L.titulo)}</div>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div style="flex:1;min-width:0"><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}<div class="small muted">${esc([x.telefone, x.email, x.obs].filter(Boolean).join(' · ') || 'Sem contato ainda')}</div></div><button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
     <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}${L.outro ? `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||">+ Outro</button>` : ''}</div>`;
 }
 // marca as partes prontas, esconde o que não se aplica e mostra as contas, sem redesenhar a tela
@@ -144,6 +156,7 @@ document.addEventListener('change', e => {
   const form = e.target.closest('[data-ficha]'); if (!form) return;
   const c = condo(form.dataset.ficha); if (!c) return;
   if (e.target.id === 'fichaLogo') return lerLogo(c, e.target.files[0]);
+  if (e.target.name.startsWith('acesso_')) return mudarAcesso(c, e.target);
   const f = SECOES_CONDO.flatMap(s => s.campos || []).find(x => x.k === e.target.name); if (!f) return;
   let v = lerCampos([f], form)[f.k];
   if (f.tipo === 'number') { v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value)); e.target.value = v; }
@@ -155,6 +168,28 @@ document.addEventListener('change', e => {
   if (['torres', 'andares', 'aptosAndar'].includes(f.k) && !temValor(c.unidades) && c.torres * c.andares * c.aptosAndar) { c.unidades = c.torres * c.andares * c.aptosAndar; $('[name="unidades"]', form).value = c.unidades; }
   salvar(); atualizarFicha(c);
 });
+function mudarAcesso(c, el) {
+  const k = el.name.slice(7), t = TOPICOS.find(x => x.k === k).t, publico = el.value === 'Público';
+  if (k === 'banco' && publico) { // dado sensível: só vira público com um sim
+    $(`[name="${el.name}"][value="Interno"]`, el.form).checked = true;
+    return confirmar('Deixar a conta do condomínio pública? Eu vou poder passar banco, conta e Pix a qualquer morador que perguntar.', () => { condo(c.id)[el.name] = 'Público'; }, 'Deixar pública');
+  }
+  c[el.name] = el.value; salvar();
+  toast(publico ? `${t}: agora posso contar aos moradores.` : `${t}: fica só com a equipe.`);
+}
+// mostra, tópico por tópico, o que a Sindi pode contar aos moradores deste prédio
+acoes.verComoMorador = id => {
+  const c = condo(id), p = fichaPublica(c);
+  const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
+  const bloco = s => {
+    let grupo = ''; const L = [];
+    if (s.k !== 'setores') for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(p[f.k]) && (!f.se || f.se(p))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, p[f.k])}`); }
+    if (!s.campos) for (const x of p[s.lista] || []) L.push(`${x[LISTAS_FICHA[s.lista].chave]}: ${[x.nome, contatoDe(x)].filter(Boolean).join(' · ')}`);
+    return `<h3>${s.t}</h3>${L.length ? `<ul>${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small muted">Público, mas ainda sem nada preenchido.</p>'}`;
+  };
+  const pub = TOPICOS.filter(s => ehPublico(c, s.k)), int = TOPICOS.filter(s => !ehPublico(c, s.k));
+  abrirModal({ titulo: 'O que o morador pode saber', largo: true, corpo: `<p>É isto que eu posso contar a um morador do ${esc(c.nome)}, quando ele perguntar.</p>${pub.map(bloco).join('') || '<p class="muted">Nenhum tópico público. Tudo fica com a equipe.</p>'}${int.length ? `<h3>Fica só com a equipe</h3><p>${int.map(s => esc(s.t)).join(' · ')}</p>` : ''}` });
+};
 // a logo é reduzida antes de guardar, para não encher o navegador
 function lerLogo(c, arq) {
   if (!arq) return;
@@ -214,18 +249,18 @@ function setoresNoTexto(c, t) {
   return (c.setores || []).filter(s => semAcento(`${s.cargo} ${s.nome || ''}`).split(/[^a-z0-9]+/).some(x => !GERAIS.includes(x) && W.some(w => w.length > 3 ? x.startsWith(w) : ['rh', 'dp', 'ti'].includes(w) && x === w)));
 }
 const frase = t => t ? t + '.' : '';
-// se: quando a pergunta é deste assunto · coisa: basta perguntar "quantos" ou "tem" · morador: pode responder a moradores
+// se: quando a pergunta é deste assunto · coisa: basta perguntar "quantos" ou "tem"
+// quem pode ouvir a resposta não se decide aqui: o morador só é respondido com a fichaPublica
 const ASSUNTOS_FICHA = [
   { k: 'banco', nome: 'a conta', se: /dados? bancari|conta bancaria|conta d[oe] (condominio|predio)|qual .{0,6}banco|\bagencia\b|\bpix\b/, txt: c => [c.banco && `Banco: ${c.banco}`, c.agencia && `Agência: ${c.agencia}`, c.conta && `Conta${c.tipoConta ? ' ' + c.tipoConta.toLowerCase() : ''}: ${c.conta}`, c.titular && `Titular: ${c.titular}`, c.pix && `Pix: ${c.pix}`].filter(Boolean).join('\n') },
   { k: 'corpo', nome: 'o corpo diretivo', se: /subsindic|conselh|suplente|corpo diretivo/, txt: (c, t) => { const F = { subsindic: 'Subsíndico', president: 'Presidente do conselho', suplente: 'Suplente', conselheir: 'Conselheiro' }, quer = Object.keys(F).filter(p => t.includes(p)).map(p => F[p]); return (c.corpo || []).filter(x => !quer.length || quer.includes(x.funcao)).map(x => `${x.funcao}: ${x.nome} · ${contatoDe(x)}`).join('\n'); } },
-  { k: 'administracao', nome: 'o síndico e o mandato', morador: true, se: /\bmandato|quem e [oa] sindic|sindic[oa] responsavel|nome d[oa] sindic/, txt: (c, t, morador) => [c.sindico && `Síndico responsável: ${c.sindico}`, !morador && (c.mandatoInicio || c.mandato) && `Mandato: ${c.mandatoInicio ? 'desde ' + fmt(c.mandatoInicio) : ''}${c.mandato ? ' até ' + fmt(c.mandato) : ''}`.replace(/: +/, ': ')].filter(Boolean).join('\n') },
-  { k: 'administracao', nome: 'a administradora', morador: true, se: /administradora/, txt: (c, t, morador) => {
-    if (morador) return c.administradora && `Administradora: ${c.administradora}`;
+  { k: 'administracao', nome: 'o síndico e o mandato', se: /\bmandato|quem e [oa] sindic|sindic[oa] responsavel|nome d[oa] sindic/, txt: c => [c.sindico && `Síndico responsável: ${c.sindico}`, (c.mandatoInicio || c.mandato) && `Mandato: ${c.mandatoInicio ? 'desde ' + fmt(c.mandatoInicio) : ''}${c.mandato ? ' até ' + fmt(c.mandato) : ''}`.replace(/: +/, ': ')].filter(Boolean).join('\n') },
+  { k: 'administracao', nome: 'a administradora', se: /administradora/, txt: (c, t) => {
     const quer = setoresNoTexto(c, t); if (quer.length) return quer.map(linhaSetor).join('\n');
     return [c.administradora && `Administradora: ${c.administradora}`, c.admContato && `Contato: ${c.admContato}`, c.admEmail && `E-mail: ${c.admEmail}`, ...(/contato|telefone|setor|falar/.test(t) ? (c.setores || []).map(linhaSetor) : [])].filter(Boolean).join('\n'); } },
   { k: 'administracao', nome: 'quem da equipe cuida do prédio', se: /quem (da equipe )?cuida/, txt: c => juntar((c.equipe || []).map(nomeUser)) },
-  { k: 'dados', nome: 'o CNPJ', morador: true, se: /\bcnpj\b/, txt: c => c.cnpj && `CNPJ: ${c.cnpj}` },
-  { k: 'dados', nome: 'o endereço', morador: true, se: /\bendereco|\bcep\b/, txt: c => c.endereco && enderecoDe(c) },
+  { k: 'dados', nome: 'o CNPJ', se: /\bcnpj\b/, txt: c => c.cnpj && `CNPJ: ${c.cnpj}` },
+  { k: 'dados', nome: 'o endereço', se: /\bendereco|\bcep\b/, txt: c => c.endereco && enderecoDe(c) },
   { k: 'contato', nome: 'o contato do condomínio', se: /(telefone|e-?mail|contato) d[oe] (condominio|predio|residencial|edificio)/, txt: c => [c.telefone, c.email].filter(Boolean).join(' · ') },
   { k: 'estrutura', nome: 'a construtora e a entrega', se: /construtora|habite-?se|entrega do predio|idade do predio|predio foi entregue/, txt: c => [c.construtora && `Construtora: ${c.construtora}`, c.entrega && `Entrega: ${fmt(c.entrega)}`].filter(Boolean).join('\n') },
   { k: 'estrutura', nome: 'se há funcionário próprio', se: /funcionarios? propri/, txt: c => c.funcProprio && c.funcProprio !== 'Não sei' ? (c.funcProprio === 'Sim' ? 'Sim, tem funcionário próprio.' : 'Não, só equipe terceirizada.') : '' },
@@ -236,9 +271,9 @@ const ASSUNTOS_FICHA = [
     const P = [['po|quimico', c.extPo, 'extintor de pó químico', 'extintores de pó químico'], ['agua', c.extAgua, 'extintor de água', 'extintores de água'], ['co2', c.extCo2, 'extintor de CO₂', 'extintores de CO₂'], ['mangueiras?', c.mangueiras, 'mangueira de incêndio', 'mangueiras de incêndio'], ['portas?', c.portasFogo, 'porta corta-fogo', 'portas corta-fogo']];
     const quer = P.filter(p => new RegExp(`\\b(${p[0]})\\b`).test(t)), L = quer.length ? quer : /extintor/.test(t) ? P.slice(0, 3) : P, total = !quer.length && /extintor/.test(t) ? L.reduce((s, p) => s + Number(p[1] || 0), 0) : 0;
     const r = total ? contados(L.filter(p => p[1] > 0).map(p => [p[1], p[2].replace('extintor ', ''), p[3].replace('extintores ', '')])) : contados(L.map(p => p.slice(1))); return frase(total ? `${conta(total, 'extintor', 'extintores')}: ${r}` : r); } },
-  { k: 'garagem', nome: 'a garagem', morador: true, coisa: 'garagem|garagens|vagas?( de| para| pcd)?', mais: 'cobert|sortei|rotativ|travad', txt: (c, t, morador) => morador && /visitante|alug|minha/.test(t) ? '' : c.garagem === 'Sim' && /pcd/.test(t) && temValor(c.vagasPcd) ? conta(c.vagasPcd, 'vaga PCD', 'vagas PCD') + '.' : c.garagem === 'Sim' && /motos?\b/.test(t) && temValor(c.vagasMoto) ? conta(c.vagasMoto, 'vaga de moto', 'vagas de moto') + '.' : c.garagem === 'Não' ? 'Este condomínio não tem garagem.' : c.garagem !== 'Sim' ? '' : [`Tem garagem${{ Coberta: ' coberta', Descoberta: ' descoberta', 'As duas': ' coberta e descoberta' }[c.garagemTipo] || ''}`, contados([[c.vagas, 'vaga', 'vagas'], [c.vagasTravadas, 'travada', 'travadas'], [c.vagasLivres, 'destravada', 'destravadas'], [c.vagasMoto, 'de moto', 'de moto'], [c.vagasPcd, 'PCD', 'PCD']]), c.rotativas === 'Sim' ? 'As vagas são rotativas, com sorteio' : c.rotativas === 'Não' ? 'As vagas não são rotativas' : ''].filter(Boolean).join('. ') + '.' },
-  { k: 'estrutura', nome: 'os elevadores', morador: true, coisa: 'elevador(es)?', mais: 'tipos? de', txt: c => temValor(c.elevSocial) || temValor(c.elevServico) ? frase(`${conta(Number(c.elevSocial || 0) + Number(c.elevServico || 0), 'elevador', 'elevadores')}: ${contados([[c.elevSocial, 'social', 'sociais'], [c.elevServico, 'de serviço', 'de serviço']])}`) : '' },
-  { k: 'estrutura', nome: 'torres, andares e apartamentos', morador: true, coisa: 'torres?|blocos?|andar(es)?|unidades?|apartamentos?|aptos?', txt: c => frase([contados([[c.torres, ...(c.tipoTorre === 'Bloco' ? ['bloco', 'blocos'] : ['torre', 'torres'])], [c.andares, 'andar', 'andares'], [c.aptosAndar, 'apartamento por andar', 'apartamentos por andar']]), temValor(c.unidades) && `No total, ${conta(c.unidades, 'apartamento', 'apartamentos')}`].filter(Boolean).join('. ')) },
+  { k: 'garagem', nome: 'a garagem', coisa: 'garagem|garagens|vagas?( de| para| pcd)?', mais: 'cobert|sortei|rotativ|travad', txt: (c, t, morador) => morador && /visitante|alug|minha/.test(t) ? '' : c.garagem === 'Sim' && /pcd/.test(t) && temValor(c.vagasPcd) ? conta(c.vagasPcd, 'vaga PCD', 'vagas PCD') + '.' : c.garagem === 'Sim' && /motos?\b/.test(t) && temValor(c.vagasMoto) ? conta(c.vagasMoto, 'vaga de moto', 'vagas de moto') + '.' : c.garagem === 'Não' ? 'Este condomínio não tem garagem.' : c.garagem !== 'Sim' ? '' : [`Tem garagem${{ Coberta: ' coberta', Descoberta: ' descoberta', 'As duas': ' coberta e descoberta' }[c.garagemTipo] || ''}`, contados([[c.vagas, 'vaga', 'vagas'], [c.vagasTravadas, 'travada', 'travadas'], [c.vagasLivres, 'destravada', 'destravadas'], [c.vagasMoto, 'de moto', 'de moto'], [c.vagasPcd, 'PCD', 'PCD']]), c.rotativas === 'Sim' ? 'As vagas são rotativas, com sorteio' : c.rotativas === 'Não' ? 'As vagas não são rotativas' : ''].filter(Boolean).join('. ') + '.' },
+  { k: 'estrutura', nome: 'os elevadores', coisa: 'elevador(es)?', mais: 'tipos? de', txt: c => temValor(c.elevSocial) || temValor(c.elevServico) ? frase(`${conta(Number(c.elevSocial || 0) + Number(c.elevServico || 0), 'elevador', 'elevadores')}: ${contados([[c.elevSocial, 'social', 'sociais'], [c.elevServico, 'de serviço', 'de serviço']])}`) : '' },
+  { k: 'estrutura', nome: 'torres, andares e apartamentos', coisa: 'torres?|blocos?|andar(es)?|unidades?|apartamentos?|aptos?', txt: c => frase([contados([[c.torres, ...(c.tipoTorre === 'Bloco' ? ['bloco', 'blocos'] : ['torre', 'torres'])], [c.andares, 'andar', 'andares'], [c.aptosAndar, 'apartamento por andar', 'apartamentos por andar']]), temValor(c.unidades) && `No total, ${conta(c.unidades, 'apartamento', 'apartamentos')}`].filter(Boolean).join('. ')) },
 ];
 const PROBLEMA = /quebr|vazand|vazament|vencid|\bparad|barulho|estrag|suj[oa]|entupi|problema|preso|presa|nao (abre|fecha|funciona)/;
 const OUTRO_ASSUNTO = /orcament|atividade|manutenc|documento|contrato|atrasad|chamado|conversa|pagament/;
@@ -253,10 +288,19 @@ const condoNoTexto = t => db.condominios.filter(c => semAcento(c.nome).split(/\s
 const areaNoTexto = t => AREAS.find(a => t.includes(semAcento(a)) || (a === 'Quadra' && /\bquadra/.test(t)));
 // o síndico pergunta: responde do prédio citado, do selecionado ou de todos
 function responderFicha(q) {
-  const t = semAcento(q); let A = null;
+  const t = semAcento(q), A = assuntoDe(t, db.condominios); if (!A) return null;
+  const citados = condoNoTexto(t), L = citados.length ? citados : db.ui.condo ? [condo(db.ui.condo)].filter(Boolean) : db.condominios;
+  const R = L.map(c => [c, A.txt(c, t) || '']), sim = R.filter(r => r[1]), nao = R.filter(r => !r[1]);
+  if (A.opcional && !sim.length) return null;
+  const falta = nao.length && !A.opcional ? `<p class="small">Ainda não tenho ${esc(A.nome)} de: ${nao.map(([c]) => `<a href="#/condominio/${c.id}/${A.k}">${esc(c.nome)}</a>`).join(', ')}. Quer preencher?</p>` : '';
+  return { html: sim.map(([c, x]) => `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${esc(x).replace(/\n/g, '<br>')}</p>`).join('') + falta, fonte: sim.length ? 'Ficha do condomínio' : '' };
+}
+// de que parte da ficha é a pergunta, olhando os condomínios dados
+function assuntoDe(t, condos) {
+  let A = null;
   // o setor da administradora vale mesmo sem dizer "administradora": "telefone do financeiro", "quem cuida da cobrança"
   const pedeContato = /telefone|contato|whats|e-?mail|numero d|quem e|chamar|falar com/.test(t);
-  if ((pedeContato || /cuida|responsavel/.test(t)) && !/administradora/.test(t) && db.condominios.some(c => setoresNoTexto(c, t).length)) {
+  if ((pedeContato || /cuida|responsavel/.test(t)) && !/administradora/.test(t) && condos.some(c => setoresNoTexto(c, t).length)) {
     const prest = c => (c.prestadores || []).filter(p => setoresNoTexto({ setores: [{ cargo: p.servico, nome: p.nome }] }, t).length);
     A = { k: 'administracao', nome: 'esse contato', txt: c => [...setoresNoTexto(c, t).map(linhaSetor), ...prest(c).map(p => `${p.servico}: ${p.nome} · ${contatoDe(p)}`)].join('\n') };
   }
@@ -271,20 +315,17 @@ function responderFicha(q) {
     if (/(quais|que|lista).{0,12}areas?\b|^areas? comu/.test(t)) A = { k: 'areas', nome: 'as áreas comuns', txt: c => juntar(areasDe(c)) };
     else if (area && /\b(tem|ha|possui|existe)\b/.test(t)) A = { k: 'areas', nome: 'as áreas comuns', txt: c => areasDe(c).length ? (areasDe(c).includes(area) ? `Sim, tem ${area.toLowerCase()}.` : `Não tem ${area.toLowerCase()} na ficha.`) : '' };
   }
-  A = A || ASSUNTOS_FICHA.find(a => perguntaSobre(a, t)); if (!A) return null;
-  const citados = condoNoTexto(t), L = citados.length ? citados : db.ui.condo ? [condo(db.ui.condo)].filter(Boolean) : db.condominios;
-  const R = L.map(c => [c, A.txt(c, t) || '']), sim = R.filter(r => r[1]), nao = R.filter(r => !r[1]);
-  if (A.opcional && !sim.length) return null;
-  const falta = nao.length && !A.opcional ? `<p class="small">Ainda não tenho ${esc(A.nome)} de: ${nao.map(([c]) => `<a href="#/condominio/${c.id}/${A.k}">${esc(c.nome)}</a>`).join(', ')}. Quer preencher?</p>` : '';
-  return { html: sim.map(([c, x]) => `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${esc(x).replace(/\n/g, '<br>')}</p>`).join('') + falta, fonte: sim.length ? 'Ficha do condomínio' : '' };
+  return A || ASSUNTOS_FICHA.find(a => perguntaSobre(a, t));
 }
-// o morador pergunta: só o que pode ser dito a ele, e só do prédio dele
+// o morador pergunta: só o que é público, e só do prédio dele
 function fichaParaMorador(q, condoId) {
-  const t = semAcento(q), c = condo(condoId); if (!c || PROBLEMA.test(t)) return null;
+  const t = semAcento(q), inteira = condo(condoId); if (!inteira || PROBLEMA.test(t)) return null;
+  const c = fichaPublica(inteira);
   const fonte = 'Ficha do condomínio', area = areaNoTexto(t), tem = areasDe(c);
   if (/(quais|que).{0,12}areas?\b/.test(t) && tem.length) return { resposta: `O condomínio tem: ${juntar(tem)}.`, fonte };
   if (area && tem.length && !tem.includes(area) && /\?|horario|\btem\b|posso|reserv/.test(t)) return { resposta: `Pelo que tenho aqui, o condomínio não tem ${area.toLowerCase()}.`, fonte };
   if (area && tem.includes(area) && /\btem\b/.test(t) && !/horario|regra|reserv/.test(t)) return { resposta: `Tem, sim: ${area.toLowerCase()}.`, fonte };
-  const A = ASSUNTOS_FICHA.find(a => a.morador && perguntaSobre(a, t)), r = A && A.txt(c, t, true);
+  const A = area ? null : assuntoDe(t, [c]); // de área comum, regra e horário vêm do regimento
+  const r = (A && A.txt(c, t, true)) || ASSUNTOS_FICHA.filter(a => perguntaSobre(a, t)).map(a => a.txt(c, t, true)).find(Boolean);
   return r ? { resposta: r, fonte } : null;
 }
