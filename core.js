@@ -15,6 +15,13 @@ function completarDados() {
   for (const k of Object.keys(ini.config)) if (db.config[k] === undefined) db.config[k] = ini.config[k];
   for (const k of Object.keys(ini.categorias)) if (!db.categorias[k]) db.categorias[k] = ini.categorias[k];
   if (!db.usuarios.some(u => u.id === db.ui.userId)) db.ui.userId = ini.ui.userId; // usuário de antes que não existe mais
+  // condomínios de antes da ficha: os de exemplo ganham a ficha pronta, os outros só o que é padrão
+  for (const c of db.condominios) {
+    const ex = ini.condominios.find(x => x.id === c.id) || {};
+    for (const k of Object.keys(ex)) if (c[k] === undefined) c[k] = ex[k];
+    if (!c.slug) c.slug = linkLivre(c.nome, c.id);
+    if (!c.fluxoMorador) c.fluxoMorador = 'Aprovação';
+  }
   for (const a of db.atividades) {
     if (!a.solicitante) a.solicitante = ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem) ? 'Morador' : 'Equipe';
     if (!a.seguidores) a.seguidores = a.responsavel ? [a.responsavel] : [];
@@ -115,15 +122,18 @@ function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('sho
 const opcoes = o => (typeof o === 'function' ? o() : o).map(x => typeof x === 'object' ? x : { v: x, t: x });
 function campo(f, valor) {
   const v = valor ?? f.padrao ?? '';
-  const rot = `<span>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</span>`;
+  const rot = `<span>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</span>`, nota = f.nota ? `<small class="muted">${esc(f.nota)}</small>` : '', lista = f.sugestoes ? 'lista-' + f.k : '';
   if (f.tipo === 'select') return `<label class="f">${rot}<select name="${f.k}">${f.semVazio ? '' : '<option value="">—</option>'}${opcoes(f.opcoes).map(o => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label>`;
   if (f.tipo === 'textarea') return `<label class="f">${rot}<textarea name="${f.k}" placeholder="${esc(f.dica || '')}">${esc(v)}</textarea></label>`;
+  if (f.tipo === 'opcao' || f.tipo === 'multi') return `<fieldset class="f opcoes"><legend>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</legend><div class="row">${opcoes(f.opcoes).map(o => `<label class="opc"><input type="${f.tipo === 'multi' ? 'checkbox' : 'radio'}" name="${f.k}" value="${esc(o.v)}" ${(f.tipo === 'multi' ? (v || []).includes(o.v) : o.v === v) ? 'checked' : ''}><span>${esc(o.t)}</span></label>`).join('')}</div>${nota}</fieldset>`;
   if (f.tipo === 'check') return `<label class="f chk"><input type="checkbox" name="${f.k}" ${v ? 'checked' : ''}> ${esc(f.rotulo)}</label>`;
-  return `<label class="f">${rot}<input type="${f.tipo || 'text'}" name="${f.k}" value="${esc(v)}" placeholder="${esc(f.dica || '')}" ${f.tipo === 'number' ? 'step="any"' : ''}></label>`;
+  return `<label class="f">${rot}<input type="${f.tipo || 'text'}" name="${f.k}" value="${esc(v)}" placeholder="${esc(f.dica || '')}" ${f.tipo === 'number' ? 'step="any" min="0"' : ''} ${lista ? `list="${lista}"` : ''}>${lista ? `<datalist id="${lista}">${f.sugestoes().map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}${nota}</label>`;
 }
 function lerCampos(campos, raiz = document) {
   const r = {};
   for (const f of campos) {
+    if (f.tipo === 'opcao') { r[f.k] = $(`[name="${f.k}"]:checked`, raiz)?.value || ''; continue; }
+    if (f.tipo === 'multi') { r[f.k] = $$(`[name="${f.k}"]:checked`, raiz).map(x => x.value); continue; }
     const el = $(`[name="${f.k}"]`, raiz); if (!el) continue;
     r[f.k] = f.tipo === 'check' ? el.checked : f.tipo === 'number' ? Number(el.value || 0) : el.value.trim();
   }
@@ -192,7 +202,7 @@ const MENU = [
   ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
   ['grp', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
-const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', orcamento: 'orcamentos' };
+const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', orcamento: 'orcamentos', condominio: 'condominios' };
 
 function render() {
   const partes = (location.hash || '#/home').slice(2).split('/');

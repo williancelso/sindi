@@ -11,7 +11,7 @@ A Sindi é um sistema de gestão de condomínio para síndicos e equipes de admi
 
 ## O que tem
 
-Início, Painel, Atividades (lista, por prioridade, calendário com recorrências previstas, kanban com arrastar, cadastro por texto ou voz com IA, ficha com acompanhamentos, checklist de vistoria, finalização que gera a próxima ocorrência, lixeira, relatórios CSV/JSON/PDF e estatísticas), Notificações a moradores (rascunho → jurídico → envio → defesa → decisão, com etapa sugerida pela reincidência), WhatsApp (caixa de conversas com filas e triagem, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações), Orçamentos (cotações, aprovação que gera o pagamento), Pagamentos, Fornecedores, Documentos (alerta de vencimento), Inventário (6 passos até as manutenções obrigatórias e etiquetas), Controle de férias, Condomínios (cadastro do zero, com primeiros passos no Início), Minha conta (empresa, usuários, backup) e a Sindi, a assistente com quem o síndico conversa.
+Início, Painel, Atividades (lista, por prioridade, calendário com recorrências previstas, kanban com arrastar, cadastro por texto ou voz com IA, ficha com acompanhamentos, checklist de vistoria, finalização que gera a próxima ocorrência, lixeira, relatórios CSV/JSON/PDF e estatísticas), Notificações a moradores (rascunho → jurídico → envio → defesa → decisão, com etapa sugerida pela reincidência), WhatsApp (caixa de conversas com filas e triagem, o que a Sindi sabe, mensagens automáticas, vistoria guiada, configurações), Orçamentos (cotações, aprovação que gera o pagamento), Pagamentos, Fornecedores, Documentos (alerta de vencimento), Inventário (6 passos até as manutenções obrigatórias e etiquetas), Controle de férias, Condomínios (cadastro do zero com primeiros passos no Início e ficha completa: dados, administração, corpo diretivo, conta, estrutura, áreas comuns, incêndio, garagem, prestadores e cadastro de moradores; a Sindi responde com a ficha e ela sugere itens para o inventário), Minha conta (empresa, usuários, backup) e a Sindi, a assistente com quem o síndico conversa.
 
 O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itálico, o predinho no fim do título). 
 
@@ -46,5 +46,6 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `core.js` | Dados, formulários, rotas e IA local |
 | `atividades.js` | Início, Painel e Atividades |
 | `whatsapp.js` | WhatsApp, o que a Sindi sabe, gatilhos e a assistente |
+| `condominio.js` | Condomínios: lista, ficha, primeiros passos e as respostas da Sindi com a ficha |
 | `modulos.js` | Demais módulos |
 | `servidor.mjs` | Servidor local opcional |

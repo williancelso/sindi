@@ -169,8 +169,11 @@ const SUG_LOCAIS = ['Bloco A', 'Bloco B', 'Torre 1', 'Torre 2', 'Garagem', 'Casa
 const SUG_POR_CATEG = { Elevadores: ['Elevador', 'Elevador'], Incêndio: ['Extintor PQS 4kg', 'Extintor'], Hidráulica: ['Bomba de recalque', 'Bomba'], Limpeza: ['Caixa d’água', 'Caixa d’água'], Segurança: ['Portão automático da garagem', 'Portão automático'], 'Áreas comuns': ['Playground', 'Playground'], Elétrica: ['Iluminação de emergência', 'Iluminação de emergência'] };
 const inv = cid => (db.inventario[cid] = db.inventario[cid] || { locais: [], itens: [] });
 function sugestoesIA(cid) {
-  const I = inv(cid); const ja = new Set([...I.itens.map(i => i.categoria), ...(I.descartadas || [])]);
-  return [...new Set(db.atividades.filter(a => a.condoId === cid).map(a => a.categoria))].map(c => SUG_POR_CATEG[c]).filter(s => s && !ja.has(s[1]));
+  const I = inv(cid); const fora = I.descartadas || [];
+  // da ficha do prédio: some quando o item entrou, ou quando a categoria já foi montada à mão
+  const daFicha = sugestoesFicha(condo(cid) || {}).filter(([nome, cat]) => !fora.includes(nome) && !I.itens.some(i => i.nome === nome || (i.categoria === cat && !i.daFicha)));
+  const ja = new Set([...I.itens.map(i => i.categoria), ...fora, ...daFicha.map(s => s[1])]);
+  return [...daFicha, ...[...new Set(db.atividades.filter(a => a.condoId === cid).map(a => a.categoria))].map(c => SUG_POR_CATEG[c]).filter(s => s && !ja.has(s[1]))];
 }
 function passosInv(cid) {
   const I = inv(cid);
@@ -198,9 +201,9 @@ function inventarioCondo(cid) {
   <div class="card mt no-print"><h3>Para que serve o inventário</h3><div class="grid g3 small"><div><b>Nada vence sem aviso.</b> Cada equipamento traz as manutenções que a lei e as normas pedem.</div><div><b>A história de cada equipamento.</b> Quem fez, quando e com qual documento: prova no AVCB, no seguro e na assembleia.</div><div><b>Garantia e fornecedor à mão.</b> Até quando vale a garantia e quem chamar.</div></div></div>
   <div class="card mt steps no-print">
   ${passo(1, 'Locais', P[0][1], `<p class="small muted">Onde ficam as coisas. Clique nas sugestões para adicionar.</p><div class="row">${I.locais.map(l => `<span class="tag azul">${esc(l)} <a href="#" data-act="delLocal" data-arg="${cid}|${esc(l)}">×</a></span>`).join('')}</div>
-    <div class="row mt small">${SUG_LOCAIS.filter(l => !I.locais.includes(l)).map(l => `<button class="btn sm" data-act="addLocal" data-arg="${cid}|${l}">+ ${l}</button>`).join('')}<button class="btn sm" data-act="outroLocal" data-arg="${cid}">Outro…</button></div>`)}
+    <div class="row mt small">${[...new Set([...SUG_LOCAIS, ...areasDe(condo(cid) || {})])].filter(l => !I.locais.includes(l)).map(l => `<button class="btn sm" data-act="addLocal" data-arg="${cid}|${esc(l)}">+ ${esc(l)}</button>`).join('')}<button class="btn sm" data-act="outroLocal" data-arg="${cid}">Outro…</button></div>`)}
   ${passo(2, 'Itens', P[1][1], I.itens.length ? tabela([{ t: 'Item', f: i => `<b>${esc(i.nome)}</b>` }, { t: 'Categoria', f: i => esc(i.categoria) }, { t: 'Qtd.', f: i => i.qtd || 1 }, { t: 'Local', f: i => esc(i.local || '—') }, { t: 'Garantia até', f: i => fmt(i.garantia) }, { t: 'Código', f: i => `<code>${codigo(cid, i)}</code>` }], I.itens, { attrs: i => `data-act="editItem" data-arg="${cid}|${i.id}"` }) : '<p class="small muted">Nenhum item ainda. Use “Adicionar item”.</p>')}
-  ${passo(3, 'Revisar o que a Sindi encontrou', P[2][1], sug.length ? `<p class="small muted">Já vi aqui o histórico de atividades. Parece que o condomínio tem estes itens:</p>${sug.map(([nome, cat]) => `<div class="row" style="padding:4px 0"><span style="flex:1">${esc(nome)} <span class="small muted">(${cat})</span></span><button class="btn sm ok" data-act="aceitarSug" data-arg="${cid}|${nome}|${cat}">Confirmar</button><button class="btn sm" data-act="descartarSug" data-arg="${cid}|${cat}">Não existe</button></div>`).join('')}` : '<p class="small muted">Nada para revisar.</p>')}
+  ${passo(3, 'Revisar o que a Sindi encontrou', P[2][1], sug.length ? `<p class="small muted">Já vi aqui a ficha e o histórico de atividades. Parece que o condomínio tem estes itens:</p>${sug.map(([nome, cat, n]) => `<div class="row" style="padding:4px 0"><span style="flex:1">${n ? n + ' × ' : ''}${esc(nome)} <span class="small muted">(${cat})</span></span><button class="btn sm ok" data-act="aceitarSug" data-arg="${cid}|${nome}|${cat}|${n || ''}">Confirmar</button><button class="btn sm" data-act="descartarSug" data-arg="${cid}|${n ? nome : cat}">Não existe</button></div>`).join('')}` : '<p class="small muted">Nada para revisar.</p>')}
   ${passo(4, 'Distribuir pelos locais', P[3][1], I.itens.filter(i => !i.local).map(i => `<div class="row" style="padding:3px 0"><span style="flex:1">${esc(i.nome)}</span><select data-chg="localItem" data-arg="${cid}|${i.id}" style="width:auto"><option value="">Escolher local…</option>${I.locais.map(l => `<option>${esc(l)}</option>`).join('')}</select></div>`).join('') || '<p class="small muted">Todos os itens têm local.</p>')}
   ${passo(5, 'Manutenções obrigatórias', P[4][1], obrig.length ? tabela([{ t: 'Item', f: i => esc(i.nome) }, { t: 'Obrigação', f: i => esc(NORMAS[i.categoria][0]) }, { t: 'A cada', f: i => NORMAS[i.categoria][1] + ' mês(es)' }, { t: 'Próxima', f: i => { const p = proxManut(i); return p ? `<span class="${diasAte(p) < 0 ? 'tag vermelho' : ''}">${fmt(p)}</span>` : 'informe a última'; } }, { t: 'Agenda', f: i => i.atividadeId ? `<a href="#/atividade/${i.atividadeId}">na agenda</a>` : `<button class="btn sm" data-act="agendarItem" data-arg="${cid}|${i.id}">Agendar</button>` }], obrig) + (obrig.some(i => !i.atividadeId) ? `<button class="btn ia mt" data-act="agendarTodos" data-arg="${cid}">Agendar todas como atividades recorrentes</button>` : '') : '<p class="small muted">Itens como extintor, elevador, caixa d’água e bombas geram obrigações automaticamente.</p>')}
   ${passo(6, 'Etiquetas', P[5][1], `<p class="small muted">Imprima uma etiqueta com o código de cada item para colar no equipamento.</p><button class="btn" data-act="etiquetas" data-arg="${cid}" ${I.itens.length ? '' : 'disabled'}>Imprimir etiquetas</button>`)}
@@ -231,7 +234,7 @@ acoes.lerInventario = cid => abrirModal({ titulo: 'Ler uma lista com a Sindi', l
 acoes.addLocal = arg => { const [cid, l] = arg.split('|'); inv(cid).locais.push(l); salvar(); render(); };
 acoes.delLocal = arg => { const [cid, l] = arg.split('|'); inv(cid).locais = inv(cid).locais.filter(x => x !== l); salvar(); render(); };
 acoes.outroLocal = cid => formulario({ titulo: 'Novo local', campos: [{ k: 'l', rotulo: 'Nome do local', obrig: true }], aoSalvar: d => { inv(cid).locais.push(d.l); } });
-acoes.aceitarSug = arg => { const [cid, nome, cat] = arg.split('|'); inv(cid).itens.push({ id: uid('i'), nome, categoria: cat, qtd: 1, local: '' }); salvar(); render(); };
+acoes.aceitarSug = arg => { const [cid, nome, cat, n] = arg.split('|'); inv(cid).itens.push({ id: uid('i'), nome, categoria: cat, qtd: Number(n || 1), local: '', ...(n ? { daFicha: true } : {}) }); salvar(); render(); };
 acoes.descartarSug = arg => { const [cid, cat] = arg.split('|'); const I = inv(cid); I.descartadas = [...(I.descartadas || []), cat]; salvar(); render(); };
 acoes.localItem = (arg, el) => { const [cid, id] = arg.split('|'); inv(cid).itens.find(x => x.id === id).local = el.value; salvar(); render(); };
 function agendar(cid, i) {
@@ -263,32 +266,6 @@ acoes.novoFunc = () => formulario({ titulo: 'Novo funcionário', campos: CAMPOS_
 acoes.editFunc = id => { const e = db.funcionarios.find(x => x.id === id); formulario({ titulo: 'Editar funcionário', campos: CAMPOS_FUNC, largo: true, valores: e, aoSalvar: d => Object.assign(e, d) }); };
 acoes.registrarFerias = id => { const e = db.funcionarios.find(x => x.id === id); confirmar(`Registrar que ${e.nome} tirou as férias do ${ferias(e).ref}?`, () => { e.feriasTiradas = Number(e.feriasTiradas || 0) + 1; }, 'Registrar'); };
 
-// ================= CONDOMÍNIOS =================
-rotas.condominios = () => `<div class="row mb"><h1 style="margin:0;flex:1">Condomínios</h1><button class="btn pri" data-act="novoCondo">+ Cadastrar condomínio</button></div>
-  <p class="sub">Os prédios de que você cuida. Toque em um para editar.</p>
-  ${tabela([{ t: 'Nome', f: c => `<b>${esc(c.nome)}</b>` }, { t: 'CNPJ', f: c => esc(c.cnpj || '—') }, { t: 'Unidades', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
-    { t: 'Links de cadastro', f: c => `<button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|morador">Morador</button> <button class="btn sm" data-act="linkCadastro" data-arg="${c.id}|fornecedor">Fornecedor</button>` },
-    { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Abrir</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button>` }], db.condominios, { attrs: c => `data-act="editCondo" data-arg="${c.id}"` })}`;
-// mostra o sistema só com este condomínio
-acoes.abrirCondo = id => { db.ui.condo = id; salvar(); location.hash = '#/home'; };
-// condomínio cadastrado do zero: o Início mostra o que falta montar, até ficar tudo pronto
-function primeirosPassos(id) {
-  const c = condo(id); if (!c || !c.criadoEm) return '';
-  const tem = lista => lista.some(x => x.condoId === id);
-  const passos = [
-    [tem(db.documentos), 'Guardar o primeiro documento', 'Regimento, contrato ou seguro. Eu aviso antes de vencer.', 'data-act="novoDoc"'],
-    [(db.inventario[id]?.itens || []).length > 0, 'Montar o inventário', 'Locais e equipamentos do prédio: elevador, bomba, extintor.', `data-go="#/inventario/${id}"`],
-    [tem(db.funcionarios), 'Cadastrar um funcionário', 'Zelador, porteiro, limpeza. Eu cuido do controle de férias.', 'data-act="novoFunc"'],
-    [tem(db.atividades), 'Cadastrar a primeira atividade', 'Escreva do seu jeito. Eu organizo e você confere.', 'data-go="#/nova"'],
-    [tem(db.conversas), 'Simular a mensagem de um morador', 'Veja como eu atendo e o que eu passo para você.', 'data-act="primeiraConversa"'],
-  ];
-  const feitos = passos.filter(p => p[0]).length;
-  if (feitos === passos.length) return '';
-  return `<section class="secao"><div class="etiqueta">Primeiros passos</div><div class="card"><h3>${esc(c.nome)}<span class="spacer"></span>${tag(`${feitos} de ${passos.length}`, 'azul')}</h3>
-    <div class="steps">${passos.map(([ok, t, d, abrir], n) => `<div class="step ${ok ? 'feito' : ''}"><div class="bola">${ok ? ic('check', 16) : n + 1}</div><div style="flex:1"><b>${t}</b><div class="small muted">${d}</div></div>${ok ? '' : `<button class="btn sm" ${abrir} aria-label="${t}">Começar</button>`}</div>`).join('')}</div></div></section>`;
-}
-acoes.primeiraConversa = () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); };
-
 // ================= MINHA CONTA =================
 let abaConta = 'dados';
 rotas.conta = () => {
@@ -313,7 +290,6 @@ rotas.conta = () => {
 };
 const CAMPOS_EMP = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'email', rotulo: 'E-mail principal' }, { k: 'telefone', rotulo: 'Telefone principal' }, { k: 'grupoWhats', rotulo: 'Grupo de WhatsApp da empresa' }];
 const CAMPOS_USER = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail', obrig: true }, { k: 'papel', rotulo: 'Papel', tipo: 'select', opcoes: ['Síndica profissional', 'Síndico profissional', 'Gerente predial', 'Assistente', 'Zelador'] }, { k: 'status', rotulo: 'Status', tipo: 'select', opcoes: ['Ativo', 'Inativo'], semVazio: true }];
-const CAMPOS_CONDO = [{ k: 'nome', rotulo: 'Nome', obrig: true, dica: 'Ex.: Residencial das Palmeiras' }, { k: 'cnpj', rotulo: 'CNPJ (pode deixar para depois)' }, { k: 'unidades', rotulo: 'Número de unidades', tipo: 'number' }, { k: 'mandato', rotulo: 'Mandato do síndico até', tipo: 'date' }];
 acoes.abaConta = a => { abaConta = a; render(); };
 acoes.salvarEmp = () => { Object.assign(db.empresa, lerCampos(CAMPOS_EMP, $('#frmEmp')), { corPrincipal: $('#corPri').value, corSecundaria: $('#corSec').value }); salvar(); render(); toast('Dados atualizados'); };
 let abaCat = 'atividades';
@@ -324,17 +300,16 @@ acoes.delCat = nome => { const usos = { atividades: db.atividades.filter(a => a.
   confirmar(`Remover a categoria "${nome}"?${usos ? ` ${usos} registro(s) continuam com ela até você trocar.` : ''}`, () => { db.categorias[abaCat] = db.categorias[abaCat].filter(c => c.nome !== nome); }, 'Remover'); };
 acoes.togApp = (arg, el) => { const [cid, k] = arg.split('|'); (db.config.appModulos[cid] = db.config.appModulos[cid] || {})[k] = el.checked; salvar(); };
 const copiar = (t, ok) => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(ok), () => abrirModal({ titulo: 'Copie o texto', corpo: `<textarea readonly style="min-height:120px">${esc(t)}</textarea>` }));
-acoes.linkCadastro = arg => { const [cid, quem] = arg.split('|'); copiar(`${location.origin}${location.pathname}#/cadastro/${quem}/${cid}`, `Link de cadastro de ${quem} copiado.`); };
-acoes.copiarCondo = id => { const c = condo(id); copiar(`${c.nome}\nCNPJ: ${c.cnpj || '—'}\nUnidades: ${c.unidades || '—'}\nMandato do síndico até: ${fmt(c.mandato)}`, 'Dados do condomínio copiados.'); };
+acoes.linkCadastro = arg => { const [cid, quem] = arg.split('|'); copiar(`${location.origin}${location.pathname}#/cadastro/${quem}/${condo(cid).slug || cid}`, `Link de cadastro de ${quem} copiado.`); };
 // página pública de cadastro (o link que vai para moradores e fornecedores)
-rotas.cadastro = (quem, cid) => { const c = condo(cid); if (!c) return '<p>Link de cadastro inválido.</p>';
-  return `<div class="card" style="max-width:560px;margin:20px auto"><div class="row"><img src="img/sindi-acenando.png" alt="" style="height:90px"><div><h1 style="margin:0">Oi! Vamos fazer seu cadastro.</h1><p class="sub">${esc(c.nome)} · ${quem === 'fornecedor' ? 'fornecedor' : 'morador'}</p></div></div>
+rotas.cadastro = (quem, fim) => { const c = db.condominios.find(x => x.slug === fim) || condo(fim); if (!c) return '<p>Link de cadastro inválido.</p>'; const cid = c.id;
+  return `<div class="card" style="max-width:560px;margin:20px auto"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<img src="img/sindi-acenando.png" alt="" style="height:90px"><div><h1 style="margin:0">Oi! Vamos fazer seu cadastro.</h1><p class="sub">${esc(c.nome)} · ${quem === 'fornecedor' ? 'fornecedor' : 'morador'}</p></div></div>
     <form id="frmCad" class="grid g2" onsubmit="return false">${(quem === 'fornecedor' ? CAMPOS_FORN.slice(0, 7) : [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'unidade', rotulo: 'Unidade', obrig: true }, { k: 'celular', rotulo: 'Celular (WhatsApp)', obrig: true }, { k: 'email', rotulo: 'E-mail' }]).map(f => `<div>${campo(f)}</div>`).join('')}</form>
-    <button class="btn pri mt" data-act="enviarCadastro" data-arg="${quem}|${cid}">Enviar cadastro</button><p class="small muted mt">Neste protótipo, o cadastro de morador vai para "Aprovar cadastro" nas Conversas e o de fornecedor entra direto em Fornecedores.</p></div>`; };
+    <button class="btn pri mt" data-act="enviarCadastro" data-arg="${quem}|${cid}">Enviar cadastro</button><p class="small muted mt">Neste protótipo, ${quem === 'fornecedor' ? 'o cadastro entra direto em Fornecedores.' : c.fluxoMorador === 'Automático' ? 'o cadastro é aceito na hora e aparece nas Conversas.' : 'o cadastro vai para "Aprovar cadastro" nas Conversas.'}</p></div>`; };
 acoes.enviarCadastro = arg => { const [quem, cid] = arg.split('|'); const f = $('#frmCad');
   if (quem === 'fornecedor') { const d = lerCampos(CAMPOS_FORN, f); if (!d.nome || !d.servicos) return toast('Falta só: nome e tipo de serviço.'); db.fornecedores.push({ id: uid('f'), ...d }); }
   else { const d = lerCampos([{ k: 'nome' }, { k: 'unidade' }, { k: 'celular' }, { k: 'email' }], f); if (!d.nome || !d.unidade || !d.celular) return toast('Falta só: nome, unidade e celular.');
-    db.conversas.unshift({ id: uid('w'), condoId: cid, contato: d.nome, unidade: '', tipo: 'Morador', cadastroPendente: d.unidade, ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: `Cadastro pelo link: ${d.nome}, unidade ${d.unidade}, ${d.celular}${d.email ? ', ' + d.email : ''}.`, hora: horaAgora() }] }); }
+    db.conversas.unshift({ id: uid('w'), condoId: cid, contato: d.nome, unidade: '', tipo: 'Morador', cadastroPendente: d.unidade, ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: `Cadastro pelo link: ${d.nome}, unidade ${d.unidade}, ${d.celular}${d.email ? ', ' + d.email : ''}.`, hora: horaAgora() }] }); aceitarSozinho(db.conversas[0]); }
   salvar(); location.hash = '#/'; toast('Cadastro enviado. Obrigado!'); };
 acoes.novoUser = () => formulario({ titulo: 'Novo usuário', campos: CAMPOS_USER, aoSalvar: d => { db.usuarios.push({ id: uid('u'), ...d }); } });
 // link pessoal: quem abre entra direto. Gerar de novo faz o anterior parar de funcionar.
@@ -357,18 +332,6 @@ acoes.linkAcesso = async id => {
 };
 acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
 acoes.entrarComo = id => { db.ui.userId = id; salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
-acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: CAMPOS_CONDO, textoSalvar: 'Cadastrar', aoSalvar: d => {
-  if (nomeRepetido(d.nome)) return false;
-  const id = uid('c');
-  db.condominios.push({ id, ...d, criadoEm: hojeIso() });
-  db.config.iaPorCondo[id] = true;
-  db.config.appModulos[id] = { chamados: true, compartilhadas: true, documentos: true, notificacoes: true, sindi: true };
-  db.ui.condo = id; // já abre o condomínio novo, no Início, com os primeiros passos
-  location.hash = '#/home';
-  toast('Pronto. O ' + d.nome + ' já está comigo.');
-} });
-const nomeRepetido = (nome, id) => { const tem = db.condominios.some(c => c.id !== id && semAcento(c.nome) === semAcento(nome)); if (tem) toast('Já existe um condomínio com esse nome.'); return tem; };
-acoes.editCondo = id => { const c = condo(id); formulario({ titulo: 'Editar condomínio', campos: CAMPOS_CONDO, valores: c, aoSalvar: d => { if (nomeRepetido(d.nome, id)) return false; Object.assign(c, d); } }); };
 acoes.backup = () => baixar(`sindi-backup-${hojeIso()}.json`, JSON.stringify(db, null, 2), 'application/json');
 acoes.resetar = () => confirmar('Apagar tudo o que foi feito e voltar aos dados de exemplo? Faça um backup antes se quiser guardar.', () => { db = criarDadosIniciais(); }, 'Voltar ao exemplo');
 document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' || !e.target.files[0]) return; e.target.files[0].text().then(t => { try { const d = JSON.parse(t); if (d.versao !== 1) throw 0; db = d; salvar(); render(); toast('Backup restaurado'); } catch (_) { toast('Arquivo de backup inválido'); } }); });
@@ -376,7 +339,7 @@ document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' ||
 // ================= CENTRAL DE AJUDA =================
 rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e o que ainda é simulado neste protótipo.</p>
   <div class="grid g2">
-    <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu mostro os primeiros passos no Início.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
+    <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu abro a ficha: estrutura, áreas comuns, garagem, conta, corpo diretivo e prestadores. O que você preencher, eu respondo quando perguntar.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
     <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. Cadastre escrevendo ou falando: a Sindi preenche e você confere.</p></div>
     <div class="card"><h3>${ic('interfone', 30)} WhatsApp</h3><p>Use “Simular mensagem de morador” para ver a triagem e a Sindi respondendo pela base de conhecimento. Emergências avisam o grupo da empresa.</p></div>
     <div class="card"><h3>${ic('regador', 30)} Mensagens automáticas</h3><p>Ligue os gatilhos e eles registram a mensagem que sairia pelo WhatsApp quando algo acontece (atividade criada, finalizada, orçamento aprovado…).</p></div>

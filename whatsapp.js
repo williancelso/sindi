@@ -40,6 +40,12 @@ function foraDoHorario() {
 const grupoBloqueado = c => c.tipo === 'Grupo' && !c.classificacao;
 
 // atendimento automático de uma mensagem nova de morador
+// condomínio em que o morador entra direto: o cadastro é aceito sem esperar a equipe
+function aceitarSozinho(c) {
+  if (!c.cadastroPendente || condo(c.condoId)?.fluxoMorador !== 'Automático') return;
+  c.unidade = c.cadastroPendente; delete c.cadastroPendente; c.contato = c.contato.replace(/ \(.*\)$/, '') + ` (${c.unidade})`;
+  novaMsg(c, { de: 'ia', texto: `Pronto, seu cadastro na unidade ${c.unidade} está feito.`, hora: horaAgora() });
+}
 function atender(c, texto) {
   const tri = triar(texto);
   c.gravidade = tri.nivel; c.lida = false;
@@ -53,7 +59,7 @@ function atender(c, texto) {
   }
   if (!iaOn) { if (foraDoHorario()) ia(db.config.foraHorario); c.fila = c.fila === 'Grupos' || c.fila === 'Fornecedores' ? c.fila : 'Pendentes'; return; }
   if (c.msgs.filter(m => m.de !== 'morador').length === 0 && db.config.boasVindas) ia(saudacao());
-  const r = buscarBase(texto);
+  const r = fichaParaMorador(texto, c.condoId) || buscarBase(texto);
   if (r) { ia(r.resposta); c.fila = 'IA'; c.fonte = r.fonte; }
   else {
     db.paraRevisar.unshift({ id: uid('r'), pergunta: texto, condoId: c.condoId, quando: hojeIso() });
@@ -129,7 +135,7 @@ acoes.simular = () => formulario({ titulo: 'Simular mensagem de morador', textoS
   aoSalvar: d => {
     const c = { id: uid('w'), condoId: d.condoId, contato: d.contato + (d.unidade ? ` (${d.unidade})` : ''), unidade: d.unidade, tipo: 'Morador', ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: d.texto, hora: horaAgora() }] };
     const m = !d.unidade && d.texto.match(/(?:moro|unidade|apto|apartamento)\s*(?:no|na|n[ºo°])?\s*([A-Z]?-?\d{2,4})/i); if (m) c.cadastroPendente = m[1];
-    db.conversas.unshift(c); atender(c, d.texto); wa.fila = 'Todas'; wa.aba = 'Todas'; wa.conv = c.id;
+    db.conversas.unshift(c); atender(c, d.texto); aceitarSozinho(c); wa.fila = 'Todas'; wa.aba = 'Todas'; wa.conv = c.id;
   } });
 acoes.waStats = () => {
   const L = doCondo(db.conversas);
@@ -288,12 +294,13 @@ acoes.sindiSug = t => { $('#sindiTexto').value = t; acoes.sindiEnviar(); };
 acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q) return; db.conversaSindi.push({ de: 'eu', texto: q }, { de: 'ia', ...responderSindi(q) }); salvar(); $('#sindiTexto').value = ''; desenharSindi(); };
 function desenharSindi() {
   $('#sindiCondo').innerHTML = `<option value="">Todos os condomínios</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}`;
-  const sug = ['O que eu devo fazer hoje?', 'O que está atrasado?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Qual o horário da piscina?', 'Contratos que vencem'];
+  const sug = ['O que eu devo fazer hoje?', 'O que está atrasado?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Quantos extintores tem?', 'Quais áreas comuns tem?', 'Qual o horário da piscina?', 'Contratos que vencem'];
   $('#sindiMsgs').innerHTML = db.conversaSindi.length ? db.conversaSindi.map(m => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${m.html}${m.fonte ? `<div class="q">Fonte: ${esc(m.fonte)}</div>` : ''}</div></div>`).join('')
-    : `<div style="text-align:center"><img src="img/sindi-acenando.png" alt="Sindi acenando" style="height:110px"></div><div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">Oi, ${esc(nomeUser(db.ui.userId).split(' ')[0])}! Eu sou a Sindi. Como está o prédio hoje? Pode perguntar de atividades, orçamentos, contatos e documentos. Eu mostro de onde tirei cada resposta.</div></div><div class="sug">${sug.map(s => `<button class="btn" data-act="sindiSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+    : `<div style="text-align:center"><img src="img/sindi-acenando.png" alt="Sindi acenando" style="height:110px"></div><div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">Oi, ${esc(nomeUser(db.ui.userId).split(' ')[0])}! Eu sou a Sindi. Como está o prédio hoje? Pode perguntar do prédio, de atividades, orçamentos, contatos e documentos. Eu mostro de onde tirei cada resposta.</div></div><div class="sug">${sug.map(s => `<button class="btn" data-act="sindiSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
   $('#sindiMsgs').scrollTop = 1e6;
 }
 function responderSindi(q) {
+  const ficha = responderFicha(q); if (ficha) return ficha;
   const t = semAcento(q); const A = doCondo(db.atividades).filter(aberta);
   const lista = (L, vazio) => L.length ? '<ul style="padding-left:18px;margin:6px 0">' + L.slice(0, 8).map(a => `<li><a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a> <span class="small muted">· ${esc(nomeCondo(a.condoId))} · ${fmt(a.prazo)}</span></li>`).join('') + '</ul>' + (L.length > 8 ? `<span class="small muted">…e mais ${L.length - 8}.</span>` : '') : vazio;
   if (/fazer hoje|meu dia|hoje/.test(t)) { const L = A.filter(a => a.responsavel === db.ui.userId && a.prazo && diasAte(a.prazo) <= 0); return { html: `<b>Para hoje (atrasadas e vencendo):</b>${lista(L, '<p>Nada vencendo hoje para você. Fica tranquilo.</p>')}`, fonte: 'Atividades' }; }

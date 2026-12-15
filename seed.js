@@ -3,11 +3,26 @@ function criarDadosIniciais() {
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
   const d = n => { const x = new Date(hoje); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 
+  // ficha de exemplo: o que cada prédio tem. O que é igual em todos fica em comum
+  const pessoa = (id, funcao, nome, n) => ({ id, funcao, nome, email: `${nome.split(' ')[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}@exemplo.com`, telefone: `(11) 90000-${n}` });
+  const presta = (id, servico, nome, telefone, email = '', obs = '') => ({ id, servico, nome, telefone, email, obs });
+  const comum = { cidade: 'São Paulo', uf: 'SP', complemento: '', administradora: 'Administradora Exemplo', mandatoInicio: d(-330), banco: 'Banco Exemplo', tipoConta: 'Corrente', agencia: '0001', funcProprio: 'Sim', garagem: 'Sim', fluxoMorador: 'Aprovação', outrasAreas: '' };
   const condominios = [
-    { id: 'c1', nome: 'Residencial Jardim das Acácias', cnpj: '12.345.678/0001-01', unidades: 120, mandato: d(400) },
-    { id: 'c2', nome: 'Edifício Vila Serena', cnpj: '23.456.789/0001-02', unidades: 48, mandato: d(220) },
-    { id: 'c3', nome: 'Condomínio Parque das Águas', cnpj: '34.567.890/0001-03', unidades: 240, mandato: d(90) },
-    { id: 'c4', nome: 'Torre Monte Azul', cnpj: '45.678.901/0001-04', unidades: 64, mandato: d(600) },
+    { ...comum, id: 'c1', nome: 'Residencial Jardim das Acácias', slug: 'jardim-das-acacias', cnpj: '12.345.678/0001-01', unidades: 120, mandato: d(400), cep: '01000-001', endereco: 'Rua das Acácias', numero: '100', bairro: 'Jardim Exemplo', email: 'acacias@exemplo.com', telefone: '(11) 90000-2001', sindico: 'Ana Ribeiro', equipe: ['u1', 'u3'], conta: '10001-1', titular: 'Residencial Jardim das Acácias', pix: 'acacias@exemplo.com',
+      tipoTorre: 'Bloco', torres: 2, andares: 10, aptosAndar: 6, entrega: '2012-05-10', construtora: 'Construtora Exemplo', elevSocial: 2, elevServico: 2, aguaQtd: 4, aguaLitros: 10000, esgotoQtd: 4, esgotoLitros: 1000, gorduraQtd: 2, gorduraLitros: 500,
+      areas: ['Academia', 'Piscina', 'Quadra', 'Playground', 'Salão de festas', 'Churrasqueira', 'Jardim'], extPo: 8, extAgua: 6, extCo2: 0, mangueiras: 20, portasFogo: 22, garagemTipo: 'Coberta', vagas: 130, vagasTravadas: 40, vagasLivres: 90, vagasMoto: 12, vagasPcd: 4, rotativas: 'Não',
+      corpo: [pessoa('x1', 'Subsíndico', 'Helena Prado', '3001'), pessoa('x2', 'Presidente do conselho', 'Roberto Dias', '3002'), pessoa('x3', 'Conselheiro', 'Lúcia Campos', '3003'), pessoa('x4', 'Suplente', 'Igor Melo', '3004')],
+      prestadores: [presta('x5', 'Elevadores', 'Elevadores Ascenda', '(11) 90000-1001', 'contato@ascenda.com', 'plantão 24 horas'), presta('x6', 'Portaria', 'Portaria Exemplo', '(11) 90000-4001'), presta('x7', 'Zelador', 'Antônio', '(11) 90000-4002'), presta('x8', 'Bombas', 'HidroFix Encanamentos', '(11) 90000-1002', 'paula@hidrofix.com')] },
+    { ...comum, id: 'c2', nome: 'Edifício Vila Serena', slug: 'vila-serena', cnpj: '23.456.789/0001-02', unidades: 48, mandato: d(220), cep: '01000-002', endereco: 'Rua Serena', numero: '48', bairro: 'Vila Exemplo', email: 'serena@exemplo.com', telefone: '(11) 90000-2002', sindico: 'Ana Ribeiro', equipe: ['u1', 'u3'], conta: '10002-2', titular: 'Edifício Vila Serena', pix: 'serena@exemplo.com',
+      tipoTorre: 'Torre', torres: 1, andares: 12, aptosAndar: 4, entrega: '1998-09-20', construtora: 'Construtora Exemplo', elevSocial: 1, elevServico: 1, aguaQtd: 2, aguaLitros: 12000, esgotoQtd: 2, esgotoLitros: 1000, gorduraQtd: 1, gorduraLitros: 500,
+      areas: ['Salão de festas', 'Bicicletário'], extPo: 12, extAgua: 12, extCo2: 2, mangueiras: 12, portasFogo: 12, garagemTipo: 'Coberta', vagas: 48, vagasTravadas: 20, vagasLivres: 28, vagasMoto: 4, vagasPcd: 1, rotativas: 'Sim',
+      corpo: [pessoa('x1', 'Subsíndico', 'Marcelo Reis', '3011'), pessoa('x2', 'Conselheiro', 'Vera Nunes', '3012')], prestadores: [presta('x5', 'Elevadores', 'Elevadores Ascenda', '(11) 90000-1001', 'contato@ascenda.com'), presta('x6', 'Zelador', 'Cícero', '(11) 90000-4012')] },
+    { ...comum, id: 'c3', nome: 'Condomínio Parque das Águas', slug: 'parque-das-aguas', cnpj: '34.567.890/0001-03', unidades: 240, mandato: d(90), cep: '01000-003', endereco: 'Avenida das Águas', numero: '2400', bairro: 'Parque Exemplo', email: 'aguas@exemplo.com', telefone: '(11) 90000-2003', sindico: 'Ana Ribeiro', equipe: ['u1', 'u2'], conta: '10003-3', titular: 'Condomínio Parque das Águas', pix: 'aguas@exemplo.com',
+      tipoTorre: 'Torre', torres: 4, andares: 15, aptosAndar: 4, entrega: '2019-03-15', construtora: 'Construtora Exemplo', elevSocial: 4, elevServico: 4, aguaQtd: 8, aguaLitros: 15000, esgotoQtd: 8, esgotoLitros: 1000, gorduraQtd: 4, gorduraLitros: 1000,
+      areas: ['Academia', 'Piscina', 'Quadra', 'Brinquedoteca', 'Playground', 'Salão de festas', 'Salão de jogos', 'Churrasqueira', 'Espaço pet', 'Bicicletário'], extPo: 60, extAgua: 60, extCo2: 8, mangueiras: 60, portasFogo: 64, garagemTipo: 'As duas', vagas: 280, vagasTravadas: 60, vagasLivres: 220, vagasMoto: 30, vagasPcd: 8, rotativas: 'Não',
+      corpo: [pessoa('x1', 'Subsíndico', 'Patrícia Gomes', '3021'), pessoa('x2', 'Presidente do conselho', 'Nelson Alves', '3022')], prestadores: [presta('x5', 'Portaria', 'Portaria Exemplo', '(11) 90000-4001'), presta('x6', 'Limpeza', 'Limpa Mais Serviços', '(11) 90000-1005', 'sergio@limpamais.com')] },
+    // este fica pela metade, para mostrar como a Sindi avisa o que falta
+    { id: 'c4', nome: 'Torre Monte Azul', slug: 'torre-monte-azul', cnpj: '45.678.901/0001-04', unidades: 64, mandato: d(600), fluxoMorador: 'Aprovação', cep: '01000-004', endereco: 'Rua do Monte', numero: '64', bairro: 'Monte Exemplo', cidade: 'São Paulo', uf: 'SP', tipoTorre: 'Torre', torres: 1, andares: 16, aptosAndar: 4, areas: ['Brinquedoteca', 'Coworking'] },
   ];
   const usuarios = [
     { id: 'u1', nome: 'Ana Ribeiro', email: 'ana@sindi.app', papel: 'Síndica profissional', status: 'Ativo' },

@@ -114,6 +114,17 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ceu);box
 input::placeholder,textarea::placeholder{color:#8a97aa}
 label.f{display:block;margin-bottom:14px}
 label.f>span{display:block;font-size:13px;color:var(--suave);margin-bottom:5px;font-weight:700}
+label.f small,.opcoes small{display:block;margin-top:5px;font-size:12.5px}
+/* alternativas: toca e marca */
+.opcoes{border:0;padding:0;margin:0 0 14px;min-width:0}
+.opcoes legend{font-size:13px;color:var(--suave);margin-bottom:7px;font-weight:700;padding:0}
+.opcoes .row{gap:8px}
+.opc{position:relative;cursor:pointer}
+.opc input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opc span{display:block;border:1px solid var(--linha-forte);border-radius:999px;background:var(--papel);padding:6px 15px;font-weight:700;font-size:14px;transition:background .2s,border-color .2s}
+.opc:hover span{border-color:var(--telhado)}
+.opc input:checked+span{background:var(--salvia);border-color:var(--salvia);color:var(--nuvem)}
+.opc input:focus-visible+span{outline:3px solid var(--ceu);outline-offset:2px}
 .chk{display:flex;gap:8px;align-items:center;width:auto;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--salvia)}
 input[type=checkbox],input[type=radio]{accent-color:var(--salvia);width:auto}
@@ -218,6 +229,27 @@ tr.click:hover td{background:var(--nuvem)}
 .info{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--linha);border-radius:var(--raio-m);overflow:hidden}
 .info div{padding:12px 14px;border-bottom:1px solid var(--linha);border-right:1px solid var(--linha)}
 .info b{display:block;font-size:10.5px;color:var(--telhado);font-weight:700;text-transform:uppercase;letter-spacing:.2em;margin-bottom:2px}
+/* ficha do condomínio: índice ao lado, partes em sequência */
+.ficha{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px;align-items:start}
+.ficha-indice{position:sticky;top:0}
+.ficha-indice .bar{margin:8px 0 14px}
+.ficha-indice .partes{display:grid;gap:2px}
+.ficha-indice button{display:flex;align-items:center;gap:10px;border:0;background:none;padding:7px 10px;border-radius:12px;cursor:pointer;font-weight:600;text-align:left;white-space:nowrap}
+.ficha-indice button:hover{background:var(--telhado-t)}
+.ficha-indice .marca{width:18px;height:18px;border-radius:50%;border:2px solid var(--linha-forte);display:grid;place-items:center;flex:none}
+.ficha-indice .feita .marca{background:var(--salvia);border-color:var(--salvia);color:var(--nuvem)}
+.ficha-partes{display:grid;gap:20px;min-width:0}
+.ficha-partes>.card{scroll-margin-top:16px;min-width:0}
+.ficha-partes .grid{gap:0 18px}
+.ficha-partes .inteiro{grid-column:1/-1}
+.ficha-partes h3.inteiro{margin:10px 0 8px}
+.ficha-partes .conta{margin:-8px 0 12px}
+.ficha-partes .conta:empty{display:none}
+.contatos{margin-bottom:16px}
+.contatos .row{padding:10px 0;border-bottom:1px solid var(--linha)}
+.logo-ficha{width:84px;height:84px;border-radius:var(--raio);background:var(--ceu-t);display:grid;place-items:center;overflow:hidden;flex:none}
+.logo-ficha img{width:100%;height:100%;object-fit:contain}
+.logo-mini{width:32px;height:32px;border-radius:9px;object-fit:contain;flex:none}
 .timeline .it{border-left:2px solid var(--ceu);padding:4px 0 12px 14px;margin-left:4px}
 .timeline .it.int{border-color:var(--linha)}
 .bar{height:8px;background:var(--telhado-t);border-radius:99px;overflow:hidden}
@@ -342,6 +374,10 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .wa .filas button{width:auto;white-space:nowrap;gap:8px}
   .wa .lista{max-height:320px;border-right:0;border-bottom:1px solid var(--linha)}
   .wa .chat{min-height:420px}
+  .ficha{grid-template-columns:minmax(0,1fr);gap:16px}
+  .ficha-indice{top:-24px;z-index:5;background:var(--nuvem);padding:10px 0;margin:0 -18px;padding-inline:18px}
+  .ficha-indice .partes{display:flex;overflow-x:auto;scrollbar-width:none}
+  .ficha-partes>.card{scroll-margin-top:110px}
 }
 @media (max-width:640px){
   body{font-size:15.5px}
@@ -353,8 +389,8 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .info{grid-template-columns:1fr 1fr}
   .fab{padding:6px;border-radius:20px}
   .fab .fab-txt{display:none}
-  .modal-bg{padding:0;align-items:flex-end}
-  .modal{border-radius:28px 28px 0 0;width:100%}
+  .modal-bg{padding:0}
+  .modal{margin-top:auto;border-radius:28px 28px 0 0;width:100%}
   .bv{flex-direction:column;text-align:center;gap:14px}
   .bv-sindi{height:150px}
   .kanban{grid-template-columns:repeat(4,82vw)}

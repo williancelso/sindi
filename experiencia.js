@@ -37,6 +37,7 @@ function itensBusca(q) {
     doCondo(db.documentos).filter(d => tem(d.titulo, d.tipo)).slice(0, 4).forEach(d => add('Documentos', 'pasta', d.titulo, nomeCondo(d.condoId), () => { location.hash = '#/documentos'; setTimeout(() => acoes.editDoc(d.id), 60); }));
     doCondo(db.orcamentos).filter(o => tem('#' + o.num, o.titulo)).slice(0, 4).forEach(o => add('Orçamentos', 'orcamento', `#${o.num} ${o.titulo}`, nomeCondo(o.condoId), () => location.hash = '#/orcamento/' + o.id));
     db.condominios.filter(c => tem(c.nome)).forEach(c => add('Condomínios', 'predinho', c.nome, 'Ver só este condomínio', () => { db.ui.condo = c.id; salvar(); render(); toast('Mostrando só o ' + c.nome + '.'); }));
+    db.condominios.filter(c => tem(c.nome, 'ficha ' + c.nome)).forEach(c => add('Condomínios', 'predinho', 'Ficha do ' + c.nome, 'Estrutura, contatos, garagem, conta', () => location.hash = '#/condominio/' + c.id));
     add('Perguntar à Sindi', 'balao', `“${q.trim()}”`, 'Ela procura nas atividades, documentos e no que sabe', () => { abrirSindi(); $('#sindiTexto').value = q.trim(); acoes.sindiEnviar(); });
   }
   return L;
