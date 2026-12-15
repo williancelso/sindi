@@ -14,6 +14,7 @@ function completarDados() {
   for (const k of Object.keys(ini)) if (db[k] === undefined) db[k] = ini[k];
   for (const k of Object.keys(ini.config)) if (db.config[k] === undefined) db.config[k] = ini.config[k];
   for (const k of Object.keys(ini.categorias)) if (!db.categorias[k]) db.categorias[k] = ini.categorias[k];
+  if (!db.usuarios.some(u => u.id === db.ui.userId)) db.ui.userId = ini.ui.userId; // usuário de antes que não existe mais
   for (const a of db.atividades) {
     if (!a.solicitante) a.solicitante = ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem) ? 'Morador' : 'Equipe';
     if (!a.seguidores) a.seguidores = a.responsavel ? [a.responsavel] : [];

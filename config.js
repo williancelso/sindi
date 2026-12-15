@@ -1,4 +1,5 @@
-// Endereço do banco da equipe (Supabase). A chave pública ("anon") pode ficar aqui: ela não abre
-// nada sozinha, porque o banco só mostra os dados a quem entrou com um e-mail da equipe.
-// Vazio = sem banco: cada pessoa guarda os dados no próprio navegador.
-const SUPABASE = { url: 'https://hdjgaisusphmjsajgjyx.supabase.co', chave: 'sb_publishable_c9qi-vBZxbwt_77SI__YUg_RgWy0qEg' };
+// Endereço do banco da equipe (Supabase).
+// Vazio = demonstração, sem login: quem abre a Sindi já entra, com dados de exemplo, e o que mexer
+// fica só no próprio navegador.
+// Para voltar ao login com dados compartilhados, preencha os dois campos (documentos/publicacao.md).
+const SUPABASE = { url: '', chave: '' };
