@@ -47,7 +47,7 @@ function criarDadosIniciais() {
   });
   const atividades = [
     at({ condoId: 'c1', tipo: 'Manutenção corretiva', categoria: 'Hidráulica', assunto: 'Vazamento na garagem do bloco B', prioridade: 'Urgente', status: 'Pendente', prazo: d(-2), fornecedorId: 'f2', origem: 'WhatsApp', descricao: 'Morador avisou que tem água descendo pela parede da vaga 32.' }),
-    at({ condoId: 'c1', tipo: 'Manutenção obrigatória', categoria: 'Incêndio', assunto: 'Recarga anual dos extintores', prioridade: 'Alta', status: 'Em andamento', prazo: d(5), fornecedorId: 'f3', recorrencia: 'Anual', descricao: 'Recarga de 14 extintores (água e PQS).' }),
+    at({ condoId: 'c1', tipo: 'Manutenção obrigatória', categoria: 'Incêndio', assunto: 'Inspeção e manutenção dos extintores', prioridade: 'Alta', status: 'Em andamento', prazo: d(5), fornecedorId: 'f3', recorrencia: 'Anual', descricao: 'Os 14 extintores do prédio (água e pó químico).', origem: 'Inventário', itens: ['i1'], obrig: 'manut' }),
     at({ condoId: 'c2', tipo: 'Manutenção obrigatória', categoria: 'Elevadores', assunto: 'Manutenção mensal dos elevadores', prioridade: 'Normal', status: 'Pendente', prazo: d(3), fornecedorId: 'f1', recorrencia: 'Mensal' }),
     at({ condoId: 'c2', tipo: 'Chamado', categoria: 'Convivência', assunto: 'Barulho após as 22h no apto 702', prioridade: 'Normal', status: 'Pendente', prazo: d(-5), origem: 'Morador', responsavel: 'u3' }),
     at({ condoId: 'c3', tipo: 'Obra', categoria: 'Pintura', assunto: 'Pintura da fachada', prioridade: 'Normal', status: 'Aguardando assembleia', prazo: d(45), fornecedorId: 'f4', responsavel: 'u2', descricao: 'Pintura completa da fachada das torres 1 e 2.' }),
@@ -69,7 +69,7 @@ function criarDadosIniciais() {
   const fimDeSemana = dataDoChecklist(salao, d(0));
   atividades.push(at({ id: 'k1-' + fimDeSemana, checklistId: 'k1', condoId: 'c1', tipo: 'Vistoria', categoria: salao.categoria, assunto: salao.nome, prioridade: 'Normal', status: 'Pendente', origem: 'Interno', responsavel: 'u2', abertura: fimDeSemana, prazo: fimDeSemana, checklist: salao.itens.map(i => ({ ...i })) }));
   atividades[0].acompanhamentos.push({ data: d(-1), autor: 'u3', texto: 'Fornecedor acionado, visita marcada.', publico: true });
-  atividades[1].acompanhamentos.push({ data: d(-3), autor: 'u1', texto: 'Extintores retirados para recarga.', publico: false });
+  atividades[1].acompanhamentos.push({ data: d(-3), autor: 'u1', texto: 'Extintores retirados para a manutenção.', publico: false });
 
   const orcamentos = [
     { id: 'o1', num: 301, condoId: 'c3', atividadeId: atividades[4].id, titulo: 'Pintura da fachada', status: 'Em progresso', prazo: d(10), responsavel: 'u2',
@@ -78,9 +78,9 @@ function criarDadosIniciais() {
       propostas: [{ fornecedorId: 'f2', valor: 0, status: 'Pendente' }] },
   ];
   const pagamentos = [
-    { id: 'p1', condoId: 'c1', titulo: 'Recarga de extintores', categoria: 'Manutenção', tipo: 'Boleto', valor: 1850, vencimento: d(8), fornecedorId: 'f3', status: 'Pendente', nf: 'NF 4521' },
+    { id: 'p1', condoId: 'c1', titulo: 'Manutenção dos extintores', categoria: 'Manutenção', tipo: 'Boleto', valor: 1850, vencimento: d(8), fornecedorId: 'f3', status: 'Pendente', nf: 'NF 4521' },
     { id: 'p2', condoId: 'c2', titulo: 'Contrato de elevadores - mês', categoria: 'Contrato', tipo: 'Boleto', valor: 2300, vencimento: d(-1), fornecedorId: 'f1', status: 'Pendente', nf: '' },
-    { id: 'p3', condoId: 'c4', titulo: 'Troca de lâmpadas LED', categoria: 'Manutenção', tipo: 'PIX', valor: 420, vencimento: d(-6), fornecedorId: 'f6', status: 'Pago', nf: 'NF 88' },
+    { id: 'p3', condoId: 'c4', titulo: 'Troca de lâmpadas LED', categoria: 'Manutenção', tipo: 'PIX', valor: 420, vencimento: d(-6), fornecedorId: 'f6', status: 'Pago', pagoEm: d(-6), nf: 'NF 88' },
   ];
   const documentos = [
     { id: 'd1', condoId: 'c2', tipo: 'Contrato', titulo: 'Contrato de manutenção de elevadores', fornecedorId: 'f1', vigencia: d(40), valor: 2300, renovacao: 'Automática', moradores: false, assistente: true },
@@ -90,7 +90,7 @@ function criarDadosIniciais() {
   ];
   const inventario = {
     c1: { locais: ['Bloco A', 'Bloco B', 'Garagem', 'Casa de máquinas'], itens: [
-      { id: 'i1', nome: 'Extintor PQS 4kg', local: 'Garagem', categoria: 'Extintor', qtd: 8, garantia: '', ultimaManut: d(-360) },
+      { id: 'i1', nome: 'Extintor PQS 4kg', local: 'Garagem', categoria: 'Extintor', qtd: 8, garantia: '', ultimaManut: d(-360), atividadeId: atividades[1].id },
       { id: 'i2', nome: 'Bomba de recalque', local: 'Casa de máquinas', categoria: 'Bomba', qtd: 2, garantia: d(200), ultimaManut: d(-100) },
     ], revisados: true },
   };
@@ -165,14 +165,14 @@ function criarDadosIniciais() {
     },
     series: {}, historicoSindi: [],
     condominios, usuarios, fornecedores, atividades, checklists, orcamentos, pagamentos, documentos, inventario,
-    notificacoes, funcionarios, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [],
+    notificacoes, funcionarios, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [],
     config: {
       iaLigada: true, iaSoCadastrados: false, avisoEmergencia: true, horarioAtivo: true, horario: '08:00–18:00, seg a sex',
       foraHorario: 'Oi! Nossa equipe atende de segunda a sexta, das 8h às 18h. Sua mensagem foi registrada e respondemos assim que possível.',
       boasVindas: 'Oi! Eu sou a Sindi. Como está o prédio hoje?',
       iaPorCondo: { c1: true, c2: true, c3: true, c4: false },
       regras: { prazoDefesa: 15, prazoRegularizar: 7, janela: 365, julga: 'Conselho', escada: ['Orientação', 'Advertência', 'Advertência', 'Multa'] },
-      acompPublicos: false, correcaoTexto: true, sindicoPrincipal: 'u1',
+      acompPublicos: false, respostaHoras: 24, correcaoTexto: true, sindicoPrincipal: 'u1',
       catalogo: ['Barulho após as 22h', 'Vaga de garagem ocupada indevidamente', 'Animal em área comum sem guia', 'Lixo fora do horário ou do local', 'Obra fora do horário permitido', 'Dano a área comum', 'Uso indevido do salão de festas'],
       assinatura: true, fuso: 'America/Sao_Paulo', agenda: { 1: ['08:00', '18:00'], 2: ['08:00', '18:00'], 3: ['08:00', '18:00'], 4: ['08:00', '18:00'], 5: ['08:00', '18:00'], 6: ['', ''], 0: ['', ''] },
       arquivarDias: 7, travadaMin: 30, assistGenero: 'Feminino', assistVoce: true, assistDizer: true,

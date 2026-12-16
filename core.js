@@ -243,11 +243,11 @@ document.addEventListener('change', e => {
 
 // [rota, ícone, nome, etiqueta da página]
 const MENU = [
-  ['home', 'sol', 'Início', 'Hoje'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['checklists', 'lupa', 'Checklists', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
+  ['home', 'sol', 'Início', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['checklists', 'lupa', 'Checklists', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
   ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
+  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['vencimentos', 'calendario', 'Vencimentos', 'Condomínio'], ['resumo', 'balao', 'Resumo do mês', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
   ['grp', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
 const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', orcamento: 'orcamentos', condominio: 'condominios' };
@@ -270,8 +270,8 @@ function render() {
   const ct = $('#content');
   ct.innerHTML = fn(...partes.slice(1).map(decodeURIComponent));
   // a etiqueta pequena em caixa alta acima do título, como no brand book
-  const h1 = $('h1', ct), m = MENU.find(x => x[0] === ativo);
-  if (h1 && m && !ct.querySelector('.etiqueta')) {
+  const h1 = $('h1', ct), m = MENU.find(x => x[0] === ativo), et = $('.etiqueta', ct);
+  if (h1 && m && !(et && et.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING)) { // só quando a tela não traz a dela acima do título
     // título dentro de uma linha com botões ao lado: a etiqueta vai acima da linha inteira
     const alvo = h1.parentElement.classList.contains('row') && h1.parentElement.firstElementChild === h1 ? h1.parentElement : h1;
     alvo.insertAdjacentHTML('beforebegin', `<div class="etiqueta">${esc(m[3])}</div>`);

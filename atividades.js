@@ -3,8 +3,8 @@ const TIPOS = ['Chamado', 'Vistoria', 'Manutenção de conservação', 'Manuten�
 const STATUS = ['Pendente', 'Em andamento', 'Aguardando assembleia', 'Resolvido'];
 const PRIOS = ['Urgente', 'Alta', 'Normal', 'Baixa'];
 const ORIGENS = ['Portal Web', 'WhatsApp', 'App do morador', 'Morador', 'Interno', 'Inventário', 'Checklist'];
-const RECORR = ['Não se repete', 'Semanal', 'Mensal', 'Trimestral', 'Semestral', 'Anual'];
-const PASSO_MESES = { Mensal: 1, Trimestral: 3, Semestral: 6, Anual: 12 };
+const PASSO_MESES = { Mensal: 1, Bimestral: 2, Trimestral: 3, Semestral: 6, Anual: 12, 'A cada 2 anos': 24, 'A cada 3 anos': 36, 'A cada 5 anos': 60 };
+const RECORR = ['Não se repete', 'Semanal', ...Object.keys(PASSO_MESES)];
 const corPrio = p => ({ Urgente: 'vermelho', Alta: 'laranja', Normal: 'azul' }[p] || '');
 const corStatus = s => ({ Resolvido: 'verde', 'Em andamento': 'azul', 'Aguardando assembleia': 'roxo' }[s] || 'laranja');
 const atrasada = a => a.status !== 'Resolvido' && a.prazo && dataDe(a.prazo) < hoje();
@@ -37,6 +37,7 @@ function criarAtividade(d) {
   if (a.prazo && !a.checklistId) a.prazo = ajusteFimDeSemana(a.prazo); // checklist vale no dia escolhido, mesmo no fim de semana
   a.seguidores = a.seguidores || [db.ui.userId];
   if (a.recorrencia !== 'Não se repete' && !a.serieId) { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
+  receberPedido(a);
   db.atividades.unshift(a);
   const resumo = `#${a.num} ${a.assunto} (${nomeCondo(a.condoId)})`;
   disparar('Atividade criada', { resumo, condoId: a.condoId, a });
@@ -45,7 +46,7 @@ function criarAtividade(d) {
   return a;
 }
 // o modelo de uma série recorrente: é dele que sai a próxima ocorrência
-const CAMPOS_SERIE = ['condoId', 'tipo', 'categoria', 'assunto', 'prioridade', 'responsavel', 'fornecedorId', 'recorrencia', 'compartilhada', 'descricao', 'origem'];
+const CAMPOS_SERIE = ['condoId', 'tipo', 'categoria', 'assunto', 'prioridade', 'responsavel', 'fornecedorId', 'recorrencia', 'compartilhada', 'descricao', 'origem', 'obrig'];
 const modeloSerie = a => ({ ...Object.fromEntries(CAMPOS_SERIE.map(k => [k, a[k]])), checklist: (a.checklist || []).map(c => ({ texto: c.texto, ok: false })), itens: a.itens || [] });
 
 // ================= INÍCIO =================
@@ -54,7 +55,8 @@ rotas.home = () => {
   const ab = L.filter(aberta);
   const sete = ab.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7);
   const minhas = ab.filter(a => a.responsavel === db.ui.userId);
-  const docs = doCondo(db.documentos).filter(d => d.vigencia && diasAte(d.vigencia) <= 60), docsVenc = docs.filter(d => diasAte(d.vigencia) < 0).length, docsPerto = docs.length - docsVenc;
+  const venc = vencimentos().filter(v => v.perto), passou = venc.filter(v => v.falta < 0 && !v.ativ).length, perto = venc.filter(v => v.falta >= 0 && !v.ativ).length; // o que já é atividade conta lá
+  const espera = semResposta(ab), esperaPassou = espera.filter(a => respostaDe(a).passou).length;
   const orcPend = doCondo(db.orcamentos).filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length;
   const atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
   const naoLidas = doCondo(db.conversas).filter(c => !c.lida && c.status !== 'Encerrada').length;
@@ -63,14 +65,14 @@ rotas.home = () => {
   const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const passos = primeirosPassos(db.ui.condo);
   // o resumo da Sindi: primeiro o que ela viu, depois o próximo passo
-  const primeira = minhasAtr[0] || atr[0] || minhasHoje[0];
-  const partes = [atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, docsVenc && `${docsVenc} documento${docsVenc > 1 ? 's' : ''} vencido${docsVenc > 1 ? 's' : ''}`, docsPerto && `${docsPerto} documento${docsPerto > 1 ? 's' : ''} perto de vencer`].filter(Boolean);
+  const primeira = espera.find(a => respostaDe(a).passou) || minhasAtr[0] || atr[0] || minhasHoje[0];
+  const partes = [espera.length && `${conta(espera.length, 'morador esperando', 'moradores esperando')} resposta`, atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, passou && conta(passou, 'vencimento que passou da data', 'vencimentos que passaram da data'), perto && `${conta(perto, 'vencimento chegando', 'vencimentos chegando')}`].filter(Boolean);
   const resumo = partes.length ? `Já vi aqui: ${partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.at(-1) : partes[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : passos ? 'Este prédio é novo por aqui. Vamos montar juntos? Os primeiros passos estão logo abaixo.' : 'Está tudo em dia por aqui. Aproveita o café com calma.';
   const kpi = (n, txt, icone, ir, atencao) => `<div class="card kpi ${atencao ? 'atencao' : ''}" data-go="${ir}" role="link" tabindex="0">${ic(icone, 42)}<div><div class="n">${n}</div><div class="muted">${txt}</div></div></div>`;
-  const lista = (titulo, itens, ir) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
+  const lista = (titulo, itens, ir, lado) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
       <div class="it" data-go="#/atividade/${a.id}" role="link" tabindex="0">
         <div style="flex:1;min-width:0"><b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(a.tipo)}</div></div>
-        <span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span></div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<div class="vazio"><img src="img/sindi-resolvido.png" alt="Sindi feliz"><span>Tudo resolvido por aqui.</span></div>'}</div>`;
+        ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<div class="vazio"><img src="img/sindi-resolvido.png" alt="Sindi feliz"><span>Tudo resolvido por aqui.</span></div>'}</div>`;
   return `<div class="ola">
     <div><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1><p class="sub" style="margin-bottom:0">Como está o prédio hoje?</p>
       <div class="fala-sindi"><img class="av" src="img/sindi-icone.png" alt="" style="width:36px;height:36px;border-radius:11px"><div class="msg ia">${resumo}</div></div>
@@ -83,10 +85,10 @@ rotas.home = () => {
     ${kpi(sete.length, 'Vencem em 7 dias', 'calendario', '#/atividades/avencer')}
     ${kpi(ab.filter(a => a.status === 'Em andamento').length, 'Em andamento', 'regador', '#/atividades/andamento')}
     ${kpi(ab.filter(a => a.status === 'Aguardando assembleia').length, 'Aguardando assembleia', 'balao', '#/atividades/assembleia')}
-    ${kpi(ab.filter(a => !a.prazo).length, 'Sem prazo', 'prancheta', '#/atividades/semprazo')}
+    ${kpi(espera.length, 'Moradores esperando resposta', 'interfone', '#/atividades/esperando', esperaPassou > 0)}
     ${kpi(tmr(L) + ' dias', 'Tempo médio para resolver', 'nuvem', '#/estatisticas')}
     ${kpi(orcPend, 'Orçamentos em aberto', 'orcamento', '#/orcamentos')}
-    ${kpi(docs.length, docsVenc ? 'Documentos vencidos ou perto de vencer' : 'Documentos que vencem em 60 dias', 'pasta', '#/documentos', docs.some(d => diasAte(d.vigencia) <= 30))}
+    ${kpi(venc.length, 'Vencidos ou perto de vencer', 'pasta', '#/vencimentos', venc.some(v => v.falta < 0))}
   </div>
   <section class="secao"><div class="etiqueta">Com você</div><div class="grid g3">
     ${lista('Atrasadas', minhasAtr, '#/atividades/atrasadas')}
@@ -94,7 +96,7 @@ rotas.home = () => {
     ${lista('Nos próximos dias', minhas.filter(a => a.prazo && diasAte(a.prazo) > 0 && diasAte(a.prazo) <= 7), '#/atividades/avencer')}
   </div></section>
   <section class="secao"><div class="etiqueta">Moradores e equipe</div><div class="grid g2">
-    ${lista('Pedidos dos condôminos', ab.filter(a => a.solicitante === 'Morador' || ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem)))}
+    ${lista('Esperando a primeira resposta', espera, '#/atividades/esperando', tagResposta)}
     ${lista('Equipe: atrasadas', ab.filter(a => atrasada(a) && a.responsavel !== db.ui.userId))}
     ${lista('Equipe: vencem hoje', ab.filter(a => a.responsavel !== db.ui.userId && a.prazo && diasAte(a.prazo) === 0))}
     ${lista('Equipe: próximos dias', ab.filter(a => a.responsavel !== db.ui.userId && a.prazo && diasAte(a.prazo) > 0 && diasAte(a.prazo) <= 7))}
@@ -102,11 +104,12 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Meus prédios: quem precisa de você aparece primeiro.'],
+  ['dez/2026', 'Vencimentos: AVCB, seguro, mandato, contratos e manutenções na mesma lista, com o comprovante.'],
+  ['dez/2026', 'Pedido de morador tem prazo de resposta, próximo passo e mensagem pronta.'],
+  ['dez/2026', 'Resumo do mês de cada prédio, pronto para o conselho.'],
   ['dez/2026', 'Telas mais leves: filtros e botões menos usados ficam guardados, e tudo cabe no celular.'],
   ['dez/2026', 'Se você começou a escrever, tocar fora da janela não apaga mais nada.'],
-  ['dez/2026', 'Conversas com filas novas: prestes a encerrar, encerradas por inatividade e vistoria.'],
-  ['dez/2026', 'Atividades recorrentes: edite só uma ocorrência ou a série inteira.'],
-  ['dez/2026', 'Relatórios em Word e Excel, com modelos prontos e os seus salvos.'],
 ];
 
 // ================= DASHBOARD =================
@@ -133,12 +136,13 @@ acoes.dashGrupo = g => { dashGrupo = dashGrupo === g ? '' : g; render(); };
 
 // ================= ATIVIDADES =================
 const fa = { tipo: 'Todas', busca: '', status: 'Abertas', preset: '', mes: 0, de: '', ate: '', cal: 'mes', dia: '' };
-const PRESETS = { atrasadas: 'Atrasadas', avencer: 'Vencem em 7 dias', semprazo: 'Sem prazo', andamento: 'Em andamento', assembleia: 'Aguardando assembleia', agenda: 'Agenda (futuras)' };
+const PRESETS = { esperando: 'Esperando resposta', atrasadas: 'Atrasadas', avencer: 'Vencem em 7 dias', semprazo: 'Sem prazo', andamento: 'Em andamento', assembleia: 'Aguardando assembleia', agenda: 'Agenda (futuras)' };
 function filtrarAtividades(semTipo) {
   let L = doCondo(db.atividades);
   if (!semTipo && fa.tipo !== 'Todas') L = L.filter(a => a.tipo === fa.tipo);
   if (fa.status === 'Abertas') L = L.filter(aberta); else if (fa.status !== 'Todas') L = L.filter(a => a.status === fa.status);
   const p = fa.preset;
+  if (p === 'esperando') L = semResposta(L);
   if (p === 'atrasadas') L = L.filter(atrasada);
   if (p === 'avencer') L = L.filter(a => aberta(a) && a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7);
   if (p === 'semprazo') L = L.filter(a => aberta(a) && !a.prazo);
@@ -160,7 +164,7 @@ rotas.atividades = (preset) => {
   let corpo = '';
   if (v === 'lista') corpo = tabela([
     { t: 'Nº', f: a => '#' + a.num },
-    { t: 'Atividade', f: a => `<b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${tag(a.tipo)}</div>` },
+    { t: 'Atividade', f: a => `<b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${tag(a.tipo)} ${tagResposta(a)}</div>` },
     { t: 'Prioridade', f: a => tag(a.prioridade, corPrio(a.prioridade)) },
     { t: 'Prazo', f: a => a.prazo ? `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>${aberta(a) ? `<div class="small muted">${faltam(a.prazo)}</div>` : ''}` : '<span class="muted">sem prazo</span>' },
     { t: 'Status', f: a => `<select data-chg="statusLinha" data-arg="${a.id}" style="width:auto" aria-label="Status da #${a.num}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` },
@@ -270,15 +274,16 @@ function concluir(a, solucao, publico = true) {
   a.status = 'Resolvido'; a.solucao = solucao; a.fechamento = hojeIso();
   a.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: 'Finalizada: ' + corrigir(solucao), publico });
   const resumo = `#${a.num} ${a.assunto} foi concluída`;
-  disparar('Atividade finalizada', { resumo, condoId: a.condoId, a, semMorador: !(a.solicitante === 'Morador' || ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem)) });
+  disparar('Atividade finalizada', { resumo, condoId: a.condoId, a, semMorador: !ehPedido(a) });
   if (a.compartilhada) disparar('Atividade compartilhada finalizada', { resumo, condoId: a.condoId, a });
   if (a.tipo.startsWith('Manutenção')) disparar('Manutenção finalizada', { resumo, condoId: a.condoId, a });
   if (a.tipo === 'Obra') disparar('Obra finalizada', { resumo, condoId: a.condoId, a });
   const ck = checklist(a.checklistId); if (ck) return proximaOcorrencia(ck, a.prazo);
   const modelo = db.series[a.serieId];
-  if (!modelo || modelo.recorrencia === 'Não se repete' || !a.prazo) return null;
-  return criarAtividade({ ...modelo, serieId: a.serieId, status: 'Pendente', solucao: '', fechamento: '', acompanhamentos: [], checklist: modelo.checklist.map(c => ({ ...c })),
+  const nova = !modelo || modelo.recorrencia === 'Não se repete' || !a.prazo ? null : criarAtividade({ ...modelo, serieId: a.serieId, status: 'Pendente', solucao: '', fechamento: '', acompanhamentos: [], checklist: modelo.checklist.map(c => ({ ...c })),
     abertura: proxData(a.abertura || a.prazo, modelo.recorrencia), prazo: proxData(a.prazo, modelo.recorrencia) });
+  manutencaoFeita(a, nova);
+  return nova;
 }
 function finalizar(id) {
   const a = ativ(id);
@@ -334,7 +339,7 @@ rotas.nova = () => {
 document.addEventListener('change', e => { if (e.target.id === 'novaFoto' && e.target.files[0]) { db.ui.fotoNova = e.target.files[0].name; $('#fotoNome').textContent = 'Anexo: ' + e.target.files[0].name; } });
 acoes.gerarAtiv = () => {
   const t = $('#novaTexto').value.trim(); if (!t) return toast('Me conta o que aconteceu primeiro.');
-  rascunhoAtiv = { ...classificar(t, $('#novaCondo').value), abertura: hojeIso(), origem: db.ui.origemNova || 'Portal Web', responsavel: db.ui.userId, anexos: db.ui.fotoNova ? [db.ui.fotoNova] : [], conversaId: db.ui.conversaNova || '' };
+  rascunhoAtiv = { ...classificar(t, $('#novaCondo').value), abertura: hojeIso(), origem: db.ui.origemNova || 'Portal Web', responsavel: db.ui.userId, anexos: db.ui.fotoNova ? [db.ui.fotoNova] : [], conversaId: db.ui.conversaNova || '', ...pedidoDaConversa(db.ui.conversaNova) };
   db.ui.textoNova = ''; db.ui.condoNova = ''; db.ui.fotoNova = ''; render();
 };
 acoes.manualTipo = t => { rascunhoAtiv = { tipo: t, prioridade: 'Normal', abertura: hojeIso(), condoId: db.ui.condo || '', responsavel: db.ui.userId, faltando: [], manual: true }; render(); };
@@ -353,7 +358,7 @@ acoes.voltarNova = () => { rascunhoAtiv = null; render(); };
 acoes.salvarNova = () => {
   const d = lerCampos(CAMPOS_ATIV, $('#frmAtiv'));
   const falta = CAMPOS_ATIV.filter(f => f.obrig && !d[f.k]); if (falta.length) return toast('Preencha: ' + falta.map(f => f.rotulo).join(', '));
-  const extra = { anexos: rascunhoAtiv.anexos || [] };
+  const extra = { anexos: rascunhoAtiv.anexos || [], ...(d.solicitante === 'Morador' && rascunhoAtiv.morador ? { morador: rascunhoAtiv.morador } : {}) };
   const conv = rascunhoAtiv.conversaId; rascunhoAtiv = null; db.ui.origemNova = ''; db.ui.conversaNova = '';
   const a = criarAtividade({ ...d, ...extra, abertura: d.abertura || hojeIso() });
   if (conv) { const c = db.conversas.find(x => x.id === conv); if (c) c.atividadeId = a.id; }
@@ -384,12 +389,13 @@ rotas.atividade = id => {
   <div class="mt"><div class="etiqueta">#${a.num} · ${esc(nomeCondo(a.condoId))}</div><h1>${esc(a.assunto)}</h1><div class="row">${tag(a.status, corStatus(a.status))}${atrasada(a) ? tag(`Atrasada, venceu ${faltam(a.prazo)}`, 'vermelho') : aberta(a) && a.prazo ? tag(`Vence ${faltam(a.prazo)}`) : ''}</div></div>
   <div class="grid mt tres-dois ficha-ativ">
     <div>
+      ${cartaoPedido(a)}
       <div class="card">
         <div class="row mb">${tag(a.tipo)}${tag(a.prioridade, corPrio(a.prioridade))}${a.compartilhada ? tag('Compartilhada com condôminos', 'verde') : ''}</div>
         <div class="info">${info('Categoria', esc(a.categoria || '—'))}${info('Origem', esc(a.origem))}${info('Responsável', esc(nomeUser(a.responsavel)))}
           ${info('Fornecedor', esc(nomeForn(a.fornecedorId)))}${info('Aberta em', fmt(a.abertura))}${info('Prazo', `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>`)}
           ${info('Repetição', checklist(a.checklistId) ? esc(quandoRepete(checklist(a.checklistId))) : esc(a.recorrencia) + (a.serieId ? ' · série' : ''))}${info('Concluída em', fmt(a.fechamento))}${info('Anexos', (a.anexos || []).map(esc).join(', ') || '—')}
-          ${info('Grupo', esc(grupoDe(a.categoria)))}${info('Solicitante', a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)} · unidade ${esc(a.morador.unidade)}` : 'Morador <a href="#" data-act="vincularMorador" data-arg="' + a.id + '">vincular</a>') : 'Equipe')}${info('Compartilhada', a.compartilhada ? 'Sim, com os condôminos' : `Não <a href="#" data-act="compartilharAtiv" data-arg="${a.id}">compartilhar</a>`)}</div>
+          ${info('Grupo', esc(grupoDe(a.categoria)))}${info('Solicitante', a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)} · unidade ${esc(a.morador.unidade)}` : 'Morador') : 'Equipe')}${info('Compartilhada', a.compartilhada ? 'Sim, com os condôminos' : `Não <a href="#" data-act="compartilharAtiv" data-arg="${a.id}">compartilhar</a>`)}</div>
         <h3 class="mt">Descrição</h3><p style="white-space:pre-wrap">${esc(a.descricao) || '<span class="muted">Sem descrição.</span>'}</p>
         ${a.solucao ? `<h3>Solução</h3><p>${esc(a.solucao)}</p>` : ''}
       </div>
@@ -408,8 +414,7 @@ rotas.atividade = id => {
         ${orcs.map(o => `<div class="row" style="padding:6px 0;cursor:pointer" data-go="#/orcamento/${o.id}"><span style="flex:1">#${o.num} ${esc(o.titulo)}</span>${tag(o.status, o.status === 'Aprovado' ? 'verde' : 'laranja')}</div>`).join('') || '<p class="muted small">Nenhum orçamento.</p>'}</div>
       <div class="card mt"><h3>Seguidores</h3><p class="small muted">Quem segue recebe os avisos desta atividade.</p>
         <div class="row">${(a.seguidores || []).map(u => `<span class="tag azul">${esc(nomeUser(u))} <a href="#" data-act="deixarSeguir" data-arg="${a.id}|${u}">×</a></span>`).join('') || '<span class="small muted">Ninguém segue ainda.</span>'}</div>
-        <select data-chg="seguir" data-arg="${a.id}" class="mt" aria-label="Adicionar seguidor"><option value="">+ Adicionar seguidor…</option>${db.usuarios.filter(u => !(a.seguidores || []).includes(u.id)).map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select>
-        ${a.solicitante === 'Morador' ? `<button class="btn sm mt" data-act="vincularMorador" data-arg="${a.id}">${a.morador ? 'Trocar morador' : 'Vincular morador'}</button>` : ''}</div>
+        <select data-chg="seguir" data-arg="${a.id}" class="mt" aria-label="Adicionar seguidor"><option value="">+ Adicionar seguidor…</option>${db.usuarios.filter(u => !(a.seguidores || []).includes(u.id)).map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></div>
       ${a.checklistId ? '' : `<div class="card mt"><h3>Itens do inventário</h3>
         ${vinc.map(i => `<div class="row small" style="padding:4px 0"><span style="flex:1">${esc(i.nome)} · ${esc(i.local || '')}</span><button class="btn sm" data-act="desvincItem" data-arg="${a.id}|${i.id}">×</button></div>`).join('') || '<p class="muted small">Nenhum item vinculado.</p>'}
         ${itensInv.length ? `<select data-chg="vincItem" data-arg="${a.id}" class="mt" aria-label="Vincular item do inventário"><option value="">+ Vincular item…</option>${itensInv.filter(i => !vinc.includes(i)).map(i => `<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select>` : '<p class="small muted">Este condomínio ainda não tem inventário.</p>'}</div>`}

@@ -132,7 +132,7 @@ rotas.pagamentos = () => {
 };
 acoes.novoPag = () => formulario({ titulo: 'Novo pagamento', campos: CAMPOS_PAG, largo: true, valores: { condoId: db.ui.condo }, aoSalvar: d => { db.pagamentos.unshift({ id: uid('p'), status: 'Pendente', ...d }); } });
 acoes.editPag = id => { const p = db.pagamentos.find(x => x.id === id); formulario({ titulo: 'Editar pagamento', campos: CAMPOS_PAG, largo: true, valores: p, aoSalvar: d => Object.assign(p, d) }); };
-acoes.pagar = id => { db.pagamentos.find(x => x.id === id).status = 'Pago'; salvar(); render(); toast('Pagamento marcado como pago'); };
+acoes.pagar = id => { const p = db.pagamentos.find(x => x.id === id); p.status = 'Pago'; p.pagoEm = hojeIso(); salvar(); render(); toast('Marquei como pago hoje.', { desfazer: () => { p.status = 'Pendente'; delete p.pagoEm; } }); };
 acoes.relPag = () => baixar('pagamentos.csv', csv([['Título', 'Condomínio', 'Status', 'Categoria', 'Fornecedor', 'Tipo', 'Vencimento', 'Valor', 'NF'], ...doCondo(db.pagamentos).map(p => [p.titulo, nomeCondo(p.condoId), situPag(p)[0], p.categoria, nomeForn(p.fornecedorId), p.tipo, fmt(p.vencimento), String(p.valor).replace('.', ','), p.nf])]), 'text/csv');
 
 // ================= FORNECEDORES =================
@@ -153,7 +153,7 @@ const CAMPOS_DOC = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoe
   { k: 'moradores', rotulo: 'Disponibilizar para os moradores', tipo: 'check' }, { k: 'assistente', rotulo: 'Usar com a Sindi', tipo: 'check' },
   { k: 'texto', rotulo: 'Texto do documento para a Sindi consultar (opcional)', tipo: 'textarea', inteiro: true }];
 const situDoc = d => !d.vigencia ? ['Sem vencimento', ''] : diasAte(d.vigencia) < 0 ? ['Vencido', 'vermelho'] : diasAte(d.vigencia) <= 60 ? [`Vence em ${diasAte(d.vigencia)} dias`, 'laranja'] : ['Vigente', 'verde'];
-rotas.documentos = () => `<div class="row"><div><h1>Documentos</h1><p class="sub">Contratos, apólices, AVCB e regimentos. Os vencidos e os que vencem em 60 dias aparecem no Início.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
+rotas.documentos = () => `<div class="row"><div><h1>Documentos</h1><p class="sub">Contratos, apólices, AVCB e regimentos. Quem tem data aparece também em Vencimentos.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
   ${tabela([{ t: 'Título', f: d => `<b>${esc(d.titulo)}</b><div class="small muted">${esc(nomeCondo(d.condoId))} · ${esc(d.tipo)}</div>` }, { t: 'Vigência', f: d => `${d.vigencia ? fmt(d.vigencia) + ' ' : ''}${tag(...situDoc(d))}` },
     { t: 'Arquivos', f: d => d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button> <button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Trocar</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` }, { t: 'Moradores', f: d => d.moradores ? tag('Sim', 'verde') : '—' }, { t: 'Sindi', f: d => d.assistente ? tag('Usa', 'roxo') : '—' }, { t: '', f: d => `<button class="btn sm danger" data-act="excluirDoc" data-arg="${d.id}" aria-label="Excluir ${esc(d.titulo)}">Excluir</button>` }], doCondo(db.documentos).sort((a, b) => (a.vigencia || '9').localeCompare(b.vigencia || '9')), { busca: 'documento', attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
 // o arquivo vai junto no mesmo formulário: guarda o documento e, em seguida, o arquivo dele
@@ -173,11 +173,6 @@ acoes.excluirDoc = id => {
 };
 
 // ================= INVENTÁRIO =================
-const NORMAS = { // obrigações por categoria de equipamento
-  Extintor: ['Inspeção e manutenção dos extintores (Portaria Inmetro 58/2022)', 12], Elevador: ['Manutenção preventiva mensal', 1], 'Caixa d’água': ['Limpeza e desinfecção', 6], 'Para-raios (SPDA)': ['Inspeção do SPDA (NBR 5419)', 12],
-  Gerador: ['Teste e manutenção do gerador', 1], Bomba: ['Revisão das bombas', 6], Hidrante: ['Teste de mangueiras e hidrantes', 12], 'Portão automático': ['Revisão do portão', 3],
-  'Iluminação de emergência': ['Teste das luminárias de emergência', 1], Piscina: ['Análise da água', 1], Playground: ['Inspeção de segurança dos brinquedos', 6], Outro: null,
-};
 const SUG_LOCAIS = ['Bloco A', 'Bloco B', 'Torre 1', 'Torre 2', 'Garagem', 'Casa de máquinas', 'Cobertura', 'Salão de festas', 'Piscina', 'Portaria', 'Playground'];
 const SUG_POR_CATEG = { Elevadores: ['Elevador', 'Elevador'], Incêndio: ['Extintor PQS 4kg', 'Extintor'], Hidráulica: ['Bomba de recalque', 'Bomba'], Limpeza: ['Caixa d’água', 'Caixa d’água'], Segurança: ['Portão automático da garagem', 'Portão automático'], 'Áreas comuns': ['Playground', 'Playground'], Elétrica: ['Iluminação de emergência', 'Iluminação de emergência'] };
 const lerInv = cid => db.inventario[cid] || { locais: [], itens: [] }; // para mostrar: só olhar não cria nada no banco
@@ -190,26 +185,24 @@ function sugestoesIA(cid) {
   return [...daFicha, ...[...new Set(db.atividades.filter(a => a.condoId === cid).map(a => a.categoria))].map(c => SUG_POR_CATEG[c]).filter(s => s && !ja.has(s[1]))];
 }
 function passosInv(cid) {
-  const I = lerInv(cid);
-  const obrig = I.itens.filter(i => NORMAS[i.categoria]);
+  const I = lerInv(cid), obrig = valem(cid);
   return [
     ['Locais', I.locais.length > 0], ['Itens', I.itens.length > 0], ['Revisar o que a Sindi encontrou', I.itens.length > 0 && sugestoesIA(cid).length === 0],
-    ['Distribuir pelos locais', I.itens.length > 0 && I.itens.every(i => i.local)], ['Manutenções obrigatórias', obrig.length > 0 && obrig.every(i => i.atividadeId)], ['Etiquetas', !!I.etiquetas],
+    ['Distribuir pelos locais', I.itens.length > 0 && I.itens.every(i => i.local)], ['Manutenções obrigatórias', obrig.length > 0 && obrig.every(x => x.a)], ['Etiquetas', !!I.etiquetas],
   ];
 }
 rotas.inventario = cid => {
   if (cid) return inventarioCondo(cid);
   const L = db.ui.condo ? db.condominios.filter(c => c.id === db.ui.condo) : db.condominios;
-  const lin = L.map(c => { const p = passosInv(c.id); const n = p.filter(x => x[1]).length; return { c, n, prox: p.find(x => !x[1])?.[0] || '—', atr: lerInv(c.id).itens.filter(i => proxManut(i) && diasAte(proxManut(i)) < 0).length }; }).sort((a, b) => a.n - b.n);
+  const lin = L.map(c => { const p = passosInv(c.id); const n = p.filter(x => x[1]).length; return { c, n, prox: p.find(x => !x[1])?.[0] || '—', atr: valem(c.id).filter(x => x.prox && diasAte(x.prox) < 0).length }; }).sort((a, b) => a.n - b.n);
   return `<h1>Inventário</h1><p class="sub">O que cada condomínio tem, onde fica e o que cada equipamento exige. Quem falta mais aparece primeiro.</p>
   ${tabela([{ t: 'Condomínio', f: x => `<b>${esc(x.c.nome)}</b>` }, { t: 'Montagem', f: x => tag(x.n === 0 ? 'Não começou' : x.n === 6 ? 'Montado' : `Em andamento (${x.n}/6)`, x.n === 6 ? 'verde' : x.n ? 'azul' : '') }, { t: 'Próximo passo', f: x => esc(x.prox) }, { t: 'Manutenções atrasadas', f: x => x.atr ? tag(x.atr, 'vermelho') : '—' }],
     lin, { attrs: x => `data-go="#/inventario/${x.c.id}"` })}`;
 };
-const proxManut = i => NORMAS[i.categoria] && i.ultimaManut ? somaMeses(i.ultimaManut, NORMAS[i.categoria][1]) : null;
 function inventarioCondo(cid) {
   const I = lerInv(cid); const P = passosInv(cid); const sug = sugestoesIA(cid);
   const passo = (n, titulo, feito, corpo) => `<div class="step ${feito ? 'feito' : ''}"><div class="bola">${feito ? ic('check', 16) : n}</div><div style="flex:1;min-width:0"><h3>${titulo}</h3>${corpo}</div></div>`;
-  const obrig = I.itens.filter(i => NORMAS[i.categoria]);
+  const obrig = obrigacoes(cid);
   return `<div class="row no-print"><button class="btn sm" data-go="#/inventario">← Inventário</button></div>
   <div class="row mt no-print"><h1 style="margin:0;flex:1">${esc(nomeCondo(cid))}</h1><b>${P.filter(x => x[1]).length} de 6</b><button class="btn pri" data-act="novoItem" data-arg="${cid}">+ Adicionar item</button><button class="btn" data-act="lerInventario" data-arg="${cid}">Ler uma lista com a Sindi</button></div>
   <div class="card mt no-print"><h3>Para que serve o inventário</h3><div class="grid g3 small"><div><b>Nada vence sem aviso.</b> Cada equipamento traz as manutenções dele, com o prazo de referência.</div><div><b>A história de cada equipamento.</b> Quem fez, quando e com qual documento: prova no AVCB, no seguro e na assembleia.</div><div><b>Garantia e fornecedor à mão.</b> Até quando vale a garantia e quem chamar.</div></div></div>
@@ -219,7 +212,7 @@ function inventarioCondo(cid) {
   ${passo(2, 'Itens', P[1][1], I.itens.length ? tabela([{ t: 'Item', f: i => `<b>${esc(i.nome)}</b>` }, { t: 'Categoria', f: i => esc(i.categoria) }, { t: 'Qtd.', f: i => i.qtd || 1 }, { t: 'Local', f: i => esc(i.local || '—') }, { t: 'Garantia até', f: i => fmt(i.garantia) }, { t: 'Conferido em', f: i => { const u = ultimaConferencia(i.id); return u ? `<button class="link" data-act="irAtividade" data-arg="${u.a.id}">${fmt(u.a.fechamento)}</button> ${tag(u.x.sit, u.x.sit === 'Conforme' ? 'verde' : 'laranja')}` : '—'; } }, { t: 'Código', f: i => `<code>${codigo(cid, i)}</code>` }], I.itens, { attrs: i => `data-act="editItem" data-arg="${cid}|${i.id}"` }) + `<button class="btn mt" data-act="novoChecklist" data-arg="${cid}">Montar checklist com estes itens</button>` : '<p class="small muted">Nenhum item ainda. Use “Adicionar item”.</p>')}
   ${passo(3, 'Revisar o que a Sindi encontrou', P[2][1], sug.length ? `<p class="small muted">Já vi aqui a ficha e o histórico de atividades. Parece que o condomínio tem estes itens:</p>${sug.map(([nome, cat, n]) => `<div class="row" style="padding:4px 0"><span style="flex:1">${n ? n + ' × ' : ''}${esc(nome)} <span class="small muted">(${cat})</span></span><button class="btn sm ok" data-act="aceitarSug" data-arg="${cid}|${nome}|${cat}|${n || ''}">Confirmar</button><button class="btn sm" data-act="descartarSug" data-arg="${cid}|${n ? nome : cat}">Não existe</button></div>`).join('')}` : '<p class="small muted">Nada para revisar.</p>')}
   ${passo(4, 'Distribuir pelos locais', P[3][1], I.itens.filter(i => !i.local).map(i => `<div class="row" style="padding:3px 0"><span style="flex:1">${esc(i.nome)}</span><select data-chg="localItem" data-arg="${cid}|${i.id}" style="width:auto"><option value="">Escolher local…</option>${I.locais.map(l => `<option>${esc(l)}</option>`).join('')}</select></div>`).join('') || '<p class="small muted">Todos os itens têm local.</p>')}
-  ${passo(5, 'Manutenções obrigatórias', P[4][1], obrig.length ? '<p class="small muted">São prazos de referência. Alguns mudam com o estado, a cidade ou o contrato: confirme com quem faz a manutenção.</p>' + tabela([{ t: 'Item', f: i => esc(i.nome) }, { t: 'Obrigação', f: i => esc(NORMAS[i.categoria][0]) }, { t: 'A cada', f: i => NORMAS[i.categoria][1] + ' mês(es)' }, { t: 'Próxima', f: i => { const p = proxManut(i); return p ? `<span class="${diasAte(p) < 0 ? 'tag vermelho' : ''}">${fmt(p)}</span>` : 'informe a última'; } }, { t: 'Agenda', f: i => i.atividadeId ? `<a href="#/atividade/${i.atividadeId}">na agenda</a>` : `<button class="btn sm" data-act="agendarItem" data-arg="${cid}|${i.id}">Agendar</button>` }], obrig) + (obrig.some(i => !i.atividadeId) ? `<button class="btn ia mt" data-act="agendarTodos" data-arg="${cid}">Agendar todas</button>` : '') : '<p class="small muted">Itens como extintor, elevador, caixa d’água e bombas geram obrigações automaticamente.</p>')}
+  ${passo(5, 'Manutenções obrigatórias', P[4][1], obrig.length ? '<p class="small muted">O selo diz de onde vem cada prazo. Toque na linha para mudar o prazo neste prédio, dizer quando foi feita ou guardar o comprovante.</p>' + tabelaObrigacoes(cid) + (valem(cid).some(x => !x.a) ? `<button class="btn ia mt" data-act="agendarTodos" data-arg="${cid}">Agendar todas</button>` : '') : '<p class="small muted">Itens como extintor, elevador, caixa d’água e bombas geram obrigações automaticamente.</p>')}
   ${passo(6, 'Etiquetas', P[5][1], `<p class="small muted">Imprima uma etiqueta com o código de cada item para colar no equipamento.</p><button class="btn" data-act="etiquetas" data-arg="${cid}" ${I.itens.length ? '' : 'disabled'}>Imprimir etiquetas</button>`)}
   </div><div id="areaEtiquetas"></div>`;
 }
@@ -252,15 +245,6 @@ acoes.outroLocal = cid => formulario({ titulo: 'Novo local', campos: [{ k: 'l', 
 acoes.aceitarSug = arg => { const [cid, nome, cat, n] = arg.split('|'); inv(cid).itens.push({ id: uid('i'), nome, categoria: cat, qtd: Number(n || 1), local: '', ...(n ? { daFicha: true } : {}) }); salvar(); render(); };
 acoes.descartarSug = arg => { const [cid, cat] = arg.split('|'); const I = inv(cid); I.descartadas = [...(I.descartadas || []), cat]; salvar(); render(); };
 acoes.localItem = (arg, el) => { const [cid, id] = arg.split('|'); inv(cid).itens.find(x => x.id === id).local = el.value; salvar(); render(); };
-function agendar(cid, i) {
-  const [obr, meses] = NORMAS[i.categoria]; const prazo = proxManut(i) || somaDias(hojeIso(), 7);
-  const a = criarAtividade({ condoId: cid, tipo: 'Manutenção obrigatória', categoria: { Extintor: 'Incêndio', Hidrante: 'Incêndio', Elevador: 'Elevadores', Bomba: 'Hidráulica', 'Caixa d’água': 'Limpeza' }[i.categoria] || 'Geral',
-    assunto: `${obr} · ${i.nome}`, prioridade: diasAte(prazo) < 0 ? 'Alta' : 'Normal', origem: 'Inventário', responsavel: db.ui.userId, fornecedorId: i.fornecedorId || '', prazo, abertura: hojeIso(),
-    recorrencia: { 1: 'Mensal', 3: 'Trimestral', 6: 'Semestral', 12: 'Anual' }[meses], itens: [i.id] });
-  i.atividadeId = a.id;
-}
-acoes.agendarItem = arg => { const [cid, id] = arg.split('|'); agendar(cid, inv(cid).itens.find(x => x.id === id)); salvar(); render(); toast('Manutenção agendada'); };
-acoes.agendarTodos = cid => { const L = inv(cid).itens.filter(i => NORMAS[i.categoria] && !i.atividadeId); L.forEach(i => agendar(cid, i)); salvar(); render(); toast(`${L.length} manutenções agendadas`); };
 acoes.etiquetas = cid => { const I = inv(cid); I.etiquetas = true; salvar(); render();
   $('#areaEtiquetas').innerHTML = `<div class="grid g4 mt">${I.itens.map(i => `<div class="label-qr"><div class="small">${esc(nomeCondo(cid))}</div><div class="cod">${codigo(cid, i)}</div><b>${esc(i.nome)}</b><div class="small muted">${esc(i.local || '')}</div></div>`).join('')}</div>`;
   imprimir(); };
@@ -355,6 +339,9 @@ rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e
   <div class="grid g2">
     <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu abro a ficha: estrutura, áreas comuns, garagem, conta, corpo diretivo e prestadores. O que você preencher, eu respondo quando perguntar.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
     <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. Cadastre escrevendo ou falando: a Sindi preenche e você confere.</p></div>
+    <div class="card"><h3>${ic('balao', 30)} Pedidos dos moradores</h3><p>Todo pedido tem um prazo para a primeira resposta. Em “Responder ao morador”, você diz quem cuida e o próximo passo, e eu escrevo a mensagem.</p></div>
+    <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos, manutenções e férias na mesma lista, com o comprovante junto. Eu aviso antes de vencer.</p></div>
+    <div class="card"><h3>${ic('nuvem', 30)} Resumo do mês</h3><p>Uma página por prédio com o que foi feito, o que está aberto, o que foi pago e o que vence. Dá para imprimir, salvar em PDF ou copiar em texto.</p></div>
     <div class="card"><h3>${ic('lupa', 30)} Checklists</h3><p>Monte a lista do que conferir em cada lugar, escolha os dias e eu ponho na agenda. O que não estiver conforme vira atividade, ligada àquele dia e às fotos.</p></div>
     <div class="card"><h3>${ic('interfone', 30)} WhatsApp</h3><p>Em Conversas, toque em Mais e em “Simular mensagem de morador” para ver a triagem e a Sindi respondendo pela base de conhecimento. Emergências avisam o grupo da empresa.</p></div>
     <div class="card"><h3>${ic('regador', 30)} Mensagens automáticas</h3><p>Ligue os gatilhos e eles registram a mensagem que sairia pelo WhatsApp quando algo acontece (atividade criada, finalizada, orçamento aprovado…).</p></div>

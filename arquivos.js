@@ -73,8 +73,8 @@ const noDocumento = id => ref => {
 };
 acoes.anexarDoc = id => anexar(noDocumento(id));
 // a aba abre já no toque, senão o navegador bloqueia; o arquivo entra nela quando chega
-acoes.abrirDoc = async id => {
-  const d = db.documentos.find(x => x.id === id); if (!d) return toast('Esse documento não está mais aqui.');
+acoes.abrirDoc = id => { const d = db.documentos.find(x => x.id === id); return d ? abrirArquivo(d) : toast('Esse documento não está mais aqui.'); };
+async function abrirArquivo(d) {
   const aba = window.open('', '_blank');
   try {
     const blob = await arquivos().ler(d.arquivoId);
@@ -84,7 +84,7 @@ acoes.abrirDoc = async id => {
     else { const a = document.createElement('a'); a.href = url; a.download = d.arquivo; a.click(); }
     setTimeout(() => URL.revokeObjectURL(url), 600000);
   } catch (e) { aba?.close(); toast('Não consegui abrir o arquivo agora. Tenta de novo?'); }
-};
+}
 
 // ---------- ata de eleição: fica em Documentos, e a ficha do prédio puxa de lá ----------
 const TIPO_ATA = 'Ata de eleição';
