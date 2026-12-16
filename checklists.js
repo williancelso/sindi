@@ -84,7 +84,6 @@ function acertarAberta(ck) {
 const chaveItem = (c, i) => 'ck_' + (c.id ?? 'n' + i); // itens de antes não tinham id: vale a posição
 const respostas = a => (a.checklist || []).map((c, i) => ({ ...c, k: chaveItem(c, i), ...(a[chaveItem(c, i)] || { sit: c.ok ? 'Conforme' : '' }) }));
 const naoConformes = a => respostas(a).filter(x => x.sit === 'Não conforme');
-const fotosDe = (a, item) => Object.keys(a).filter(k => k.startsWith('foto_') && a[k].item === item).map(k => ({ k, ...a[k] }));
 function resultado(a) {
   const r = respostas(a), ruins = naoConformes(a).length, feitos = r.filter(x => x.sit).length;
   if (a.status !== 'Resolvido') return feitos ? tag(`${feitos} de ${r.length}`, 'azul') : '—';
@@ -254,7 +253,6 @@ function cartaoChecklist(a) {
     ${R.map(linha).join('')}
     ${ab ? `<div class="row mt">${feitos < R.length ? `<button class="btn" data-act="ckResto" data-arg="${a.id}">${ic('check', 16)} O resto está conforme</button>` : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button></div>` : ''}</div>`;
 }
-const doArg = arg => { const i = arg.indexOf('|'); return [ativ(arg.slice(0, i)), arg.slice(i + 1)]; };
 acoes.ckConforme = arg => { const [a, k] = doArg(arg), era = respostas(a).find(x => x.k === k).sit; a[k] = { sit: era === 'Conforme' ? '' : 'Conforme' }; salvar(); render(); };
 acoes.ckResto = id => { const a = ativ(id); respostas(a).filter(x => !x.sit).forEach(x => { a[x.k] = { sit: 'Conforme' }; }); salvar(); render(); };
 acoes.ckMaisItem = id => formulario({ titulo: 'Mais um item', campos: [{ k: 'texto', rotulo: 'O que conferir', obrig: true }], aoSalvar: d => { const a = ativ(id); a.checklist = [...a.checklist, { id: uid('t'), texto: d.texto }]; } });
@@ -269,24 +267,6 @@ acoes.ckNaoConforme = arg => {
     } });
 };
 acoes.checklist = id => { const a = ativ(id); a.checklist = gerarChecklist(a).map(c => ({ id: uid('t'), texto: c.texto })); salvar(); render(); };
-
-// ---------- fotos ----------
-function fotografar(id, item, aoFim) {
-  anexar(ref => { const a = ativ(id); if (!a) return; a['foto_' + ref.arquivoId] = { ...ref, item }; toast('Foto guardada.'); setTimeout(() => aoFim && aoFim()); }, true);
-}
-acoes.ckFoto = arg => { const [a, k] = doArg(arg); fotografar(a.id, k); };
-const fotosHtml = (a, item) => { const F = fotosDe(a, item); return F.length ? `<div class="ck-fotos">${F.map(f => `<button type="button" data-act="verFoto" data-arg="${a.id}|${f.k}" aria-label="Ver a foto"><img data-foto="${esc(f.arquivoId)}" alt=""></button>`).join('')}</div>` : ''; };
-const fotosLidas = {}; // arquivoId -> endereço da imagem, para não buscar de novo a cada desenho da tela
-const lerFoto = id => fotosLidas[id] = fotosLidas[id] || arquivos().ler(id).then(b => b ? URL.createObjectURL(b) : '').catch(() => { delete fotosLidas[id]; return ''; });
-const carregarFotos = (raiz = document) => $$('img[data-foto]', raiz).forEach(async img => { const url = await lerFoto(img.dataset.foto); if (url) img.src = url; else img.parentElement.classList.add('sem-foto'); });
-acoes.verFoto = arg => {
-  const [a, k] = doArg(arg), f = a?.[k]; if (!f) return;
-  if ($('#modal').classList.contains('show')) return; // dentro de um formulário, a miniatura não troca a janela
-  const x = respostas(a).find(r => r.k === f.item);
-  abrirModal({ titulo: `${x ? x.texto : 'Foto'} · ${fmt(f.arquivoEm)}`, largo: true, corpo: `<div class="ck-foto-grande"><img data-foto="${esc(f.arquivoId)}" alt="Foto de ${esc(x?.texto || 'conferência')}"></div>`,
-    rodape: `${aberta(a) ? '<button class="btn" id="ckTirar">Tirar foto da lista</button>' : ''}<button class="btn pri" data-fechar>Fechar</button>`,
-    aoAbrir: bg => { carregarFotos(bg); if ($('#ckTirar')) $('#ckTirar').onclick = () => confirmar('Tirar esta foto? Ela é apagada e não dá para desfazer.', () => { delete a[k]; apagarArquivo(f.arquivoId); }, 'Tirar'); } });
-};
 
 // ---------- finalizar ----------
 function finalizarChecklist(a) {

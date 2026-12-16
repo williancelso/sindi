@@ -1,64 +1,4 @@
-// Notificações, Orçamentos, Pagamentos, Fornecedores, Documentos, Inventário, Férias, Condomínios, Minha conta e Ajuda.
-
-// ================= NOTIFICAÇÕES A MORADORES =================
-const SITUACOES = ['Rascunho', 'Com o jurídico', 'Para enviar', 'Enviada ao morador', 'Defesa recebida', 'Concluída'];
-let abaNotif = 'Todas';
-const corSit = s => ({ Rascunho: '', 'Com o jurídico': 'roxo', 'Para enviar': 'laranja', 'Enviada ao morador': 'azul', 'Defesa recebida': 'vermelho', Concluída: 'verde' }[s]);
-function etapaSugerida(condoId, unidade, infracao, ignorarId) {
-  const r = db.config.regras;
-  const antes = db.notificacoes.filter(n => n.id !== ignorarId && n.condoId === condoId && semAcento(n.unidade) === semAcento(unidade) && semAcento(n.infracao) === semAcento(infracao) && n.decisao !== 'Cancelada' && n.situacao !== 'Rascunho' && diasAte(n.dataFato) >= -r.janela);
-  return { etapa: r.escada[Math.min(antes.length, r.escada.length - 1)], reincidencias: antes.length };
-}
-rotas.notificacoes = () => {
-  let L = doCondo(db.notificacoes);
-  const n = s => L.filter(x => x.situacao === s).length;
-  if (abaNotif !== 'Todas') L = L.filter(x => x.situacao === abaNotif);
-  return `<div class="row"><div><h1>Notificações a moradores</h1><p class="sub">Criação, envio ao morador, defesa, decisão do síndico e cobrança.</p></div><span class="spacer"></span>
-    <button class="btn" data-act="regrasNotif">Regras de notificação</button><button class="btn pri" data-act="novaNotif">+ Nova notificação</button></div>
-  ${abas([['Todas', 'Todas'], ...SITUACOES.map(s => [s, `${s} (${n(s)})`])], abaNotif, 'abaNotif')}
-  ${tabela([{ t: '#', f: x => x.num }, { t: 'Infração', f: x => `<b>${esc(x.infracao)}</b><div class="small muted">${esc(nomeCondo(x.condoId))} · unidade ${esc(x.unidade)}</div>` }, { t: 'Etapa', f: x => tag(x.etapa, x.etapa === 'Multa' ? 'vermelho' : '') }, { t: 'Situação', f: x => tag(x.situacao, corSit(x.situacao)) }, { t: 'Data do fato', f: x => fmt(x.dataFato) }, { t: 'Prazo de defesa', f: x => fmt(x.prazoDefesa) }],
-    L.slice().sort((a, b) => b.num - a.num), { busca: 'notificação', attrs: x => `data-act="abrirNotif" data-arg="${x.id}"` })}`;
-};
-acoes.abaNotif = a => { abaNotif = a; render(); };
-acoes.novaNotif = () => formulario({ titulo: 'Nova notificação', textoSalvar: 'Criar rascunho', campos: [
-  { k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true, padrao: db.ui.condo }, { k: 'unidade', rotulo: 'Unidade', obrig: true },
-  { k: 'infracao', rotulo: 'Infração', obrig: true, dica: 'Ex.: Barulho após as 22h' }, { k: 'dataFato', rotulo: 'Data do fato', tipo: 'date', padrao: hojeIso(), obrig: true },
-  { k: 'provas', rotulo: 'Provas e descrição', tipo: 'textarea', inteiro: true }], largo: true,
-  aoSalvar: d => { const s = etapaSugerida(d.condoId, d.unidade, d.infracao); db.notificacoes.push({ id: uid('n'), num: Math.max(0, ...db.notificacoes.map(x => x.num)) + 1, ...d, etapa: s.etapa, situacao: 'Rascunho', prazoDefesa: '', decisao: '' }); toast(`Rascunho criado. Etapa sugerida: ${s.etapa} (${s.reincidencias} ocorrência(s) anteriores)`); } });
-acoes.abrirNotif = id => {
-  const x = db.notificacoes.find(n => n.id === id); const s = etapaSugerida(x.condoId, x.unidade, x.infracao, x.id);
-  const passos = { Rascunho: [['juridico', 'Mandar para o jurídico'], ['paraEnviar', 'Aprovar para envio']], 'Com o jurídico': [['paraEnviar', 'Jurídico aprovou']], 'Para enviar': [['enviar', 'Enviar ao morador']],
-    'Enviada ao morador': [['defesa', 'Registrar defesa'], ['semDefesa', 'Prazo acabou sem defesa']], 'Defesa recebida': [['manter', 'Manter a notificação'], ['cancelar', 'Cancelar (defesa aceita)']], Concluída: [] }[x.situacao];
-  abrirModal({ titulo: `Notificação #${x.num} · ${nomeCondo(x.condoId)} · unidade ${x.unidade}`, largo: true, corpo: `
-    <div class="row mb">${tag(x.situacao, corSit(x.situacao))}${tag('Etapa: ' + x.etapa)}${x.decisao ? tag('Decisão: ' + x.decisao, x.decisao === 'Mantida' ? 'vermelho' : 'verde') : ''}</div>
-    <div class="info"><div><b>Infração</b>${esc(x.infracao)}</div><div><b>Data do fato</b>${fmt(x.dataFato)}</div><div><b>Prazo de defesa</b>${fmt(x.prazoDefesa)}</div></div>
-    ${x.situacao === 'Rascunho' ? `<p class="mt small">A reincidência sugere <b>${s.etapa}</b> (${s.reincidencias} ocorrência(s) da mesma infração nos últimos ${db.config.regras.janela} dias).</p>
-      <label class="f"><span>Etapa</span><select id="notifEtapa">${[...new Set(db.config.regras.escada)].map(e => `<option ${e === x.etapa ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
-      <label class="f"><span>Provas</span><textarea id="notifProvas">${esc(x.provas)}</textarea></label>` : `<h3 class="mt">Provas</h3><p>${esc(x.provas) || '—'}</p>`}
-    ${x.defesa ? `<h3>Defesa do morador</h3><p>${esc(x.defesa)}</p>` : ''}
-    ${x.situacao === 'Enviada ao morador' || x.situacao === 'Para enviar' ? `<h3>Texto do documento</h3><div class="card small" style="white-space:pre-wrap">${esc(textoNotificacao(x))}</div>` : ''}`,
-    rodape: `<button class="btn" data-fechar>Fechar</button>${passos.map(([k, t]) => `<button class="btn pri" data-act="passoNotif" data-arg="${x.id}|${k}">${t}</button>`).join('')}` });
-};
-function textoNotificacao(x) {
-  const r = db.config.regras;
-  return `${db.empresa.nome} · ${nomeCondo(x.condoId)}\n\nÀ unidade ${x.unidade},\n\nRegistramos em ${fmt(x.dataFato)} a seguinte ocorrência: ${x.infracao}, em desacordo com o Regimento Interno e a Convenção do condomínio.\nEtapa: ${x.etapa.toUpperCase()}.\n\nO(a) condômino(a) pode apresentar defesa em até ${r.prazoDefesa} dias úteis${x.prazoDefesa ? ` (até ${fmt(x.prazoDefesa)})` : ''} e deve regularizar a situação em até ${r.prazoRegularizar} dias úteis. A defesa será julgada pelo ${r.julga}.\n\nAtenciosamente,\nAdministração`;
-}
-acoes.passoNotif = arg => {
-  const [id, k] = arg.split('|'); const x = db.notificacoes.find(n => n.id === id);
-  if (x.situacao === 'Rascunho') { x.etapa = $('#notifEtapa').value; x.provas = $('#notifProvas').value; }
-  if (k === 'juridico') x.situacao = 'Com o jurídico';
-  if (k === 'paraEnviar') x.situacao = 'Para enviar';
-  if (k === 'enviar') { x.situacao = 'Enviada ao morador'; x.prazoDefesa = somaDiasUteis(hojeIso(), db.config.regras.prazoDefesa); db.envios.unshift({ id: uid('m'), quando: new Date().toISOString(), gatilho: 'Notificação ao morador', para: 'Unidade ' + x.unidade, texto: `${x.etapa}: ${x.infracao}`, condoId: x.condoId }); }
-  if (k === 'defesa') { abrirModal({ titulo: 'Registrar defesa', corpo: '<textarea id="txtDefesa" placeholder="O que o morador alegou?"></textarea>', rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnDef">Registrar</button>`, aoAbrir: () => { $('#btnDef').onclick = () => { x.defesa = $('#txtDefesa').value; x.situacao = 'Defesa recebida'; salvar(); fecharModal(); render(); toast(`Defesa registrada. Quem julga: ${db.config.regras.julga}`); }; } }); return; }
-  if (k === 'semDefesa' || k === 'manter') { x.situacao = 'Concluída'; x.decisao = 'Mantida'; }
-  if (k === 'cancelar') { x.situacao = 'Concluída'; x.decisao = 'Cancelada'; }
-  salvar(); fecharModal(); render(); toast('Notificação: ' + x.situacao);
-};
-acoes.regrasNotif = () => { const r = db.config.regras; formulario({ titulo: 'Regras de notificação', largo: true, campos: [
-  { k: 'prazoDefesa', rotulo: 'Prazo de defesa (dias úteis)', tipo: 'number' }, { k: 'prazoRegularizar', rotulo: 'Prazo para regularizar (dias úteis)', tipo: 'number' },
-  { k: 'janela', rotulo: 'Janela de reincidência (dias)', tipo: 'number' }, { k: 'julga', rotulo: 'Quem julga a defesa', tipo: 'select', opcoes: ['Conselho', 'Síndico', 'Assembleia'], semVazio: true },
-  { k: 'escada', rotulo: 'Escada de etapas (separe por vírgula)', inteiro: true }], valores: { ...r, escada: r.escada.join(', ') },
-  aoSalvar: d => { Object.assign(r, d, { escada: d.escada.split(',').map(s => s.trim()).filter(Boolean) }); } }); };
+// Orçamentos, Pagamentos, Fornecedores, Documentos, Inventário, Férias, Condomínios, Minha conta e Ajuda.
 
 // ================= ORÇAMENTOS =================
 const ETAPAS_ORC = ['Levantamento', 'Cotação', 'Análise', 'Aprovação do conselho', 'Contratação'];
@@ -82,12 +22,13 @@ rotas.orcamento = id => {
   const o = db.orcamentos.find(x => x.id === id); if (!o) return '<p>Orçamento não encontrado.</p>';
   const a = ativ(o.atividadeId); const cot = o.propostas.filter(p => p.valor > 0).length; const fechado = ['Aprovado', 'Cancelado'].includes(o.status);
   const props = o.propostas.map((p, i) => ({ ...p, i })).sort((x, y) => (x.valor || 1e12) - (y.valor || 1e12));
-  return `<div class="row"><button class="btn sm" data-go="#/orcamentos">← Orçamentos</button><span class="spacer"></span>${!fechado ? `<button class="btn sm" data-act="editarOrc" data-arg="${o.id}">Editar</button>${menuMais([`<button data-act="cancelarOrc" data-arg="${o.id}">Cancelar orçamento</button>`], 'sm')}` : ''}</div>
+  return `<div class="row"><button class="btn sm" data-go="#/orcamentos">← Orçamentos</button><span class="spacer"></span>${!fechado ? `<button class="btn sm" data-act="editarOrc" data-arg="${o.id}">Editar</button>${menuMais([botaoHistorico('orcamentos', o.id), `<button data-act="cancelarOrc" data-arg="${o.id}">Cancelar orçamento</button>`], 'sm')}` : `<button class="btn sm" data-act="historicoDe" data-arg="orcamentos|${o.id}">Histórico</button>`}</div>
   <div class="mt"><div class="etiqueta">Orçamento #${o.num} · ${esc(nomeCondo(o.condoId))}</div><h1>${esc(o.titulo)}</h1><div class="row">${tag(o.status, corOrc(o.status))}${!fechado && diasAte(o.prazo) < 0 ? tag('Vencido', 'vermelho') : ''}</div></div>
   <div class="card mt row"><div style="flex:1">Etapa: <b>${esc(o.etapa || 'Cotação')}</b> · Responsável: <b>${esc(nomeUser(o.responsavel))}</b> · Prazo: ${fmt(o.prazo)}${a ? ` · Atividade: <a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a>` : ''}</div>
     <div class="cotacoes"><div class="small muted">${cot}/3 cotações</div><div class="bar"><i style="width:${Math.min(100, cot / 3 * 100)}%"></i></div></div></div>
   ${!fechado ? `<div class="row mt"><select id="addForn" aria-label="Adicionar fornecedor" style="max-width:340px"><option value="">+ Adicionar fornecedor…</option>${db.fornecedores.filter(f => !o.propostas.some(p => p.fornecedorId === f.id)).map(f => `<option value="${f.id}">${esc(f.nome)} · ${esc(f.servicos)}</option>`).join('')}</select><button class="btn" data-act="addFornOrc" data-arg="${o.id}">Adicionar</button><span class="spacer"></span>
-    <button class="btn ia" data-act="solicitarTodos" data-arg="${o.id}">Enviar solicitação aos fornecedores</button>${cot ? `<button class="btn" data-act="insightsOrc" data-arg="${o.id}">O que a Sindi viu</button>` : ''}</div>` : ''}
+    <button class="btn ia" data-act="solicitarTodos" data-arg="${o.id}">Enviar solicitação aos fornecedores</button>${cot ? `<button class="btn" data-act="insightsOrc" data-arg="${o.id}">O que a Sindi viu</button><button class="btn" data-act="mandarOrcamento" data-arg="${o.id}">${consulta('o_' + o.id) ? 'Perguntar de novo ao conselho' : 'Pedir a opinião do conselho'}</button>` : ''}</div>` : ''}
+  ${cartaoConselho(o)}
   <h3 class="mt">Propostas (do menor para o maior valor)</h3>
   <div class="grid g3">${props.map(p => `<div class="card"><div class="row"><b style="flex:1">${esc(nomeForn(p.fornecedorId))}</b>${tag(p.status, p.status === 'Aprovada' ? 'verde' : p.status === 'Recusada' ? '' : 'laranja')}</div>
     <div style="font-size:22px;font-weight:700;margin:10px 0">${p.valor ? brl(p.valor) : '—'}</div>${p.obs ? `<p class="small">${esc(p.obs)}</p>` : ''}
@@ -102,14 +43,16 @@ acoes.removerProp = arg => { const [id, i] = arg.split('|'); orc(id).propostas.s
 acoes.preencherProp = arg => { const [id, i] = arg.split('|'); const o = orc(id); const p = o.propostas[i]; formulario({ titulo: 'Proposta de ' + nomeForn(p.fornecedorId), campos: [{ k: 'valor', rotulo: 'Valor (R$)', tipo: 'number', obrig: true }, { k: 'obs', rotulo: 'Observações', tipo: 'textarea' }], valores: p,
   aoSalvar: d => { Object.assign(p, d, { status: 'Recebida' }); if (o.status === 'Pendente') o.status = 'Em progresso'; } }); };
 acoes.aprovarProp = arg => { const [id, i] = arg.split('|'); const o = orc(id); const p = o.propostas[i];
-  confirmar(`Aprovar a proposta de ${nomeForn(p.fornecedorId)} por ${brl(p.valor)}? As outras serão recusadas e um pagamento pendente será criado.`, () => {
-    o.propostas.forEach(x => x.status = x === p ? 'Aprovada' : 'Recusada'); o.status = 'Aprovado';
-    db.pagamentos.unshift({ id: uid('p'), condoId: o.condoId, titulo: o.titulo, categoria: 'Orçamento aprovado', tipo: 'Boleto', valor: p.valor, vencimento: somaDias(hojeIso(), 30), fornecedorId: p.fornecedorId, status: 'Pendente', nf: '', orcamentoId: o.id });
+  confirmar(`Aprovar a proposta de ${nomeForn(p.fornecedorId)} por ${brl(p.valor)}?${avisoDoConselho(o, p)} As outras serão recusadas e um pagamento pendente será criado.`, () => {
+    const conselho = aprovadaPeloConselho(o, p);
+    o.propostas.forEach(x => x.status = x === p ? 'Aprovada' : 'Recusada'); o.status = 'Aprovado'; o.etapa = 'Contratação';
+    encerrarConsulta(consulta('o_' + o.id), `Aprovada a proposta de ${nomeForn(p.fornecedorId)}, ${brl(p.valor)}`);
+    db.pagamentos.unshift({ id: uid('p'), condoId: o.condoId, titulo: o.titulo, categoria: 'Orçamento aprovado', tipo: 'Boleto', valor: p.valor, vencimento: somaDias(hojeIso(), 30), fornecedorId: p.fornecedorId, status: 'Pendente', nf: '', registradoPor: db.ui.userId, orcamentoId: o.id, ...(conselho ? { conselhoAprovou: p.valor } : {}) });
     const a = ativ(o.atividadeId); if (a) { a.fornecedorId = p.fornecedorId; a.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: `Orçamento #${o.num} aprovado: ${nomeForn(p.fornecedorId)}, ${brl(p.valor)}.`, publico: false }); }
     disparar('Orçamento aprovado', { resumo: `${nomeForn(p.fornecedorId)}: orçamento "${o.titulo}" aprovado (${brl(p.valor)})`, condoId: o.condoId });
   }, 'Aprovar'); };
 acoes.editarOrc = id => { const o = orc(id); formulario({ titulo: 'Editar orçamento #' + o.num, campos: [{ k: 'titulo', rotulo: 'Título', obrig: true }, { k: 'etapa', rotulo: 'Etapa', tipo: 'select', opcoes: ETAPAS_ORC, semVazio: true }, { k: 'responsavel', rotulo: 'Responsável', tipo: 'select', opcoes: optUsers, semVazio: true }, { k: 'prazo', rotulo: 'Prazo', tipo: 'date' }], valores: { ...o, etapa: o.etapa || 'Cotação' }, aoSalvar: d => Object.assign(o, d) }); };
-acoes.cancelarOrc = id => confirmar('Cancelar este orçamento?', () => { orc(id).status = 'Cancelado'; }, 'Cancelar orçamento');
+acoes.cancelarOrc = id => confirmar('Cancelar este orçamento?', () => { orc(id).status = 'Cancelado'; encerrarConsulta(consulta('o_' + id), 'Orçamento cancelado'); }, 'Cancelar orçamento');
 acoes.insightsOrc = id => { const o = orc(id); const v = o.propostas.filter(p => p.valor > 0).sort((a, b) => a.valor - b.valor); const media = v.reduce((s, p) => s + p.valor, 0) / v.length; const menor = v[0];
   abrirModal({ titulo: 'O que a Sindi viu no orçamento', corpo: `<ul><li>Menor proposta: <b>${esc(nomeForn(menor.fornecedorId))}</b>, ${brl(menor.valor)} (${media ? Math.round((1 - menor.valor / media) * 100) : 0}% abaixo da média de ${brl(media)}).</li>
     <li>Avaliação do fornecedor: ${forn(menor.fornecedorId)?.avaliacao ? estrelas(forn(menor.fornecedorId).avaliacao) : 'sem avaliação'}.</li>
@@ -121,19 +64,35 @@ const CAMPOS_PAG = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoe
   { k: 'categoria', rotulo: 'Grupo › categoria', tipo: 'select', opcoes: optCats('pagamentos') }, { k: 'tipo', rotulo: 'Tipo do pagamento', tipo: 'select', opcoes: ['Boleto', 'PIX', 'Transferência', 'Cartão'] },
   { k: 'valor', rotulo: 'Valor (R$)', tipo: 'number', obrig: true }, { k: 'vencimento', rotulo: 'Data de vencimento', tipo: 'date', obrig: true }, { k: 'fornecedorId', rotulo: 'Fornecedor', tipo: 'select', opcoes: optForns },
   { k: 'nf', rotulo: 'Nota fiscal' }, { k: 'obs', rotulo: 'Observação', tipo: 'textarea', inteiro: true }];
+// segunda aprovação: conta a partir do valor combinado só é paga com o ok de outra pessoa (ou do conselho, no orçamento).
+// O ok vale para aquele valor e aquele fornecedor: se mudar, precisa de novo. Com uma pessoa só na equipe, a regra não vale
+const outrosDaEquipe = p => db.usuarios.filter(u => u.status === 'Ativo' && u.id !== p.registradoPor);
+const acimaDoLimite = p => db.config.segundaAprovacao > 0 && Number(p.valor) >= db.config.segundaAprovacao;
+const aprovacaoDe = p => p.conselhoAprovou === p.valor ? 'Conselho' : p.aprovadoPor ? nomeUser(p.aprovadoPor) : '';
+const esperaAprovacao = p => p.status !== 'Pago' && acimaDoLimite(p) && !aprovacaoDe(p) && outrosDaEquipe(p).length > 0 && db.usuarios.filter(u => u.status === 'Ativo').length > 1;
+const possoAprovar = p => esperaAprovacao(p) && p.registradoPor !== db.ui.userId;
 const situPag = p => p.status === 'Pago' ? ['Pago', 'verde'] : diasAte(p.vencimento) < 0 ? ['Vencido', 'vermelho'] : ['A pagar', 'laranja'];
 rotas.pagamentos = () => {
   const L = doCondo(db.pagamentos).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const soma = f => brl(L.filter(f).reduce((s, p) => s + Number(p.valor), 0));
-  return `<div class="row"><div><h1>Pagamentos</h1><p class="sub">Contas dos condomínios, com fornecedor e nota fiscal.</p></div><span class="spacer"></span><button class="btn" data-act="relPag">Gerar relatório</button><button class="btn pri" data-act="novoPag">+ Cadastrar</button></div>
+  return `<div class="row"><div><h1>Pagamentos</h1><p class="sub">Contas dos condomínios, com fornecedor e nota fiscal.</p></div><span class="spacer"></span>${menuMais(['<button data-act="relPag">Gerar relatório</button>', '<button data-act="regraAprovacao">Segunda aprovação</button>'])}<button class="btn pri" data-act="novoPag">+ Cadastrar</button></div>
+  ${L.some(esperaAprovacao) ? `<div class="card chama mb"><b>${conta(L.filter(esperaAprovacao).length, 'conta espera', 'contas esperam')} a segunda aprovação</b><div class="small muted">A partir de ${brl(db.config.segundaAprovacao)}, quem registra não aprova sozinho.</div></div>` : ''}
   <div class="grid g3 mb numeros"><div class="card"><b style="font-size:20px">${soma(p => situPag(p)[0] === 'A pagar')}</b><div class="muted">a pagar</div></div><div class="card"><b style="font-size:20px">${soma(p => situPag(p)[0] === 'Vencido')}</b><div class="muted">vencido</div></div><div class="card"><b style="font-size:20px">${soma(p => p.status === 'Pago')}</b><div class="muted">pago</div></div></div>
-  ${tabela([{ t: 'Título', f: p => `<b>${esc(p.titulo)}</b><div class="small muted">${esc(nomeCondo(p.condoId))} · ${esc(p.categoria)}</div>` }, { t: 'Status', f: p => tag(...situPag(p)) }, { t: 'Fornecedor', f: p => esc(nomeForn(p.fornecedorId)) }, { t: 'Tipo', f: p => esc(p.tipo) }, { t: 'Vencimento', f: p => fmt(p.vencimento) + (p.status === 'Pago' ? '' : `<div class="small muted">${faltam(p.vencimento)}</div>`) }, { t: 'Valor', f: p => `<span class="nq">${brl(p.valor)}</span>` }, { t: 'NF', f: p => `<span class="nq">${esc(p.nf || '—')}</span>` },
-    { t: '', f: p => p.status !== 'Pago' ? `<button class="btn sm ok" data-act="pagar" data-arg="${p.id}">Marcar pago</button>` : '' }], L, { busca: 'pagamento', attrs: p => `data-act="editPag" data-arg="${p.id}"` })}`;
+  ${tabela([{ t: 'Título', f: p => `<b>${esc(p.titulo)}</b><div class="small muted">${esc(nomeCondo(p.condoId))} · ${esc(p.categoria)}</div>` }, { t: 'Status', f: p => tag(...situPag(p)) + (esperaAprovacao(p) ? ' ' + tag('Espera aprovação', 'laranja') : acimaDoLimite(p) && aprovacaoDe(p) ? `<div class="small muted">ok de ${esc(aprovacaoDe(p))}</div>` : '') }, { t: 'Fornecedor', f: p => esc(nomeForn(p.fornecedorId)) }, { t: 'Tipo', f: p => esc(p.tipo) }, { t: 'Vencimento', f: p => fmt(p.vencimento) + (p.status === 'Pago' ? '' : `<div class="small muted">${faltam(p.vencimento)}</div>`) }, { t: 'Valor', f: p => `<span class="nq">${brl(p.valor)}</span>` }, { t: 'NF', f: p => `<span class="nq">${esc(p.nf || '—')}</span>` },
+    { t: '', f: p => possoAprovar(p) ? `<button class="btn sm" data-act="aprovarPag" data-arg="${p.id}">Aprovar</button>` : p.status !== 'Pago' ? `<button class="btn sm ok" data-act="pagar" data-arg="${p.id}">Marcar pago</button>` : '' }], L, { busca: 'pagamento', attrs: p => `data-act="editPag" data-arg="${p.id}"` })}`;
 };
-acoes.novoPag = () => formulario({ titulo: 'Novo pagamento', campos: CAMPOS_PAG, largo: true, valores: { condoId: db.ui.condo }, aoSalvar: d => { db.pagamentos.unshift({ id: uid('p'), status: 'Pendente', ...d }); } });
-acoes.editPag = id => { const p = db.pagamentos.find(x => x.id === id); formulario({ titulo: 'Editar pagamento', campos: CAMPOS_PAG, largo: true, valores: p, aoSalvar: d => Object.assign(p, d) }); };
-acoes.pagar = id => { const p = db.pagamentos.find(x => x.id === id); p.status = 'Pago'; p.pagoEm = hojeIso(); salvar(); render(); toast('Marquei como pago hoje.', { desfazer: () => { p.status = 'Pendente'; delete p.pagoEm; } }); };
-acoes.relPag = () => baixar('pagamentos.csv', csv([['Título', 'Condomínio', 'Status', 'Categoria', 'Fornecedor', 'Tipo', 'Vencimento', 'Valor', 'NF'], ...doCondo(db.pagamentos).map(p => [p.titulo, nomeCondo(p.condoId), situPag(p)[0], p.categoria, nomeForn(p.fornecedorId), p.tipo, fmt(p.vencimento), String(p.valor).replace('.', ','), p.nf])]), 'text/csv');
+acoes.novoPag = () => formulario({ titulo: 'Novo pagamento', campos: CAMPOS_PAG, largo: true, valores: { condoId: db.ui.condo }, aoSalvar: d => { db.pagamentos.unshift({ id: uid('p'), status: 'Pendente', registradoPor: db.ui.userId, ...d }); } });
+acoes.editPag = id => { const p = db.pagamentos.find(x => x.id === id); formulario({ titulo: 'Editar pagamento', historico: 'pagamentos|' + id, campos: CAMPOS_PAG, largo: true, valores: p, aoSalvar: d => {
+  // mudou quanto ou para quem: quem mudou vira quem registrou, e o ok anterior cai
+  if (Number(d.valor) !== Number(p.valor) || d.fornecedorId !== p.fornecedorId || d.condoId !== p.condoId) { const tinha = aprovacaoDe(p); for (const k of ['aprovadoPor', 'aprovadoEm', 'conselhoAprovou']) delete p[k]; p.registradoPor = db.ui.userId; if (tinha) toast('Mudou o valor ou o fornecedor: precisa de novo do ok de outra pessoa.'); }
+  Object.assign(p, d);
+} }); };
+acoes.aprovarPag = id => { const p = db.pagamentos.find(x => x.id === id); confirmar(`Aprovar ${brl(p.valor)} para ${p.fornecedorId ? nomeForn(p.fornecedorId) : 'fornecedor não informado'}? ${p.registradoPor ? `Quem registrou foi ${nomeUser(p.registradoPor)}. ` : ''}O seu nome fica guardado.`, () => { p.aprovadoPor = db.ui.userId; p.aprovadoEm = new Date().toISOString(); toast('Aprovado. Agora já pode pagar.'); }, 'Aprovar'); };
+acoes.regraAprovacao = () => formulario({ titulo: 'Segunda aprovação', campos: [{ k: 'segundaAprovacao', rotulo: 'Pedir o ok de outra pessoa a partir de (R$)', tipo: 'number', nota: 'Zero desliga. Vale para todos os prédios. O orçamento que o conselho aprovou já conta como segunda aprovação. Com uma pessoa só na equipe, a regra não vale.' }], valores: db.config, aoSalvar: d => { db.config.segundaAprovacao = d.segundaAprovacao; } });
+acoes.pagar = id => { const p = db.pagamentos.find(x => x.id === id);
+  if (esperaAprovacao(p)) return abrirModal({ titulo: 'Falta o ok de outra pessoa', corpo: `<p>A partir de ${brl(db.config.segundaAprovacao)}, quem registra não aprova sozinho. Esta conta foi registrada por você.</p><p>Quem pode aprovar: <b>${esc(juntar(outrosDaEquipe(p).map(u => u.nome)))}</b>. É só abrir Pagamentos e tocar em Aprovar.</p>`, rodape: '<button class="btn pri" data-fechar>Entendi</button>' });
+  p.status = 'Pago'; p.pagoEm = hojeIso(); salvar(); render(); toast('Marquei como pago hoje.', { desfazer: () => { p.status = 'Pendente'; delete p.pagoEm; } }); };
+acoes.relPag = () => baixar('pagamentos.csv', csv([['Título', 'Condomínio', 'Status', 'Categoria', 'Fornecedor', 'Tipo', 'Vencimento', 'Valor', 'NF', 'Registrado por', 'Aprovado por'], ...doCondo(db.pagamentos).map(p => [p.titulo, nomeCondo(p.condoId), situPag(p)[0], p.categoria, nomeForn(p.fornecedorId), p.tipo, fmt(p.vencimento), String(p.valor).replace('.', ','), p.nf, p.registradoPor ? nomeUser(p.registradoPor) : '', aprovacaoDe(p)])]), 'text/csv');
 
 // ================= FORNECEDORES =================
 const CAMPOS_FORN = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'doc', rotulo: 'CPF ou CNPJ' }, { k: 'contato', rotulo: 'Nome do contato' }, { k: 'email', rotulo: 'E-mail', tipo: 'email' },
@@ -143,7 +102,7 @@ rotas.fornecedores = () => `<div class="row"><div><h1>Fornecedores</h1><p class=
   ${tabela([{ t: 'Nome', f: f => `<b>${esc(f.nome)}</b><div>${tag(f.servicos)}</div>` }, { t: 'Avaliação', f: f => estrelas(f.avaliacao) }, { t: 'Contato', f: f => `${esc(f.contato || '—')}<div class="small muted">${esc(f.email || '')}</div>` }, { t: 'Celular', f: f => `<span class="nq">${esc(f.celular || '—')}</span>` }, { t: 'Cidade', f: f => esc([f.cidade, f.uf].filter(Boolean).join('/') || '—') },
     { t: 'Atividades', f: f => db.atividades.filter(a => a.fornecedorId === f.id).length }], db.fornecedores, { busca: 'fornecedor', attrs: f => `data-act="editForn" data-arg="${f.id}"` })}`;
 acoes.novoForn = () => formulario({ titulo: 'Novo fornecedor', campos: CAMPOS_FORN, largo: true, aoSalvar: d => { db.fornecedores.push({ id: uid('f'), ...d }); } });
-acoes.editForn = id => { const f = forn(id); formulario({ titulo: 'Editar fornecedor', campos: CAMPOS_FORN, largo: true, valores: f, aoSalvar: d => Object.assign(f, d) }); };
+acoes.editForn = id => { const f = forn(id); formulario({ titulo: 'Editar fornecedor', historico: 'fornecedores|' + id, campos: CAMPOS_FORN, largo: true, valores: f, aoSalvar: d => Object.assign(f, d) }); };
 acoes.relForn = () => baixar('fornecedores.csv', csv([['Nome', 'CPF/CNPJ', 'Serviço', 'Avaliação', 'Contato', 'E-mail', 'Celular', 'Site', 'Endereço', 'Cidade', 'UF'], ...db.fornecedores.map(f => [f.nome, f.doc, f.servicos, f.avaliacao, f.contato, f.email, f.celular, f.site, [f.endereco, f.complemento, f.bairro].filter(Boolean).join(', '), f.cidade, f.uf])]), 'text/csv');
 
 // ================= DOCUMENTOS =================
@@ -164,7 +123,7 @@ function salvarDoc({ novoArquivo, ...d }, doc) {
   if (novoArquivo) guardarArquivo(novoArquivo, noDocumento(doc.id));
 }
 acoes.novoDoc = valores => formulario({ titulo: 'Novo documento', campos: camposDoc(), largo: true, valores: { condoId: db.ui.condo, ...valores }, aoSalvar: d => salvarDoc(d) });
-acoes.editDoc = id => { const x = db.documentos.find(d => d.id === id); formulario({ titulo: 'Editar documento', campos: camposDoc(x), largo: true, valores: x, aoSalvar: d => salvarDoc(d, x) }); };
+acoes.editDoc = id => { const x = db.documentos.find(d => d.id === id); formulario({ titulo: 'Editar documento', historico: 'documentos|' + id, campos: camposDoc(x), largo: true, valores: x, aoSalvar: d => salvarDoc(d, x) }); };
 // o arquivo só é apagado depois que o "Desfazer" some
 acoes.excluirDoc = id => {
   const d = db.documentos.find(x => x.id === id); db.documentos = db.documentos.filter(x => x.id !== id); salvar(); render();
@@ -261,7 +220,7 @@ rotas.ferias = () => `<div class="row"><div><h1>Controle de férias</h1><p class
   ${tabela([{ t: 'Funcionário', f: e => `<b>${esc(e.nome)}</b><div class="small muted">${[e.cargo, nomeCondo(e.condoId)].filter(Boolean).map(esc).join(' · ')}</div>` }, { t: 'Período aquisitivo', f: e => `${fmt(ferias(e).ini)} a ${fmt(ferias(e).adq)}<div class="small muted">${ferias(e).ref}</div>` }, { t: 'Data limite', f: e => `${fmt(ferias(e).lim)}<div class="small muted">${faltam(ferias(e).lim)}</div>` }, { t: 'Status', f: e => tag(...ferias(e).st) }, { t: '', f: e => diasAte(ferias(e).adq) <= 0 ? `<button class="btn sm" data-act="registrarFerias" data-arg="${e.id}">Registrar férias</button>` : '' }],
     doCondo(db.funcionarios), { busca: 'funcionário', attrs: e => `data-act="editFunc" data-arg="${e.id}"` })}`;
 acoes.novoFunc = () => formulario({ titulo: 'Novo funcionário', campos: CAMPOS_FUNC, largo: true, valores: { condoId: db.ui.condo }, aoSalvar: d => { db.funcionarios.push({ id: uid('e'), ...d }); } });
-acoes.editFunc = id => { const e = db.funcionarios.find(x => x.id === id); formulario({ titulo: 'Editar funcionário', campos: CAMPOS_FUNC, largo: true, valores: e, aoSalvar: d => Object.assign(e, d) }); };
+acoes.editFunc = id => { const e = db.funcionarios.find(x => x.id === id); formulario({ titulo: 'Editar funcionário', historico: 'funcionarios|' + id, campos: CAMPOS_FUNC, largo: true, valores: e, aoSalvar: d => Object.assign(e, d) }); };
 acoes.registrarFerias = id => { const e = db.funcionarios.find(x => x.id === id); confirmar(`Registrar que ${e.nome} tirou as férias do ${ferias(e).ref}?`, () => { e.feriasTiradas = Number(e.feriasTiradas || 0) + 1; }, 'Registrar'); };
 
 // ================= MINHA CONTA =================
@@ -328,8 +287,9 @@ acoes.linkAcesso = async id => {
     rodape: `<button class="btn pri" id="btnCopiarLink">Copiar link</button>`,
     aoAbrir: () => { $('#btnCopiarLink').onclick = () => copiar(link, 'Link copiado.'); } });
 };
-acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
-acoes.entrarComo = id => { db.ui.userId = id; salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
+acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', historico: 'usuarios|' + id, campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
+acoes.entrarComo = id => { fecharAnotacao(); if (nuvem.gravar && nuvem.pronto) enviarMudancas(); db.ui.userId = id; // o que já foi feito fica no nome de quem fez
+  salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
 acoes.backup = () => baixar(`sindi-backup-${hojeIso()}.json`, JSON.stringify(db, null, 2), 'application/json');
 acoes.resetar = () => confirmar((ESPACO ? 'Isso vale para todos que usam o link. ' : '') + 'Apagar tudo o que foi feito e voltar aos dados de exemplo? Faça um backup antes se quiser guardar.', () => { db = criarDadosIniciais(); }, 'Voltar ao exemplo');
 document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' || !e.target.files[0]) return; e.target.files[0].text().then(t => { try { const d = JSON.parse(t); if (d.versao !== 1) throw 0; db = d; salvar(); render(); toast('Backup restaurado'); } catch (_) { toast('Arquivo de backup inválido'); } }); });
@@ -342,12 +302,16 @@ rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e
     <div class="card"><h3>${ic('balao', 30)} Pedidos dos moradores</h3><p>Todo pedido tem um prazo para a primeira resposta. Em “Responder ao morador”, você diz quem cuida e o próximo passo, e eu escrevo a mensagem.</p></div>
     <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos, manutenções e férias na mesma lista, com o comprovante junto. Eu aviso antes de vencer.</p></div>
     <div class="card"><h3>${ic('nuvem', 30)} Resumo do mês</h3><p>Uma página por prédio com o que foi feito, o que está aberto, o que foi pago e o que vence. Dá para imprimir, salvar em PDF ou copiar em texto.</p></div>
+    <div class="card"><h3>${ic('visita', 30)} Visitas</h3><p>Ao chegar no prédio, toque em “Cheguei”. Eu mostro o que vale olhar, você fotografa e anota, e o relatório sai pronto, com a hora de cada coisa.</p></div>
+    <div class="card"><h3>${ic('conselho', 30)} Conselho</h3><p>Cada conselheiro recebe um link só dele. Você manda o resumo do mês ou pede a opinião sobre um orçamento, e a resposta aparece aqui.</p></div>
+    <div class="card"><h3>${ic('historico', 30)} Histórico</h3><p>Quem mudou o quê, quando, e como era antes. Vale para tudo, e ninguém edita nem apaga. Em cada registro, procure por Histórico.</p></div>
+    <div class="card"><h3>${ic('carteira', 30)} Segunda aprovação</h3><p>Conta de valor alto só é paga com o ok de outra pessoa da equipe ou do conselho. O valor você escolhe em Pagamentos, em Mais.</p></div>
     <div class="card"><h3>${ic('lupa', 30)} Checklists</h3><p>Monte a lista do que conferir em cada lugar, escolha os dias e eu ponho na agenda. O que não estiver conforme vira atividade, ligada àquele dia e às fotos.</p></div>
     <div class="card"><h3>${ic('interfone', 30)} WhatsApp</h3><p>Em Conversas, toque em Mais e em “Simular mensagem de morador” para ver a triagem e a Sindi respondendo pela base de conhecimento. Emergências avisam o grupo da empresa.</p></div>
     <div class="card"><h3>${ic('regador', 30)} Mensagens automáticas</h3><p>Ligue os gatilhos e eles registram a mensagem que sairia pelo WhatsApp quando algo acontece (atividade criada, finalizada, orçamento aprovado…).</p></div>
     <div class="card"><h3>${ic('orcamento', 30)} Orçamentos → Pagamentos</h3><p>Todo orçamento nasce de uma atividade. Ao aprovar uma proposta, o pagamento pendente é criado sozinho.</p></div>
     <div class="card"><h3>${ic('caixa', 30)} Inventário</h3><p>Seis passos: locais, itens, sugestões da Sindi, distribuição, manutenções obrigatórias (que viram atividades recorrentes) e etiquetas.</p></div>
-    <div class="card"><h3>${ic('correio', 30)} Notificações</h3><p>Rascunho → jurídico → envio → defesa → decisão. A etapa (orientação, advertência, multa) é sugerida pela reincidência.</p></div>
+    <div class="card"><h3>${ic('correio', 30)} Notificações</h3><p>A notificação sai com a regra do regimento, as fotos e o prazo para corrigir. Eu mostro como as outras unidades foram tratadas, para ser igual para todos.</p></div>
     <div class="card"><h3>${ic('lupa', 30)} Busca rápida</h3><p>Aperte <kbd>⌘K</kbd> ou <kbd>/</kbd> em qualquer tela para achar atividade, conversa, fornecedor ou documento. Se não achar, a Sindi responde.</p><button class="link" data-act="atalhos">Ver todos os atalhos</button></div>
     <div class="card"><h3>${ic('sol', 30)} Primeira vez aqui?</h3><p>Reveja as boas-vindas: em um minuto a Sindi mostra por onde começar o dia.</p><button class="link" data-act="boasVindas">Rever as boas-vindas</button></div>
   </div>

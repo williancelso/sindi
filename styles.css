@@ -295,6 +295,21 @@ tr.click:hover td{background:var(--nuvem)}
 .resumo{max-width:860px!important}
 .resumo .numeros b{font-size:22px}
 .resumo .parte h3{font-size:17px}
+.resumo .ck-fotos button{width:148px;height:112px}
+.info.quatro{grid-template-columns:repeat(4,1fr)}
+.doc-notif{line-height:1.7}.doc-notif .ck-fotos{margin-top:16px}.doc-notif .ck-fotos button{width:148px;height:112px}
+.fileira.click{cursor:pointer}
+.modal footer .esquerda{margin-right:auto}
+.dia-hist{margin:22px 0 2px;color:var(--telhado)}.dia-hist:first-child{margin-top:0}
+.muda{overflow-wrap:anywhere}.muda s{color:var(--suave)}
+/* a página do conselheiro: sem menu, uma coluna só */
+.pagina-conselho,.pagina-conselho .content{height:auto;overflow:visible}
+.pagina-conselho .content{padding:34px 20px 80px}
+.pagina-conselho .content>*{max-width:760px}
+.cartao-conselho{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;margin:0 auto 12px}
+.cartao-conselho>span:first-child{flex:1;min-width:0}.cartao-conselho b{display:block;font-size:17px}
+.volta-visita{display:flex;align-items:center;gap:10px;background:var(--pessego-claro);border-radius:var(--raio-m);padding:10px 16px;margin-bottom:22px;color:var(--texto);text-decoration:none}
+.volta-visita span{flex:1;min-width:0}.volta-visita .nq{flex:none;font-weight:700;text-decoration:underline}
 .resumo .total{margin:12px 0 0;font-weight:700}
 .logo-resumo{width:72px;height:72px;object-fit:contain;border-radius:var(--raio-m)}
 
@@ -535,7 +550,7 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .busca-gatilho{width:auto;flex:1}
   .busca-gatilho .txt{font-size:14px}
   .busca-gatilho kbd,.sel-condo{display:none}
-  .info{grid-template-columns:1fr 1fr}
+  .info,.info.quatro{grid-template-columns:1fr 1fr}
   .fab{padding:6px;border-radius:20px}
   .fab .fab-txt{display:none}
   .modal-bg{padding:0}
@@ -575,4 +590,4 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .kpis .kpi .n{font-size:26px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media print{.side,.top,.fab,.no-print,.toast,#soCondo,#faixa,#versaoNova{display:none!important}html,body,.main,.app{height:auto;display:block}.content{overflow:visible;padding:0}.card,.fileira,tr{break-inside:avoid}.resumo{max-width:none!important;margin:0 3px}.resumo .parte{break-inside:auto}.resumo .numeros{grid-template-columns:repeat(4,1fr)}body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{.ficha-ativ{display:block}.doc-notif{border:0;padding:0}.side,.top,.fab,.no-print,.toast,#soCondo,#faixa,#versaoNova{display:none!important}html,body,.main,.app{height:auto;display:block}.content{overflow:visible;padding:0}.card,.fileira,tr{break-inside:avoid}.resumo{max-width:none!important;margin:0 3px}.resumo .parte{break-inside:auto}.resumo .numeros{grid-template-columns:repeat(4,1fr)}.resumo .ck-item{break-inside:avoid}body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

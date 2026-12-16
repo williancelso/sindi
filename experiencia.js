@@ -31,7 +31,7 @@ function itensBusca(q) {
   const tem = (...xs) => !t || xs.some(x => semAcento(String(x ?? '')).includes(t));
   const L = [];
   const add = (grupo, icone, titulo, detalhe, fazer) => L.push({ grupo, icone, titulo, detalhe, fazer });
-  [['Cadastrar atividade', 'prancheta', () => location.hash = '#/nova'], ['Cadastrar condomínio', 'predinho', () => acoes.novoCondo()], ['Simular mensagem de morador', 'interfone', () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); }],
+  [['Cadastrar atividade', 'prancheta', () => location.hash = '#/nova'], ['Cheguei no prédio', 'visita', () => acoes.chegar()], ['Cadastrar condomínio', 'predinho', () => acoes.novoCondo()], ['Simular mensagem de morador', 'interfone', () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); }],
     ['Ensinar a Sindi', 'plantinha', () => { abaIA = 'ensinar'; location.hash = '#/ia'; render(); }], ['Novo orçamento', 'orcamento', () => { location.hash = '#/orcamentos'; setTimeout(() => acoes.novoOrc(), 60); }],
     ['Novo fornecedor', 'ferramentas', () => { location.hash = '#/fornecedores'; setTimeout(() => acoes.novoForn(), 60); }], ['Nova notificação', 'correio', () => { location.hash = '#/notificacoes'; setTimeout(() => acoes.novaNotif(), 60); }]]
     .filter(([n]) => tem(n)).forEach(([n, i, f]) => add('Fazer agora', i, n, '', f));
@@ -43,6 +43,7 @@ function itensBusca(q) {
     db.fornecedores.filter(f => tem(f.nome, f.servicos, f.contato)).slice(0, 4).forEach(f => add('Fornecedores', 'ferramentas', f.nome, `${f.servicos} · ${f.celular || ''}`, () => { location.hash = '#/fornecedores'; setTimeout(() => acoes.editForn(f.id), 60); }));
     doCondo(db.documentos).filter(d => tem(d.titulo, d.tipo)).slice(0, 4).forEach(d => add('Documentos', 'pasta', d.titulo, nomeCondo(d.condoId), () => { location.hash = '#/documentos'; setTimeout(() => acoes.editDoc(d.id), 60); }));
     doCondo(db.orcamentos).filter(o => tem('#' + o.num, o.titulo)).slice(0, 4).forEach(o => add('Orçamentos', 'orcamento', `#${o.num} ${o.titulo}`, nomeCondo(o.condoId), () => location.hash = '#/orcamento/' + o.id));
+    doCondo(db.notificacoes).filter(n => tem(n.infracao, n.unidade)).slice(0, 4).forEach(n => add('Notificações', 'correio', n.infracao, `${nomeCondo(n.condoId)} · unidade ${n.unidade}`, () => location.hash = '#/notificacao/' + n.id));
     db.condominios.filter(c => tem(c.nome)).forEach(c => add('Condomínios', 'predinho', c.nome, 'Ver só este condomínio', () => { db.ui.condo = c.id; salvar(); render(); toast('Mostrando só o ' + c.nome + '.'); }));
     db.condominios.filter(c => tem(c.nome, 'ficha ' + c.nome)).forEach(c => add('Condomínios', 'predinho', 'Ficha do ' + c.nome, 'Estrutura, contatos, garagem, conta', () => location.hash = '#/condominio/' + c.id));
     add('Perguntar à Sindi', 'balao', `“${q.trim()}”`, 'Ela procura nas atividades, documentos e no que sabe', () => { abrirSindi(); $('#sindiTexto').value = q.trim(); acoes.sindiEnviar(); });

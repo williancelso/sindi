@@ -111,7 +111,8 @@ function enviarMudancas() {
   }
   if (!lote.length) return;
   nuvem.envios++;
-  nuvem.fila = nuvem.fila.then(() => nuvem.gravar(lote)).then(() => { nuvem.falhou = false; faixa(''); }, () => {
+  const quem = nomeUser(db.ui.userId); // vai para o histórico
+  nuvem.fila = nuvem.fila.then(() => nuvem.gravar(lote, quem)).then(() => { nuvem.falhou = false; faixa(''); }, () => {
     esquecer(lote); nuvem.falhou = true;
     faixa(ESPACO ? 'Sem conexão com o banco agora. Deixe esta tela aberta: eu tento de novo sozinha.' : 'Não consegui salvar online agora. Tento de novo na próxima mudança.');
   });
@@ -253,7 +254,7 @@ let saindoDaTela = false;
 async function conectarEspaco() {
   abrindo(true);
   try {
-    nuvem.gravar = lote => pedir('espaco_gravar', { lote }, saindoDaTela);
+    nuvem.gravar = (lote, quem) => pedir('espaco_gravar', { lote, quem }, saindoDaTela);
     const r = await pedir('espaco_ler', { desde: 0 });
     nuvem.versao = r.versao; nuvem.tipo = 'espaco';
     montar(r.linhas); // espaço ainda vazio: começa com os dados de exemplo
@@ -314,8 +315,8 @@ function trazerDesteNavegador() {
     if (meu.inventario?.[id]) db.inventario[id] = meu.inventario[id];
     for (const m of ['iaPorCondo', 'appModulos']) if (meu.config?.[m]?.[id] !== undefined) db.config[m][id] = meu.config[m][id];
   }
-  // os arquivos dos documentos e as fotos dos checklists dele também sobem
-  const comArquivo = [...(meu.documentos || []), ...(meu.atividades || []).flatMap(a => Object.keys(a).filter(k => k.startsWith('foto_')).map(k => ({ ...a[k], condoId: a.condoId })))];
+  // os arquivos dos documentos e as fotos dele também sobem
+  const comArquivo = [...(meu.documentos || []), ...[...(meu.atividades || []), ...(meu.visitas || []), ...(meu.notificacoes || [])].flatMap(a => Object.keys(a).filter(k => k.startsWith('foto_')).map(k => ({ ...a[k], condoId: a.condoId })))];
   for (const d of comArquivo) if (d.arquivoId && ids.has(d.condoId)) arquivoLocal.ler(d.arquivoId).then(b => b && arquivoNoBanco.guardar(d.arquivoId, b)).catch(() => toast(`Não consegui trazer o arquivo ${d.arquivo}. Anexa de novo?`));
   setTimeout(() => toast(`Trouxe para cá: ${novos.map(c => c.nome).join(', ')}.`), 900);
 }

@@ -81,6 +81,7 @@ function criarDadosIniciais() {
     { id: 'p1', condoId: 'c1', titulo: 'Manutenção dos extintores', categoria: 'Manutenção', tipo: 'Boleto', valor: 1850, vencimento: d(8), fornecedorId: 'f3', status: 'Pendente', nf: 'NF 4521' },
     { id: 'p2', condoId: 'c2', titulo: 'Contrato de elevadores - mês', categoria: 'Contrato', tipo: 'Boleto', valor: 2300, vencimento: d(-1), fornecedorId: 'f1', status: 'Pendente', nf: '' },
     { id: 'p3', condoId: 'c4', titulo: 'Troca de lâmpadas LED', categoria: 'Manutenção', tipo: 'PIX', valor: 420, vencimento: d(-6), fornecedorId: 'f6', status: 'Pago', pagoEm: d(-6), nf: 'NF 88' },
+    { id: 'p4', condoId: 'c3', titulo: 'Impermeabilização da laje da torre 3', categoria: 'Manutenção', tipo: 'Boleto', valor: 12400, vencimento: d(9), fornecedorId: 'f4', status: 'Pendente', nf: '', registradoPor: 'u2' },
   ];
   const documentos = [
     { id: 'd1', condoId: 'c2', tipo: 'Contrato', titulo: 'Contrato de manutenção de elevadores', fornecedorId: 'f1', vigencia: d(40), valor: 2300, renovacao: 'Automática', moradores: false, assistente: true },
@@ -96,7 +97,7 @@ function criarDadosIniciais() {
   };
   const notificacoes = [
     { id: 'n1', num: 1, condoId: 'c2', unidade: '702', infracao: 'Barulho após as 22h', dataFato: d(-20), etapa: 'Orientação', situacao: 'Concluída', prazoDefesa: '', provas: 'Registro da portaria', decisao: 'Mantida' },
-    { id: 'n2', num: 2, condoId: 'c2', unidade: '702', infracao: 'Barulho após as 22h', dataFato: d(-4), etapa: 'Advertência', situacao: 'Enviada ao morador', prazoDefesa: d(17), provas: 'Áudio enviado pelo vizinho', decisao: '' },
+    { id: 'n2', num: 2, condoId: 'c2', unidade: '702', infracao: 'Barulho após as 22h', dataFato: d(-4), etapa: 'Advertência', situacao: 'Enviada ao morador', prazoDefesa: d(17), prazoCorrigir: d(6), enviadaEm: d(-3), regra: 'Art. 12 do Regimento Interno: o silêncio vale das 22h às 8h, todos os dias.', provas: 'Registro da portaria às 23h40.', decisao: '' },
     { id: 'n3', num: 3, condoId: 'c1', unidade: 'B-34', infracao: 'Vaga de garagem ocupada indevidamente', dataFato: d(-1), etapa: 'Orientação', situacao: 'Rascunho', prazoDefesa: '', provas: '', decisao: '' },
   ];
   const funcionarios = [
@@ -165,14 +166,14 @@ function criarDadosIniciais() {
     },
     series: {}, historicoSindi: [],
     condominios, usuarios, fornecedores, atividades, checklists, orcamentos, pagamentos, documentos, inventario,
-    notificacoes, funcionarios, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [],
+    notificacoes, funcionarios, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], conselheiros: [], consultas: [],
     config: {
       iaLigada: true, iaSoCadastrados: false, avisoEmergencia: true, horarioAtivo: true, horario: '08:00–18:00, seg a sex',
       foraHorario: 'Oi! Nossa equipe atende de segunda a sexta, das 8h às 18h. Sua mensagem foi registrada e respondemos assim que possível.',
       boasVindas: 'Oi! Eu sou a Sindi. Como está o prédio hoje?',
       iaPorCondo: { c1: true, c2: true, c3: true, c4: false },
       regras: { prazoDefesa: 15, prazoRegularizar: 7, janela: 365, julga: 'Conselho', escada: ['Orientação', 'Advertência', 'Advertência', 'Multa'] },
-      acompPublicos: false, respostaHoras: 24, correcaoTexto: true, sindicoPrincipal: 'u1',
+      acompPublicos: false, respostaHoras: 24, segundaAprovacao: 5000, correcaoTexto: true, sindicoPrincipal: 'u1',
       catalogo: ['Barulho após as 22h', 'Vaga de garagem ocupada indevidamente', 'Animal em área comum sem guia', 'Lixo fora do horário ou do local', 'Obra fora do horário permitido', 'Dano a área comum', 'Uso indevido do salão de festas'],
       assinatura: true, fuso: 'America/Sao_Paulo', agenda: { 1: ['08:00', '18:00'], 2: ['08:00', '18:00'], 3: ['08:00', '18:00'], 4: ['08:00', '18:00'], 5: ['08:00', '18:00'], 6: ['', ''], 0: ['', ''] },
       arquivarDias: 7, travadaMin: 30, assistGenero: 'Feminino', assistVoce: true, assistDizer: true,

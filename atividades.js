@@ -2,7 +2,7 @@
 const TIPOS = ['Chamado', 'Vistoria', 'Manutenção de conservação', 'Manutenção obrigatória', 'Manutenção corretiva', 'Obra', 'Reportes de condômino'];
 const STATUS = ['Pendente', 'Em andamento', 'Aguardando assembleia', 'Resolvido'];
 const PRIOS = ['Urgente', 'Alta', 'Normal', 'Baixa'];
-const ORIGENS = ['Portal Web', 'WhatsApp', 'App do morador', 'Morador', 'Interno', 'Inventário', 'Checklist'];
+const ORIGENS = ['Portal Web', 'WhatsApp', 'App do morador', 'Morador', 'Interno', 'Inventário', 'Checklist', 'Visita'];
 const PASSO_MESES = { Mensal: 1, Bimestral: 2, Trimestral: 3, Semestral: 6, Anual: 12, 'A cada 2 anos': 24, 'A cada 3 anos': 36, 'A cada 5 anos': 60 };
 const RECORR = ['Não se repete', 'Semanal', ...Object.keys(PASSO_MESES)];
 const corPrio = p => ({ Urgente: 'vermelho', Alta: 'laranja', Normal: 'azul' }[p] || '');
@@ -104,6 +104,11 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Visitas: chegou, conferiu, fotografou, saiu. O relatório fica pronto, com a hora de cada coisa.'],
+  ['dez/2026', 'Conselho: cada conselheiro recebe um link, lê o resumo do mês e dá a opinião sobre orçamentos.'],
+  ['dez/2026', 'Histórico de tudo: quem mudou, quando, e como era antes.'],
+  ['dez/2026', 'Conta de valor alto pede o ok de uma segunda pessoa. Você escolhe o valor em Pagamentos, em Mais.'],
+  ['dez/2026', 'Notificação com a regra do regimento, as fotos, o prazo para corrigir e o mesmo tratamento para todos.'],
   ['dez/2026', 'Meus prédios: quem precisa de você aparece primeiro.'],
   ['dez/2026', 'Vencimentos: AVCB, seguro, mandato, contratos e manutenções na mesma lista, com o comprovante.'],
   ['dez/2026', 'Pedido de morador tem prazo de resposta, próximo passo e mensagem pronta.'],
@@ -385,7 +390,7 @@ rotas.atividade = id => {
   const vinc = itensInv.filter(i => (a.itens || []).includes(i.id));
   const info = (t, v) => `<div><b>${t}</b>${v}</div>`;
   return `<div class="row no-print"><button class="btn sm" data-go="#/atividades">← Atividades</button><span class="spacer"></span>
-    <button class="btn sm" data-act="editarAtiv" data-arg="${a.id}">Editar</button>${menuMais([`<button data-act="compartilharAtiv" data-arg="${a.id}">${a.compartilhada ? 'Parar de compartilhar' : 'Compartilhar com condôminos'}</button>`, `<button data-act="emailForn" data-arg="${a.id}">E-mail ao fornecedor</button>`, `<button data-act="imprimirFicha">Gerar relatório</button>`, `<button data-act="duplicarAtiv" data-arg="${a.id}">Duplicar</button>`, `<button data-act="excluirAtiv" data-arg="${a.id}">Excluir</button>`], 'sm')}</div>
+    <button class="btn sm" data-act="editarAtiv" data-arg="${a.id}">Editar</button>${menuMais([`<button data-act="compartilharAtiv" data-arg="${a.id}">${a.compartilhada ? 'Parar de compartilhar' : 'Compartilhar com condôminos'}</button>`, `<button data-act="emailForn" data-arg="${a.id}">E-mail ao fornecedor</button>`, `<button data-act="imprimirFicha">Gerar relatório</button>`, `<button data-act="duplicarAtiv" data-arg="${a.id}">Duplicar</button>`, botaoHistorico('atividades', a.id), `<button data-act="excluirAtiv" data-arg="${a.id}">Excluir</button>`], 'sm')}</div>
   <div class="mt"><div class="etiqueta">#${a.num} · ${esc(nomeCondo(a.condoId))}</div><h1>${esc(a.assunto)}</h1><div class="row">${tag(a.status, corStatus(a.status))}${atrasada(a) ? tag(`Atrasada, venceu ${faltam(a.prazo)}`, 'vermelho') : aberta(a) && a.prazo ? tag(`Vence ${faltam(a.prazo)}`) : ''}</div></div>
   <div class="grid mt tres-dois ficha-ativ">
     <div>
@@ -399,7 +404,7 @@ rotas.atividade = id => {
         <h3 class="mt">Descrição</h3><p style="white-space:pre-wrap">${esc(a.descricao) || '<span class="muted">Sem descrição.</span>'}</p>
         ${a.solucao ? `<h3>Solução</h3><p>${esc(a.solucao)}</p>` : ''}
       </div>
-      ${cartaoOrigem(a)}
+      ${cartaoOrigem(a)}${cartaoVisita(a)}
       ${a.tipo === 'Vistoria' || a.checklist?.length ? cartaoChecklist(a) : ''}
       <div class="card mt"><h3>Acompanhamentos (${a.acompanhamentos.length})</h3>
         <div class="timeline">${a.acompanhamentos.slice().reverse().map(c => `<div class="it ${c.publico ? '' : 'int'}"><div class="small muted">${fmt(c.data)} · ${esc(nomeUser(c.autor))} · ${c.publico ? 'público' : 'interno'}</div>${esc(c.texto)}</div>`).join('') || '<p class="muted">Nenhum acompanhamento ainda.</p>'}</div>

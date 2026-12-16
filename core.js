@@ -42,7 +42,7 @@ function completarDados() {
 const guardado = { ler: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento local */ } } };
 // com os dados no banco, o navegador guarda só o que é da pessoa
 function guardarLocal() { guardado.gravar(CHAVE, JSON.stringify(typeof soDaPessoa === 'function' ? soDaPessoa() : db)); }
-function salvar() { guardarLocal(); if (typeof sincronizar === 'function') sincronizar(); }
+function salvar() { guardarLocal(); if (typeof sincronizar === 'function') { sincronizar(); anotarHistorico(); } }
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -74,7 +74,7 @@ const nomeCondo = id => condo(id)?.nome || '—';
 const nomeUser = id => db.usuarios.find(u => u.id === id)?.nome || '—';
 const forn = id => db.fornecedores.find(f => f.id === id);
 const nomeForn = id => forn(id)?.nome || '—';
-const doCondo = lista => db.ui.condo ? lista.filter(x => !x.condoId || x.condoId === db.ui.condo) : lista;
+const doCondo = lista => lista.filter(x => !db.ui.condo || !x.condoId || x.condoId === db.ui.condo); // sempre uma lista nova: ordenar na tela não mexe nos dados
 const optCondos = () => db.condominios.map(c => ({ v: c.id, t: c.nome }));
 const optUsers = () => db.usuarios.map(u => ({ v: u.id, t: u.nome }));
 const optForns = () => db.fornecedores.map(f => ({ v: f.id, t: f.nome + ' · ' + f.servicos }));
@@ -164,11 +164,12 @@ function lerCampos(campos, raiz = document) {
   }
   return r;
 }
-function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar' }) {
+// historico: 'parte|id' mostra o caminho para o que já mudou neste registro
+function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar', historico }) {
   abrirModal({
     titulo, largo,
     corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k], valores)}</div>`).join('')}</form>`,
-    rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
+    rodape: `${historico ? `<button class="btn esquerda" data-act="historicoDe" data-arg="${historico}">Histórico</button>` : ''}<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
     aoAbrir: bg => {
       $('form', bg).addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
       $('form', bg).addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); $('#btnSalvar').click(); } });
@@ -243,14 +244,14 @@ document.addEventListener('change', e => {
 
 // [rota, ícone, nome, etiqueta da página]
 const MENU = [
-  ['home', 'sol', 'Início', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['checklists', 'lupa', 'Checklists', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
+  ['home', 'sol', 'Início', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['checklists', 'lupa', 'Checklists', 'O dia a dia'], ['visitas', 'visita', 'Visitas', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
   ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['vencimentos', 'calendario', 'Vencimentos', 'Condomínio'], ['resumo', 'balao', 'Resumo do mês', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
-  ['grp', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
+  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['vencimentos', 'calendario', 'Vencimentos', 'Condomínio'], ['resumo', 'balao', 'Resumo do mês', 'Condomínio'], ['conselho', 'conselho', 'Conselho', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'], ['ferias', 'ferias', 'Controle de férias', 'Condomínio'],
+  ['grp', 'Conta'], ['historico', 'historico', 'Histórico', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
-const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', orcamento: 'orcamentos', condominio: 'condominios' };
+const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };
 
 function render() {
   const partes = (location.hash || '#/home').slice(2).split('/');
@@ -277,6 +278,7 @@ function render() {
     alvo.insertAdjacentHTML('beforebegin', `<div class="etiqueta">${esc(m[3])}</div>`);
   }
   if (nome !== render._ultima) { ct.classList.remove('entra'); void ct.offsetWidth; ct.classList.add('entra'); render._ultima = nome; }
+  faixaVisita(nome);
   document.title = (m ? m[2] + ' · ' : '') + 'Sindi';
   depoisRender.forEach(f => f());
 }

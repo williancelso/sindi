@@ -86,6 +86,29 @@ async function abrirArquivo(d) {
   } catch (e) { aba?.close(); toast('Não consegui abrir o arquivo agora. Tenta de novo?'); }
 }
 
+// ---------- fotos dentro de um registro (checklist, visita e notificação): campos foto_<arquivo>, cada um com o item a que pertence ----------
+const comFotos = id => ativ(id) || visita(id) || db.notificacoes.find(n => n.id === id);
+const doArg = arg => { const i = arg.indexOf('|'); return [comFotos(arg.slice(0, i)), arg.slice(i + 1)]; };
+const fotosDe = (a, item) => Object.keys(a).filter(k => k.startsWith('foto_') && a[k].item === item).map(k => ({ k, ...a[k] }));
+// foto que já faz parte de algo encerrado ou enviado não sai mais
+const fotoLivre = a => 'chegouEm' in a ? !a.saiuEm : 'infracao' in a ? a.situacao === 'Rascunho' : aberta(a);
+function fotografar(id, item, aoFim) {
+  anexar(ref => { const a = comFotos(id); if (!a) return; a['foto_' + ref.arquivoId] = { ...ref, item }; toast('Foto guardada.'); setTimeout(() => aoFim && aoFim()); }, true);
+}
+acoes.ckFoto = arg => { const [a, k] = doArg(arg); fotografar(a.id, k); };
+const fotosHtml = (a, item) => { const F = fotosDe(a, item); return F.length ? `<div class="ck-fotos">${F.map(f => `<button type="button" data-act="verFoto" data-arg="${a.id}|${f.k}" aria-label="Ver a foto"><img data-foto="${esc(f.arquivoId)}" alt=""></button>`).join('')}</div>` : ''; };
+const fotosLidas = {}; // arquivoId -> endereço da imagem, para não buscar de novo a cada desenho da tela
+const lerFoto = id => fotosLidas[id] = fotosLidas[id] || arquivos().ler(id).then(b => b ? URL.createObjectURL(b) : '').catch(() => { delete fotosLidas[id]; return ''; });
+const carregarFotos = (raiz = document) => $$('img[data-foto]', raiz).forEach(async img => { const url = await lerFoto(img.dataset.foto); if (url) img.src = url; else img.parentElement.classList.add('sem-foto'); });
+acoes.verFoto = arg => {
+  const [a, k] = doArg(arg), f = a?.[k]; if (!f) return;
+  if ($('#modal').classList.contains('show')) return; // dentro de um formulário, a miniatura não troca a janela
+  const x = respostas(a).find(r => r.k === f.item);
+  abrirModal({ titulo: `${x ? x.texto : 'Foto'} · ${fmt(f.arquivoEm)}`, largo: true, corpo: `<div class="ck-foto-grande"><img data-foto="${esc(f.arquivoId)}" alt="Foto de ${esc(x?.texto || 'conferência')}"></div>`,
+    rodape: `${fotoLivre(a) ? '<button class="btn" id="ckTirar">Tirar foto da lista</button>' : ''}<button class="btn pri" data-fechar>Fechar</button>`,
+    aoAbrir: bg => { carregarFotos(bg); if ($('#ckTirar')) $('#ckTirar').onclick = () => confirmar('Tirar esta foto? Ela é apagada e não dá para desfazer.', () => { delete a[k]; apagarArquivo(f.arquivoId); }, 'Tirar'); } });
+};
+
 // ---------- ata de eleição: fica em Documentos, e a ficha do prédio puxa de lá ----------
 const TIPO_ATA = 'Ata de eleição';
 // vale o tipo ou um título com "ata" e "eleição". Quem já tem arquivo vem antes, depois o mais novo, depois o do tipo certo

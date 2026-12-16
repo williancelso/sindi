@@ -11,6 +11,7 @@ function situacaoDo(c) {
     [venc.filter(v => v.falta < 0).length, 'vencimento que passou da data', 'vencimentos que passaram da data', 2, '#/vencimentos'],
     [db.pagamentos.filter(p => meu(p) && situPag(p)[0] === 'Vencido').length, 'conta vencida', 'contas vencidas', 2, '#/pagamentos'],
     [ab.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7).length, 'atividade vence em 7 dias', 'atividades vencem em 7 dias', 1, '#/atividades/avencer'],
+    [db.pagamentos.filter(p => meu(p) && esperaAprovacao(p)).length, 'conta esperando a segunda aprovação', 'contas esperando a segunda aprovação', 1, '#/pagamentos'],
     [venc.filter(v => v.falta >= 0).length, 'vencimento chegando', 'vencimentos chegando', 1, '#/vencimentos'],
   ].filter(x => x[0]).map(([n, um, varios, peso, ir]) => ({ n, t: conta(n, um, varios), peso, ir }));
   const urgente = L.filter(x => x.peso === 2).reduce((s, x) => s + x.n, 0), perto = L.filter(x => x.peso === 1).reduce((s, x) => s + x.n, 0);
@@ -25,6 +26,7 @@ rotas.predios = () => {
     <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2>${esc(p.c.nome)}</h2></div>
     <div>${tag(...p.nivel)} <span class="small muted">${conta(p.abertas, 'atividade aberta', 'atividades abertas')}</span></div>
     ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : '<p class="muted">Está tudo em dia por aqui.</p>'}
+    <p class="small muted" style="margin:0">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
     <div class="row pe"><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Início</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
 };
 // abre a tela já mostrando só este prédio
@@ -45,7 +47,8 @@ function resumoDoMes(cid, mes) {
   const pagos = db.pagamentos.filter(p => p.condoId === cid && mesDe(pagoEm(p)) === mes).sort((a, b) => pagoEm(a).localeCompare(pagoEm(b)));
   const devidos = db.pagamentos.filter(p => p.condoId === cid && p.status !== 'Pago' && diasAte(p.vencimento) <= 30).sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   const soma = L => L.reduce((s, p) => s + Number(p.valor || 0), 0);
-  return { cid, mes, ate, fechado: ultimo < hojeIso(), recado: salvo.recado || '', fora, reservadas: feitas.filter(reservado).length + abertas.filter(reservado).length,
+  const visitas = db.visitas.filter(v => v.condoId === cid && v.saiuEm && mesDe(iso(v.chegouEm)) === mes).sort((a, b) => a.chegouEm.localeCompare(b.chegouEm));
+  return { cid, mes, ate, visitas, fechado: ultimo < hojeIso(), recado: salvo.recado || '', fora, reservadas: feitas.filter(reservado).length + abertas.filter(reservado).length,
     nFeitas: feitas.length, nAbertas: abertas.length, feitas: feitas.filter(a => !reservado(a)), abertas: abertas.filter(a => !reservado(a)),
     pedidos: pedidos.length, respondidos: pedidos.filter(a => respostaDe(a).em).length, pagos, totalPago: soma(pagos), porCategoria: contarValor(pagos), devidos, totalDevido: soma(devidos), venc: vencimentos(cid).filter(v => v.falta <= AVISO[v.tipo] && !v.ativ) };
 }
@@ -56,27 +59,31 @@ function partesDoResumo(R) {
   return [
     ['O que foi feito', sem(R.feitas.map(a => ({ id: a.id, t: a.assunto, d: [a.solucao, nomeForn(a.fornecedorId) !== '—' && nomeForn(a.fornecedorId)].filter(Boolean).join(' · '), lado: dia(a.fechamento) }))), 'Nenhuma atividade concluída neste mês.'],
     ['O que está em aberto', sem(R.abertas.map(a => ({ id: a.id, t: a.assunto, d: [a.status, a.proximoPasso && 'próximo passo: ' + a.proximoPasso].filter(Boolean).join(' · '), lado: !a.prazo ? 'sem prazo' : a.prazo < R.ate ? `atrasada desde ${dia(a.prazo)}` : `até ${dia(a.prazo)}`, cor: a.prazo && a.prazo < R.ate ? 'vermelho' : '' }))), 'Nada em aberto.'],
+    ...(R.visitas.length ? [['Visitas ao prédio', sem(R.visitas.map(v => ({ id: v.id, t: `${nomeUser(v.autor)}, ${duracao(v)} no prédio`, d: v.recado, lado: dia(iso(v.chegouEm)) }))), '']] : []),
     ['O que foi pago', sem(R.pagos.map(p => ({ id: p.id, t: p.titulo, d: [nomeForn(p.fornecedorId) !== '—' && nomeForn(p.fornecedorId), p.categoria, p.nf || 'sem nota fiscal'].filter(Boolean).join(' · '), lado: brl(p.valor) }))), 'Nenhum pagamento registrado neste mês.', R.pagos.length ? `Total pago: ${brl(R.totalPago)}${R.porCategoria.length > 1 ? ` (${R.porCategoria.map(([k, v]) => `${k}: ${brl(v)}`).join('; ')})` : ''}` : '', true],
     ['Contas a pagar nos próximos 30 dias', sem(R.devidos.map(p => ({ id: p.id, t: p.titulo, d: `${diasAte(p.vencimento) < 0 ? 'venceu' : 'vence'} em ${fmt(p.vencimento)}`, lado: brl(p.valor), cor: diasAte(p.vencimento) < 0 ? 'vermelho' : '' }))), 'Nenhuma conta para os próximos 30 dias.', R.devidos.length ? `Total a pagar: ${brl(R.totalDevido)}` : '', true],
     ['O que vence a seguir', sem(R.venc.map(v => ({ id: 'v' + v.tipo + v.titulo, t: v.titulo, d: v.tipo, lado: v.falta < 0 ? `venceu ${dia(v.data)}` : fmt(v.data), cor: v.falta < 0 ? 'vermelho' : '' }))), 'Nada perto de vencer.'],
   ];
 }
 const fraseDoResumo = R => `${R.fechado ? 'No mês' : 'Até agora'}, ${juntar([conta(R.nFeitas, 'atividade concluída', 'atividades concluídas'), `${R.nAbertas} em aberto`])}. ${R.pedidos ? `${conta(R.pedidos, 'pedido de morador', 'pedidos de moradores')}, ${R.respondidos === R.pedidos ? 'com resposta' : R.respondidos ? `${R.respondidos} com resposta` : 'ainda sem resposta'}.` : 'Nenhum pedido novo de morador.'} ${R.totalPago ? `Pagamentos de ${brl(R.totalPago)}.` : ''}`.trim();
+const numerosDoResumo = R => [[String(R.nFeitas), 'feitas'], [String(R.nAbertas), 'em aberto'], [`${R.respondidos} de ${R.pedidos}`, 'pedidos com resposta'], [brl(R.totalPago), 'pagos no mês']];
+const rodapeDoResumo = R => { const c = condo(R.cid); return [avisoReservado(R), `Feito em ${fmt(hojeIso())}${c.sindico ? ' por ' + c.sindico : ''}, com o que está registrado na Sindi. Não substitui o balancete da administradora.`].filter(Boolean).join(' '); };
 const avisoReservado = R => R.reservadas ? `${conta(R.reservadas, 'assunto', 'assuntos')} de convivência entre vizinhos ${R.reservadas === 1 ? 'entra' : 'entram'} só na conta, para não expor ninguém.` : '';
 
 rotas.resumo = (cid, mes) => {
   const c = condo(cid) || condo(db.ui.condo) || db.condominios[0]; if (!c) return '<h1>Resumo do mês</h1><p class="sub">Cadastre um condomínio para começar.</p>';
   const atual = mesDe(hojeIso()); mes = /^\d{4}-\d{2}$/.test(mes || '') && mes <= atual ? mes : atual;
-  const R = resumoDoMes(c.id, mes), ir = n => `#/resumo/${c.id}/${mesDe(somaMeses(mes + '-01', n))}`, num = (v, t) => `<div class="card"><b>${v}</b><div class="muted">${t}</div></div>`;
+  const R = resumoDoMes(c.id, mes), ir = n => `#/resumo/${c.id}/${mesDe(somaMeses(mes + '-01', n))}`, mandado = consulta(`r_${c.id}_${mes}`);
   return `<div class="row no-print mb"><select data-chg="resumoDe" aria-label="Condomínio" style="width:auto;max-width:100%">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
     <div class="nq"><button class="btn sm" data-go="${ir(-1)}" aria-label="Mês anterior">${ic('voltar', 16)}</button> <button class="btn sm" data-go="${ir(1)}" aria-label="Próximo mês" ${mes === atual ? 'disabled' : ''}>${ic('avancar', 16)}</button></div><span class="spacer"></span>
-    <button class="btn" data-act="copiarResumo" data-arg="${c.id}|${mes}">Copiar em texto</button><button class="btn pri" data-act="imprimirResumo">Imprimir ou salvar em PDF</button></div>
+    <button class="btn" data-act="copiarResumo" data-arg="${c.id}|${mes}">Copiar em texto</button><button class="btn" data-act="imprimirResumo">Imprimir ou salvar em PDF</button><button class="btn pri" data-act="mandarResumo" data-arg="${c.id}|${mes}">Mandar ao conselho</button></div>
+  ${mandado ? `<p class="small muted no-print">Mandado ao conselho em ${fmt(iso(mandado.criadoEm))}: ${placar(mandado).texto}. <button class="link" data-act="verConsulta" data-arg="${mandado.id}">Ver</button></p>` : ''}
   <article class="resumo"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(c.nome)}</div><h1>${nomeMes(mes).replace(/^./, x => x.toUpperCase())}</h1></div></div>
     <p class="sub">${fraseDoResumo(R)}</p>
-    <div class="grid g4 numeros mb">${num(R.nFeitas, 'feitas')}${num(R.nAbertas, 'em aberto')}${num(`${R.respondidos} de ${R.pedidos}`, 'pedidos com resposta')}${num(brl(R.totalPago), 'pagos no mês')}</div>
+    <div class="grid g4 numeros mb">${numerosDoResumo(R).map(([v, t]) => `<div class="card"><b>${v}</b><div class="muted">${t}</div></div>`).join('')}</div>
     <div class="card mb ${R.recado ? '' : 'no-print'}"><h3>Recado do síndico</h3>${R.recado ? `<p style="white-space:pre-wrap;margin:0">${esc(R.recado)}</p>` : '<p class="muted" style="margin:0">Quer dizer alguma coisa ao conselho? Aparece aqui, no começo do resumo.</p>'}<button class="link no-print" data-act="recadoResumo" data-arg="${c.id}|${mes}">${R.recado ? 'Mudar o recado' : 'Escrever um recado'}</button></div>
     ${partesDoResumo(R).map(([t, L, vazio, pe, fixa]) => `<section class="card mb parte"><h3>${t}</h3>${L.length ? L.map(x => `<div class="fileira row"><div><b>${esc(x.t)}</b>${x.d ? `<div class="small muted">${esc(x.d)}</div>` : ''}</div><span class="${x.cor ? 'tag ' + x.cor : 'nq'}">${esc(x.lado)}</span>${fixa ? '' : `<button class="btn icone no-print" data-act="tirarDoResumo" data-arg="${c.id}|${mes}|${esc(x.id)}" aria-label="Tirar do resumo: ${esc(x.t)}" title="Tirar do resumo">${ic('fechar', 16)}</button>`}</div>`).join('') : `<p class="muted" style="margin:0">${vazio}</p>`}${pe ? `<p class="total">${pe}</p>` : ''}</section>`).join('')}
-    <p class="small muted">${[avisoReservado(R), `Feito em ${fmt(hojeIso())}${c.sindico ? ' por ' + esc(c.sindico) : ''}, com o que está registrado na Sindi. Não substitui o balancete da administradora.`].filter(Boolean).join(' ')}</p>
+    <p class="small muted">${esc(rodapeDoResumo(R))}</p>
     ${R.fora.length ? `<button class="link no-print" data-act="voltarAoResumo" data-arg="${c.id}|${mes}">Trazer de volta ${conta(R.fora.length, 'linha que você tirou', 'linhas que você tirou')}</button>` : ''}</article>`;
 };
 acoes.resumoDe = (_, el) => { location.hash = `#/resumo/${el.value}/${location.hash.split('/')[3] || ''}`; };
