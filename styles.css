@@ -30,7 +30,9 @@ h2{font-size:20px;font-weight:700;margin:0 0 12px}
 h3{font-size:15.5px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .titulo-calmo{font-size:28px;font-weight:400;letter-spacing:-.3px;line-height:1.25;margin:4px 0 10px}
 .etiqueta{font-size:11px;text-transform:uppercase;letter-spacing:.28em;color:var(--telhado);font-weight:700;margin:0 0 8px}
-.sub{font-family:"Lora",Georgia,serif;font-style:italic;color:var(--salvia);font-size:17px;margin:0 0 28px;line-height:1.5}
+.sub{font-family:"Lora",Georgia,serif;font-style:italic;color:var(--texto);font-size:17px;margin:0 0 28px;line-height:1.5}
+.content>.row+.etiqueta{margin-top:22px}
+.etiqueta+.row.mt{margin-top:0}
 .mao{font-family:"Caveat","Bradley Hand",cursive;color:var(--telhado);font-size:24px}
 .muted{color:var(--suave)}
 .small{font-size:13px}
@@ -49,7 +51,7 @@ kbd{font-family:inherit;font-size:11.5px;font-weight:700;color:var(--telhado);ba
 .side{background:var(--nuvem);border-right:1px solid var(--linha);display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
 .brand{padding:26px 26px 14px}
 .brand img{height:40px;display:block}
-.lema{font-family:"Lora",Georgia,serif;font-style:italic;color:var(--salvia);font-size:14px;margin:auto 0 0;padding:20px 28px 26px}
+.lema{font-family:"Lora",Georgia,serif;font-style:italic;color:var(--texto);font-size:14px;margin:auto 0 0;padding:20px 28px 26px}
 .nav{padding:4px 14px 10px}
 .nav a{display:flex;align-items:center;gap:12px;color:var(--texto);text-decoration:none;padding:7px 12px;border-radius:14px;margin:1px 0;font-weight:600;transition:background .2s}
 .nav a .ic{opacity:.92;transition:transform .25s var(--anda)}
@@ -98,6 +100,14 @@ kbd{font-family:inherit;font-size:11.5px;font-weight:700;color:var(--telhado);ba
 .btn.danger:hover{background:var(--pessego-t);border-color:var(--pessego)}
 .btn.sm{min-height:30px;padding:4px 12px;font-size:13px}
 .btn.on{background:var(--ceu-t);border-color:var(--ceu)}
+/* "Mais": os botões menos usados, guardados */
+.mais{position:relative}
+.mais summary{list-style:none}
+.mais summary::-webkit-details-marker{display:none}
+.mais[open] summary{background:var(--ceu-t);border-color:var(--ceu)}
+.mais-lista{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:230px;padding:8px;background:var(--papel);border:1px solid var(--linha);border-radius:18px;box-shadow:var(--sombra-flutua);display:grid}
+.mais-lista button{border:0;background:none;text-align:left;padding:9px 12px;min-height:40px;border-radius:12px;font-weight:600;cursor:pointer}
+.mais-lista button:hover{background:var(--telhado-t)}
 .btn.icone{width:38px;min-height:38px;padding:0;border-color:transparent;background:transparent;color:var(--telhado)}
 .btn.icone:hover{background:var(--telhado-t)}
 .btn.pri.icone{background:var(--salvia);color:var(--nuvem)}
@@ -127,6 +137,13 @@ label.f small,.opcoes small{display:block;margin-top:5px;font-size:12.5px}
 .opc:hover span{border-color:var(--telhado)}
 .opc input:checked+span{background:var(--salvia);border-color:var(--salvia);color:var(--nuvem)}
 .opc input:focus-visible+span{outline:3px solid var(--ceu);outline-offset:2px}
+.falta input,.falta select,.falta textarea{border-color:var(--pessego);box-shadow:0 0 0 4px var(--pessego-t)}
+/* filtros: o mais usado à vista, o resto atrás do botão "Filtros" */
+.filtros select{width:auto}
+.filtros #busca{width:260px}
+.filtros label input[type=date]{display:inline-block;width:auto;margin-left:6px;color:var(--texto)}
+.filtros:not(.aberto) .extra{display:none}
+.modos{display:flex;gap:6px;flex-wrap:wrap}
 .chk{display:flex;gap:8px;align-items:center;width:auto;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--salvia)}
 input[type=checkbox],input[type=radio]{accent-color:var(--salvia);width:auto}
@@ -146,15 +163,20 @@ input[type=checkbox],input[type=radio]{accent-color:var(--salvia);width:auto}
 .kpi .ic{width:42px;height:42px}
 .kpi .n{font-size:30px;font-weight:400;line-height:1.05;letter-spacing:-.5px}
 .kpi .muted{font-size:13.5px}
+.card.abre{cursor:pointer;transition:border-color .2s}
+.card.abre:hover{border-color:var(--ceu)}
 .kpi.atencao{background:var(--pessego-claro);border-color:var(--pessego)}
 
 table{width:100%;border-collapse:collapse;background:var(--papel)}
-th{font-size:10.5px;text-transform:uppercase;letter-spacing:.2em;color:var(--telhado);text-align:left;font-weight:700;padding:14px 16px;border-bottom:1px solid var(--linha);white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--telhado);text-align:left;font-weight:700;padding:14px 16px;border-bottom:1px solid var(--linha);white-space:nowrap}
 td{padding:13px 16px;border-bottom:1px solid var(--linha);vertical-align:middle}
 tr:last-child td{border-bottom:0}
 tr.click{cursor:pointer;transition:background .15s}
 tr.click:hover td{background:var(--nuvem)}
 .tablewrap{border:1px solid var(--linha);border-radius:var(--raio);overflow:auto;background:var(--papel)}
+.tablewrap td select{max-width:170px}
+.nq{white-space:nowrap}
+.busca-tabela{max-width:340px;border-radius:999px;display:block}
 .empty{padding:40px 20px;text-align:center;color:var(--suave)}
 .vazio{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px;color:var(--suave);text-align:center}
 .vazio img{height:84px}
@@ -174,7 +196,12 @@ tr.click:hover td{background:var(--nuvem)}
 .kcard .t{font-weight:800;margin:4px 0}
 
 /* calendário */
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--linha);border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}
+.semana{grid-template-columns:repeat(var(--dias),minmax(0,1fr));gap:10px}
+.semana .card{min-height:260px;padding:14px 12px}
+.semana .kcard{padding:10px;font-size:14px;overflow-wrap:break-word}
+.semana .kcard .t{hyphens:auto;hyphenate-limit-chars:12 5 5}
+.semana .tag{white-space:normal}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--linha);border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}
 .cal .h{background:var(--nuvem);padding:8px;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--telhado);font-weight:700;text-align:center}
 .cal .d{background:var(--papel);min-height:104px;padding:8px;font-size:12px}
 .cal .d.fora{background:var(--nuvem);color:#a9b6c8}
@@ -191,7 +218,8 @@ tr.click:hover td{background:var(--nuvem)}
 .modal header{display:flex;align-items:center;gap:10px;padding:20px 22px 16px 28px;border-bottom:1px solid var(--linha)}
 .modal header h2{margin:0;flex:1;font-size:20px;font-weight:600}
 .modal .body{padding:24px 28px}
-.modal footer{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:16px 28px;border-top:1px solid var(--linha);flex-wrap:wrap}
+/* os botões de salvar ficam sempre à vista, mesmo em formulário comprido */
+.modal footer{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:16px 28px;border-top:1px solid var(--linha);flex-wrap:wrap;position:sticky;bottom:0;background:var(--nuvem);border-radius:0 0 28px 28px}
 @keyframes aparece{from{opacity:0}to{opacity:1}}
 @keyframes sobe{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
 .menu-lista a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;color:var(--texto);text-decoration:none;font-weight:600}
@@ -324,7 +352,7 @@ form:has([name="tipoGas"]):not(:has([name="servico"][value="Gás de cozinha"]:ch
 .fala .msg{margin:6px 0}
 
 /* WhatsApp */
-.wa{display:grid;grid-template-columns:210px 310px 1fr;height:calc(100vh - 260px);min-height:520px;border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden;background:var(--papel)}
+.wa{display:grid;grid-template-columns:210px 310px 1fr;height:calc(100vh - 350px);min-height:460px;border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden;background:var(--papel)}
 .wa .filas{background:var(--nuvem);border-right:1px solid var(--linha);overflow:auto;padding:10px}
 .wa .filas button{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:none;padding:8px 10px;border-radius:12px;cursor:pointer;text-align:left;font-weight:600}
 .wa .filas button:hover{background:var(--telhado-t)}
@@ -334,12 +362,19 @@ form:has([name="tipoGas"]):not(:has([name="servico"][value="Gás de cozinha"]:ch
 .wa .conv.on,.wa .conv:hover{background:var(--nuvem)}
 .wa .chat{display:flex;flex-direction:column;background:var(--nuvem);min-width:0}
 .wa .msgs{flex:1;overflow:auto;padding:18px}
-.wa .comp{display:flex;gap:8px;padding:12px;background:var(--papel);border-top:1px solid var(--linha);align-items:center}
+.wa #waTexto{flex:1 1 200px}
+.wa .comp{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:var(--papel);border-top:1px solid var(--linha);align-items:center}
+.wa .chat-topo{padding:10px 14px;background:var(--papel);border-bottom:1px solid var(--linha)}
+/* com a conversa aberta, o botão da Sindi ficaria em cima do Enviar */
+body:has(.wa.com-conversa) .fab{display:none}
 .ponto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--salvia);vertical-align:middle}
 
 /* a Sindi (assistente) */
 .fab{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;gap:10px;height:60px;padding:6px 18px 6px 6px;border-radius:22px;border:1px solid var(--linha);background:var(--papel);cursor:pointer;z-index:40;box-shadow:var(--sombra-flutua);font-weight:800;color:var(--texto);transition:transform .25s var(--anda)}
 .fab:hover{transform:translateY(-3px)}
+/* com o nome só no Início; nas outras telas fica pequeno, para não cobrir o conteúdo */
+body:not([data-rota=home]) .fab{padding:6px;border-radius:20px}
+body:not([data-rota=home]) .fab-txt{display:none}
 .fab img{width:48px;height:48px;display:block;border-radius:16px}
 body.sindi-aberta .fab{display:none}
 .sindi-painel{position:fixed;top:0;right:0;width:420px;max-width:100%;height:100vh;background:var(--nuvem);border-left:1px solid var(--linha);display:none;flex-direction:column;z-index:45;box-shadow:var(--sombra-flutua)}
@@ -365,7 +400,8 @@ body.sindi-aberta .fab{display:none}
 .step>.btn{align-self:center;flex:none}
 .step .bola{width:30px;height:30px;border-radius:50%;border:2px solid var(--linha-forte);display:grid;place-items:center;font-weight:800;flex:none}
 .step.feito .bola{background:var(--salvia);border-color:var(--salvia);color:var(--nuvem)}
-.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);display:flex;align-items:center;gap:10px;background:var(--salvia);color:var(--nuvem);padding:8px 18px 8px 8px;border-radius:999px;font-weight:700;z-index:80;opacity:0;transition:opacity .25s,transform .3s var(--anda);pointer-events:none;box-shadow:var(--sombra-flutua);max-width:calc(100vw - 32px)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);display:flex;align-items:center;gap:10px;background:var(--salvia);color:var(--nuvem);padding:8px 18px 8px 8px;border-radius:999px;font-weight:700;z-index:80;opacity:0;transition:opacity .25s,transform .3s var(--anda);pointer-events:none;box-shadow:var(--sombra-flutua);width:max-content;max-width:calc(100vw - 32px)}
+.modal-bg.show~.toast{bottom:auto;top:24px}
 .toast img{width:30px;height:30px;border-radius:10px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
@@ -398,6 +434,9 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 #abrindo{position:fixed;inset:0;z-index:90;background:var(--nuvem);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--suave);font-weight:700}
 #abrindo img{height:120px;animation:pulo 1.6s infinite ease-in-out}
 .condo-menu{display:none;padding:0 26px 10px}
+#soCondo{display:none}
+.sindi-nova{height:120px}
+.cotacoes{width:220px}
 .condo-menu select{border-radius:999px}
 .ceu{position:relative;background:var(--ceu-t);border-radius:var(--raio);padding:22px 26px;overflow:hidden}
 
@@ -410,8 +449,8 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 }
 @media (max-width:980px){
   .app{grid-template-columns:1fr}
-  .side{position:fixed;left:0;top:0;bottom:0;width:286px;z-index:60;transform:translateX(-102%);transition:transform .3s var(--anda);box-shadow:var(--sombra-flutua)}
-  body.menu-aberto .side{transform:none}
+  .side{position:fixed;left:0;top:0;bottom:0;width:286px;z-index:60;transform:translateX(-102%);transition:transform .3s var(--anda)}
+  body.menu-aberto .side{transform:none;box-shadow:var(--sombra-flutua)}
   body.menu-aberto .veu{display:block;position:fixed;inset:0;background:rgba(46,58,79,.3);z-index:55}
   .so-celular{display:inline-flex!important}
   .top{padding:12px 18px;gap:10px}
@@ -419,7 +458,7 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sel-condo select{width:232px}
   .avatar-btn .nome{display:none}
-  .wa{grid-template-columns:1fr;height:auto}
+  .wa{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:0}
   .wa .filas{display:flex;overflow-x:auto;gap:4px;border-right:0;border-bottom:1px solid var(--linha)}
   .wa .filas button{width:auto;white-space:nowrap;gap:8px}
   .wa .lista{max-height:320px;border-right:0;border-bottom:1px solid var(--linha)}
@@ -428,6 +467,46 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .ficha-indice{top:-24px;z-index:5;background:var(--nuvem);padding:10px 0;margin:0 -18px;padding-inline:18px}
   .ficha-indice .partes{display:flex;overflow-x:auto;scrollbar-width:none}
   .ficha-partes>.card{scroll-margin-top:110px}
+  /* dedo precisa de alvo maior que o mouse; letra de 16 px evita o zoom do iPhone ao tocar no campo */
+  .btn,.btn.sm{min-height:42px}
+  .btn.icone{width:42px}
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px;min-height:44px}
+  .link{padding:9px 0}
+  body.descendo .fab:not(:focus-visible){transform:translateY(120px)}
+  /* filtros fechados no celular: só a busca e o botão */
+  .filtros:not(.aberto) .extra-cel,.filtros .spacer{display:none}
+  .filtros #busca{flex:1;width:auto;min-width:0;order:-2}
+  .filtros .abre-filtros{order:-1}
+  .filtros .extra-cel:is(select){flex:1 1 40%}
+  .modos{width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .modos .btn{flex:1 0 auto;padding-inline:10px}
+  .semana{grid-template-columns:1fr}
+  .semana .card{min-height:0}
+  /* atividade: finalizar e mudar o status vêm primeiro */
+  .ficha-ativ>div{display:contents}
+  .ficha-ativ .acao-principal{order:-1}
+  .ficha-ativ .card.mt{margin-top:0}
+  .ficha-ativ .acao-principal .card{margin-top:12px}
+  /* conversas: ou a lista, ou a conversa aberta */
+  .wa:not(.com-conversa) .chat,.wa.com-conversa .filas,.wa.com-conversa .lista{display:none}
+  .wa .lista{max-height:none;border-bottom:0}
+  .wa.com-conversa{grid-template-rows:1fr;height:calc(100dvh - 116px);min-height:420px}
+  .content:has(.wa.com-conversa){padding-bottom:16px}
+  .content:has(.wa.com-conversa)>:not(.wa){display:none}
+}
+/* em tela estreita a tabela vira lista de cartões (no papel continua tabela) */
+@media screen and (max-width:1180px){
+  .tablewrap table,.tablewrap tbody,.tablewrap tr,.tablewrap td{display:block}
+  .tablewrap thead{display:none}
+  .tablewrap tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 16px;padding:16px 18px;border-bottom:1px solid var(--linha)}
+  .tablewrap tr[hidden]{display:none}
+  .tablewrap tr:last-child{border-bottom:0}
+  .tablewrap td{padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+  .tablewrap td:not(.nome):not([data-col=""])::before{content:attr(data-col);display:block;font-size:12.5px;color:var(--suave)}
+  .tablewrap td.nome{order:-1;font-size:16px}
+  .tablewrap td.nome,.tablewrap td.longo,.tablewrap td[data-col=""]{grid-column:1/-1}
+  .tablewrap td[data-col=""]:empty{display:none}
+  .tablewrap td select{width:100%!important;max-width:none}
 }
 @media (max-width:640px){
   body{font-size:15.5px}
@@ -441,6 +520,7 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .fab .fab-txt{display:none}
   .modal-bg{padding:0}
   .modal{margin-top:auto;border-radius:28px 28px 0 0;width:100%}
+  .btn{white-space:normal;line-height:1.3}
   .bv{flex-direction:column;text-align:center;gap:14px}
   .bv-sindi{height:150px}
   .kanban{grid-template-columns:repeat(4,82vw)}
@@ -448,6 +528,27 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .sindi-painel{width:100%}
   .tabs{flex-wrap:nowrap;overflow-x:auto}
   .condo-menu{display:block}
+  #soCondo:not(:empty){display:flex;align-items:center;gap:12px;padding:6px 18px;background:var(--ceu-t);font-size:14px}
+  #soCondo span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+  .card{padding:18px}
+  /* título em cima, botões logo abaixo */
+  .row:has(h1){margin-bottom:18px}
+  .row:has(h1)>.spacer{display:none}
+  .row:has(h1) .sub{margin-bottom:4px}
+  .filtros .extra label{flex:1 0 100%}
+  .filtros .extra label input[type=date]{display:block;width:100%;margin:4px 0 0}
+  .sindi-nova{height:84px}
+  .cotacoes{width:100%}
+  .numeros{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .busca-tabela{max-width:none}
+  /* o mês vira agenda: só os dias que têm alguma coisa */
+  .cal{display:block;background:none;border:0}
+  .cal .h,.cal .d.fora,.cal .d:not(:has(.ev)){display:none}
+  .cal .d{min-height:0;border:1px solid var(--linha);border-radius:var(--raio-m);padding:12px 14px;margin-bottom:10px;font-size:14.5px}
+  .cal .num{font-weight:800}
+  .cal .num::after{content:" · " attr(data-sem);font-weight:400}
+  .cal .ev{white-space:normal;padding:9px 12px;border-radius:12px}
+  .cal:not(:has(.d:not(.fora) .ev))::before{content:"Nada neste mês com esses filtros.";color:var(--suave)}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .kpis .kpi{flex-direction:column;align-items:flex-start;gap:8px;padding:16px}
   .kpis .kpi .ic{width:32px;height:32px}

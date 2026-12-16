@@ -58,6 +58,8 @@ const somaDias = (s, n) => { const x = dataDe(s); x.setDate(x.getDate() + n); re
 const somaMeses = (s, n) => { const x = dataDe(s); x.setMonth(x.getMonth() + n); return iso(x); };
 const somaDiasUteis = (s, n) => { const x = dataDe(s); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return iso(x); };
 const diasAte = s => s ? Math.round((dataDe(s) - hoje()) / 86400000) : null;
+// a data dita do jeito que a gente fala: "há 2 dias", "hoje", "em 5 dias"
+const faltam = s => { const d = diasAte(s); return d === 0 ? 'hoje' : d === 1 ? 'amanhã' : d === -1 ? 'ontem' : d < 0 ? `há ${-d} dias` : `em ${d} dias`; };
 const fmt = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const ajusteFimDeSemana = s => { // sábado vai para sexta, domingo para segunda; se a sexta já passou, vai para segunda
@@ -82,6 +84,8 @@ const grupoDe = (nome, onde = 'atividades') => db.categorias[onde].find(c => c.n
 // correção leve de texto (Preferências › correção pela Sindi)
 const corrigir = t => !db.config.correcaoTexto ? t : (t = t.trim().replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/\bvc\b/gi, 'você').replace(/\bq\b/gi, 'que').replace(/\btb\b/gi, 'também'), t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : t);
 
+// os botões menos usados ficam guardados em "Mais"
+const menuMais = (botoes, tam = '') => `<details class="mais"><summary class="btn ${tam}">Mais ${ic('abaixo', 14)}</summary><div class="mais-lista">${botoes.join('')}</div></details>`;
 function tag(txt, cor = '') { return `<span class="tag ${cor}">${esc(txt)}</span>`; }
 // aviso curto no rodapé; com { desfazer }, mostra o botão para voltar atrás
 function toast(msg, { desfazer } = {}) {
@@ -90,7 +94,7 @@ function toast(msg, { desfazer } = {}) {
   t.classList.add('show'); clearTimeout(t._h);
   if (desfazer) { t.style.pointerEvents = 'auto'; $('#btnDesfazer').onclick = () => { desfazer(); salvar(); render(); t.classList.remove('show'); }; }
   else t.style.pointerEvents = 'none';
-  t._h = setTimeout(() => t.classList.remove('show'), desfazer ? 6000 : 2800);
+  t._h = setTimeout(() => t.classList.remove('show'), desfazer ? 6000 : Math.max(2800, msg.length * 60)); // texto maior fica mais tempo
 }
 function baixar(nome, conteudo, tipo = 'text/plain') {
   // hospedada no Claude, a página não baixa arquivos sozinha: pede ao Claude, que confirma com a pessoa
@@ -119,12 +123,16 @@ function abrirModal({ titulo, corpo, rodape, largo, aoAbrir }) {
     <div class="body">${corpo}</div>${rodape !== undefined ? `<footer>${rodape}</footer>` : ''}</div>`;
   bg.setAttribute('aria-labelledby', 'modalTitulo');
   bg.classList.add('show');
-  bg.onclick = e => { if (e.target === bg || e.target.closest('[data-fechar]')) fecharModal(); };
+  modalMexido = false;
+  bg.oninput = e => { if (e.target.matches('textarea,input:not([type=checkbox]):not([type=radio])')) modalMexido = true; };
+  bg.onclick = e => { if (e.target === bg) return fecharSeVazio(); if (e.target.closest('[data-fechar]')) fecharModal(); };
   aoAbrir && aoAbrir(bg);
   // o foco vai para o primeiro campo; sem campo, para o botão principal
   setTimeout(() => { const f = $('.modal .body input:not([type=checkbox]):not([type=radio]):not([type=color]), .modal .body select, .modal .body textarea', bg) || $('.modal footer .pri, .modal footer .ok', bg); f && f.focus(); }, 30);
 }
-let modalVoltaFoco = null;
+let modalVoltaFoco = null, modalMexido = false;
+// tocar fora ou apertar Esc não joga fora o que a pessoa já escreveu
+function fecharSeVazio() { if (modalMexido) return toast('Você já começou a escrever aqui. Salve ou feche no X.'); fecharModal(); }
 function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('show')) return; bg.classList.remove('show'); bg.innerHTML = ''; modalVoltaFoco && modalVoltaFoco.focus && document.contains(modalVoltaFoco) && modalVoltaFoco.focus(); }
 
 const opcoes = o => (typeof o === 'function' ? o() : o).map(x => typeof x === 'object' ? x : { v: x, t: x });
@@ -162,11 +170,16 @@ function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar
     corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k], valores)}</div>`).join('')}</form>`,
     rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
     aoAbrir: bg => {
+      $('form', bg).addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
       $('form', bg).addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); $('#btnSalvar').click(); } });
       $('#btnSalvar').onclick = () => {
         const d = lerCampos(campos, bg);
         const falta = campos.filter(f => f.obrig && !d[f.k]);
-        if (falta.length) return toast('Falta só: ' + falta.map(f => f.rotulo).join(', '));
+        if (falta.length) {
+          const campos = falta.map(f => $(`[name="${f.k}"]`, bg)).filter(Boolean);
+          campos.forEach(x => x.closest('.f')?.classList.add('falta')); campos[0]?.focus();
+          return toast('Falta só: ' + falta.map(f => f.rotulo).join(', '));
+        }
         if (aoSalvar(d) === false) return;
         salvar(); fecharModal(); render();
       };
@@ -178,10 +191,26 @@ function confirmar(texto, aoSim, rotuloSim = 'Confirmar') {
     aoAbrir: () => { $('#btnSim').onclick = () => { aoSim(); salvar(); fecharModal(); render(); }; } });
 }
 
-function tabela(cols, linhas, { attrs, vazio = 'Nada por aqui ainda.' } = {}) {
+// no celular cada linha vira um cartão: a coluna em negrito é o título e as outras levam o nome da coluna
+const textoDe = html => html.replace(/<[^>]+>/g, '').trim();
+const buscaTabela = {}; // o que a pessoa procurou em cada lista
+function tabela(cols, linhas, { attrs, vazio = 'Nada por aqui ainda.', busca } = {}) {
   if (!linhas.length) return `<div class="tablewrap"><div class="vazio" style="padding:36px 20px"><img src="img/sindi-padrao.png" alt="">${vazio}</div></div>`;
-  return `<div class="tablewrap"><table><thead><tr>${cols.map(c => `<th>${c.t}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr ${attrs ? 'class="click" tabindex="0" ' + attrs(l) : ''}>${cols.map(c => `<td>${c.f(l)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const nome = cols.findIndex(c => String(c.f(linhas[0])).includes('<b>'));
+  const celula = (c, i, l) => { const h = String(c.f(l)); return `<td ${i === nome ? 'class="nome"' : h.includes('<select') || textoDe(h).length < 34 ? '' : 'class="longo"'} data-col="${esc(c.t)}">${h}</td>`; };
+  // lista comprida ganha um campo para achar rápido
+  const procurar = busca && linhas.length > 8;
+  if (procurar) depois(() => filtrarTabela(busca));
+  return `${procurar ? `<input type="search" class="busca-tabela mb" data-busca="${esc(busca)}" placeholder="Procurar ${esc(busca)}" aria-label="Procurar ${esc(busca)}" value="${esc(buscaTabela[busca] || '')}">` : ''}<div class="tablewrap"><table><thead><tr>${cols.map(c => `<th>${c.t}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr ${attrs ? 'class="click" tabindex="0" ' + attrs(l) : ''}>${cols.map((c, i) => celula(c, i, l)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
+function filtrarTabela(qual) {
+  const campo = $(`[data-busca="${qual}"]`); if (!campo) return;
+  const q = semAcento(buscaTabela[qual] = campo.value.trim()), T = campo.nextElementSibling; let achou = 0;
+  for (const tr of $$('tbody tr', T)) { tr.hidden = !semAcento(tr.textContent).includes(q); if (!tr.hidden) achou++; }
+  $('.nada', T)?.remove();
+  if (!achou) T.insertAdjacentHTML('beforeend', '<p class="empty nada">Não achei nada com isso. Tenta outra palavra?</p>');
+}
+document.addEventListener('input', e => { if (e.target.dataset.busca) filtrarTabela(e.target.dataset.busca); });
 function abas(lista, atual, acao) {
   return `<div class="tabs">${lista.map(a => { const [k, t] = Array.isArray(a) ? a : [a, a]; return `<button class="${k === atual ? 'on' : ''}" data-act="${acao}" data-arg="${esc(k)}">${esc(t)}</button>`; }).join('')}</div>`;
 }
@@ -200,6 +229,7 @@ const depois = fn => depoisRender.push(fn);
 acoes.maisUma = (_, b) => { const novo = b.previousElementSibling.cloneNode(); novo.value = ''; b.before(novo); novo.focus(); };
 
 document.addEventListener('click', e => {
+  $$('details.mais[open]').forEach(d => { if (!e.target.closest('summary') || !d.contains(e.target)) d.open = false; });
   const a = e.target.closest('[data-act]');
   if (a && acoes[a.dataset.act]) { e.preventDefault(); acoes[a.dataset.act](a.dataset.arg, a, e); return; }
   if (e.target.closest('select,input,textarea,label')) return;
@@ -232,6 +262,9 @@ function render() {
   for (const s of ['#selCondo', '#selCondoM']) $(s).innerHTML = opCondos + '<option value="+novo">+ Cadastrar condomínio</option>';
   const nu = nomeUser(db.ui.userId);
   $('#usuario').innerHTML = `<button class="avatar-btn" data-act="menuUsuario" aria-label="Menu de ${esc(nu)}"><span class="avatar">${esc(nu.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span class="nome">${esc(nu.split(' ')[0])}</span>${ic('abaixo', 16)}</button>`;
+  document.body.dataset.rota = nome;
+  // no celular o condomínio escolhido fica no menu: aqui a pessoa vê que está olhando um só
+  $('#soCondo').innerHTML = db.ui.condo ? `<span>Só ${esc(nomeCondo(db.ui.condo))}</span><button class="link" data-act="verTodos">Ver todos</button>` : '';
   depoisRender = [];
   const fn = rotas[nome] || rotas.home;
   const ct = $('#content');
@@ -247,6 +280,7 @@ function render() {
   document.title = (m ? m[2] + ' · ' : '') + 'Sindi';
   depoisRender.forEach(f => f());
 }
+acoes.verTodos = () => { db.ui.condo = ''; salvar(); render(); };
 acoes.trocarCondo = (_, el) => { if (el.value === '+novo') { el.value = db.ui.condo; return acoes.novoCondo(); } db.ui.condo = el.value; salvar(); render(); };
 acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted" style="margin-top:0">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
   <div class="menu-lista"><a href="#/conta" data-fechar>${ic('chaves', 22)}<span>Minha conta</span></a><a href="#" data-act="atalhos">${ic('teclado', 20)}<span>Atalhos do teclado</span></a><a href="#" data-act="boasVindas">${ic('sol', 22)}<span>Rever as boas-vindas</span></a></div>

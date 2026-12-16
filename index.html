@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@1,400;1,500&family=Caveat:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=02636e1dbd">
+  <link rel="stylesheet" href="styles.css?v=d35b271353">
 </head>
 <body>
   <a class="pular" href="#content">Ir para o conteúdo</a>
@@ -29,6 +29,7 @@
         <label class="sel-condo"><span class="vis-oculto">Condomínio</span><select id="selCondo" data-chg="trocarCondo"></select></label>
         <span id="usuario"></span>
       </header>
+      <div id="soCondo"></div>
       <main class="content" id="content" tabindex="-1"></main>
     </div>
   </div>
@@ -51,20 +52,20 @@
   <div class="paleta-bg" id="paleta" role="dialog" aria-modal="true" aria-label="Busca"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="icones.js?v=02636e1dbd"></script>
-  <script src="seed.js?v=02636e1dbd"></script>
-  <script src="core.js?v=02636e1dbd"></script>
-  <script src="atividades.js?v=02636e1dbd"></script>
-  <script src="whatsapp.js?v=02636e1dbd"></script>
-  <script src="modulos.js?v=02636e1dbd"></script>
-  <script src="condominio.js?v=02636e1dbd"></script>
-  <script src="arquivos.js?v=02636e1dbd"></script>
-  <script src="checklists.js?v=02636e1dbd"></script>
-  <script src="experiencia.js?v=02636e1dbd"></script>
-  <script src="config.js?v=02636e1dbd"></script>
+  <script src="icones.js?v=d35b271353"></script>
+  <script src="seed.js?v=d35b271353"></script>
+  <script src="core.js?v=d35b271353"></script>
+  <script src="atividades.js?v=d35b271353"></script>
+  <script src="whatsapp.js?v=d35b271353"></script>
+  <script src="modulos.js?v=d35b271353"></script>
+  <script src="condominio.js?v=d35b271353"></script>
+  <script src="arquivos.js?v=d35b271353"></script>
+  <script src="checklists.js?v=d35b271353"></script>
+  <script src="experiencia.js?v=d35b271353"></script>
+  <script src="config.js?v=d35b271353"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-  <script src="nuvem.js?v=02636e1dbd"></script>
-  <script src="atualizacao.js?v=02636e1dbd"></script>
+  <script src="nuvem.js?v=d35b271353"></script>
+  <script src="atualizacao.js?v=d35b271353"></script>
   <script>
     carregar();
     window.addEventListener('hashchange', () => { if (location.hash.startsWith('#espaco=')) return location.reload(); if (fechado()) return; fecharModal(); render(); document.getElementById('content').scrollTop = 0; });

@@ -74,7 +74,7 @@ rotas.home = () => {
   return `<div class="ola">
     <div><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1><p class="sub" style="margin-bottom:0">Como está o prédio hoje?</p>
       <div class="fala-sindi"><img class="av" src="img/sindi-icone.png" alt="" style="width:36px;height:36px;border-radius:11px"><div class="msg ia">${resumo}</div></div>
-      <div class="atalhos-rapidos"><a class="btn pri" href="#/nova">${ic('mais', 18)} Cadastrar atividade</a><button class="btn" data-act="sindi">Fala com a Sindi</button><button class="btn" data-act="busca">${ic('busca', 17)} Buscar</button></div></div>
+      <div class="atalhos-rapidos"><a class="btn pri" href="#/nova">${ic('mais', 18)} Cadastrar atividade</a><button class="btn" data-act="sindi">Fala com a Sindi</button></div></div>
     <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio, com sol e nuvens">
   </div>
   ${passos}
@@ -102,10 +102,11 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Telas mais leves: filtros e botões menos usados ficam guardados, e tudo cabe no celular.'],
+  ['dez/2026', 'Se você começou a escrever, tocar fora da janela não apaga mais nada.'],
   ['dez/2026', 'Conversas com filas novas: prestes a encerrar, encerradas por inatividade e vistoria.'],
   ['dez/2026', 'Atividades recorrentes: edite só uma ocorrência ou a série inteira.'],
   ['dez/2026', 'Relatórios em Word e Excel, com modelos prontos e os seus salvos.'],
-  ['dez/2026', 'Categorias em dois níveis, editáveis em Minha conta.'],
 ];
 
 // ================= DASHBOARD =================
@@ -113,12 +114,12 @@ rotas.dashboard = () => {
   const L = doCondo(db.atividades);
   const res = L.filter(a => a.status === 'Resolvido');
   const dentro = res.filter(a => a.fechamento && a.prazo && a.fechamento <= a.prazo).length;
-  const n = (v, t) => `<div class="card"><div class="n" style="font-size:26px;font-weight:700">${v}</div><div class="muted">${t}</div></div>`;
+  const n = (v, t, ir) => `<div class="card ${ir ? 'abre' : ''}" ${ir ? `data-go="${ir}" role="link" tabindex="0"` : ''}><div class="n" style="font-size:26px;font-weight:700">${v}</div><div class="muted">${t}</div></div>`;
   return `<h1>Painel</h1><p class="sub">Indicadores de atividades e manutenções${db.ui.condo ? ' · ' + esc(nomeCondo(db.ui.condo)) : ''}.</p>
-  <div class="grid g4">${n(L.length, 'Atividades')}${n(res.length, 'Concluídas')}${n(dentro, 'Feitas dentro do prazo')}${n(res.length - dentro, 'Feitas fora do prazo')}
-  ${n(tmr(L) + ' dias', 'Tempo médio para resolver')}${n(L.filter(atrasada).length, 'Atrasadas')}${n(L.filter(a => a.status === 'Em andamento').length, 'Em andamento')}${n(L.filter(a => a.status === 'Aguardando assembleia').length, 'Aguardando assembleia')}</div>
+  <div class="grid g4 numeros">${n(L.length, 'Atividades', '#/atividades/')}${n(res.length, 'Concluídas')}${n(dentro, 'Feitas dentro do prazo')}${n(res.length - dentro, 'Feitas fora do prazo')}
+  ${n(tmr(L) + ' dias', 'Tempo médio para resolver', '#/estatisticas')}${n(L.filter(atrasada).length, 'Atrasadas', '#/atividades/atrasadas')}${n(L.filter(a => a.status === 'Em andamento').length, 'Em andamento', '#/atividades/andamento')}${n(L.filter(a => a.status === 'Aguardando assembleia').length, 'Aguardando assembleia', '#/atividades/assembleia')}</div>
   <div class="grid g2 mt">
-    <div class="card"><h3>Distribuição por grupo</h3><p class="small muted">Clique num grupo para ver as categorias dele.</p>${contar(L, a => grupoDe(a.categoria)).map(([g, v]) => `<div class="hbar" style="cursor:pointer" data-act="dashGrupo" data-arg="${esc(g)}"><span>${dashGrupo === g ? '▾ ' : ''}${esc(g)}</span><div class="bar"><i style="width:${v / L.length * 100}%"></i></div><b>${v}</b></div>${dashGrupo === g ? `<div style="margin:0 0 8px 16px">${barras(contar(L.filter(a => grupoDe(a.categoria) === g), a => a.categoria))}</div>` : ''}`).join('') || '<p class="muted">Sem dados.</p>'}</div>
+    <div class="card"><h3>Distribuição por grupo</h3><p class="small muted">Clique num grupo para ver as categorias dele.</p>${contar(L, a => grupoDe(a.categoria)).map(([g, v]) => `<div class="hbar" style="cursor:pointer" role="button" tabindex="0" aria-expanded="${dashGrupo === g}" data-act="dashGrupo" data-arg="${esc(g)}"><span>${dashGrupo === g ? '▾ ' : ''}${esc(g)}</span><div class="bar"><i style="width:${v / L.length * 100}%"></i></div><b>${v}</b></div>${dashGrupo === g ? `<div style="margin:0 0 8px 16px">${barras(contar(L.filter(a => grupoDe(a.categoria) === g), a => a.categoria))}</div>` : ''}`).join('') || '<p class="muted">Sem dados.</p>'}</div>
     <div class="card"><h3>Por tipo</h3>${barras(contar(L, a => a.tipo))}</div>
     <div class="card"><h3>Por prioridade</h3>${barras(PRIOS.map(p => [p, L.filter(a => a.prioridade === p).length]))}</div>
     <div class="card"><h3>Por origem</h3>${barras(contar(L, a => a.origem))}</div>
@@ -154,32 +155,32 @@ rotas.atividades = (preset) => {
   const L = filtrarAtividades();
   const base = filtrarAtividades(true);
   const v = db.ui.viewAtiv;
-  const vis = [['lista', 'Lista'], ['prioridade', 'Por prioridade'], ['calendario', 'Calendário'], ['kanban', 'Kanban']];
+  const usados = [fa.status !== 'Abertas', fa.preset, fa.de || fa.ate, fa.tipo !== 'Todas'].filter(Boolean).length;
+  const vis = [['lista', 'Lista'], ['prioridade', 'Prioridade'], ['calendario', 'Calendário'], ['kanban', 'Kanban']];
   let corpo = '';
   if (v === 'lista') corpo = tabela([
     { t: 'Nº', f: a => '#' + a.num },
     { t: 'Atividade', f: a => `<b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${tag(a.tipo)}</div>` },
     { t: 'Prioridade', f: a => tag(a.prioridade, corPrio(a.prioridade)) },
-    { t: 'Prazo', f: a => a.prazo ? `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>` : '<span class="muted">sem prazo</span>' },
-    { t: 'Status', f: a => `<select data-chg="statusLinha" data-arg="${a.id}" style="width:auto">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` },
-    { t: 'Responsável', f: a => `<select data-chg="respLinha" data-arg="${a.id}" style="width:auto"><option value="">—</option>${db.usuarios.map(u => `<option value="${u.id}" ${u.id === a.responsavel ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>` },
+    { t: 'Prazo', f: a => a.prazo ? `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>${aberta(a) ? `<div class="small muted">${faltam(a.prazo)}</div>` : ''}` : '<span class="muted">sem prazo</span>' },
+    { t: 'Status', f: a => `<select data-chg="statusLinha" data-arg="${a.id}" style="width:auto" aria-label="Status da #${a.num}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` },
+    { t: 'Responsável', f: a => `<select data-chg="respLinha" data-arg="${a.id}" style="width:auto" aria-label="Responsável pela #${a.num}"><option value="">—</option>${db.usuarios.map(u => `<option value="${u.id}" ${u.id === a.responsavel ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>` },
   ], L, { attrs: a => `data-go="#/atividade/${a.id}"`, vazio: 'Nenhuma atividade com esses filtros.' });
   if (v === 'prioridade') corpo = `<div class="kanban">${PRIOS.map(p => colunaCards(p, L.filter(a => a.prioridade === p), false)).join('')}</div>`;
   if (v === 'kanban') { corpo = `<div class="kanban">${STATUS.map(s => colunaCards(s, (fa.status === 'Abertas' && s === 'Resolvido' ? doCondo(db.atividades).filter(a => a.status === 'Resolvido' && (fa.tipo === 'Todas' || a.tipo === fa.tipo)) : L).filter(a => a.status === s), true)).join('')}</div>`; depois(ligarKanban); }
   if (v === 'calendario') corpo = calendario(L);
   return `<div class="row mb"><div><h1>Atividades</h1><p class="sub">Chamados, manutenções, obras e vistorias num lugar só.</p></div><span class="spacer"></span>
-    <button class="btn" data-act="manualAtiv">Ver manual</button><button class="btn" data-act="relatorioAtiv">Relatórios</button>
-    <button class="btn" data-go="#/estatisticas">Estatísticas</button><button class="btn" data-act="lixeira">Lixeira (${db.lixeira.length})</button>
-    <button class="btn pri" data-go="#/nova">+ Cadastrar</button></div>
-  <div class="card mb">
-    <div class="row mb"><input id="busca" placeholder="Pesquisar por assunto, nº ou categoria" value="${esc(fa.busca)}" style="max-width:320px">
-      <select data-chg="faStatus" style="width:auto">${['Abertas', 'Todas', ...STATUS].map(s => `<option ${s === fa.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
-      <select data-chg="faPreset" style="width:auto"><option value="">Qualquer prazo</option>${Object.entries(PRESETS).map(([k, t]) => `<option value="${k}" ${k === fa.preset ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <span class="small muted">Prazo de</span><input type="date" data-chg="faDe" value="${fa.de}" style="width:auto"><span class="small muted">até</span><input type="date" data-chg="faAte" value="${fa.ate}" style="width:auto">
-      <select data-chg="usarFiltro" style="width:auto"><option value="">Filtros salvos…</option>${db.config.filtrosSalvos.map((f, i) => `<option value="${i}">${esc(f.nome)}</option>`).join('')}</select><button class="btn sm" data-act="salvarFiltro">Salvar filtro</button>
-      <span class="spacer"></span>${vis.map(([k, t]) => `<button class="btn sm ${k === v ? 'on' : ''}" data-act="viewAtiv" data-arg="${k}">${t}</button>`).join('')}</div>
-    <div class="row small"><span class="muted">FILTRAR POR TIPO:</span>${['Todas', ...TIPOS].map(t => `<button class="btn sm ${t === fa.tipo ? 'on' : ''}" data-act="faTipo" data-arg="${t}">${t} <b>${t === 'Todas' ? base.length : base.filter(a => a.tipo === t).length}</b></button>`).join('')}</div>
-  </div>${corpo}`;
+    <button class="btn pri" data-go="#/nova">+ Cadastrar</button>${menuMais([`<button data-act="relatorioAtiv">Relatórios</button>`, `<button data-go="#/estatisticas">Estatísticas</button>`, `<button data-act="lixeira">Lixeira (${db.lixeira.length})</button>`, `<button data-act="manualAtiv">Ver manual</button>`])}</div>
+  <div class="card mb filtros ${fa.mais ? 'aberto' : ''}">
+    <div class="row"><input id="busca" type="search" placeholder="Assunto, nº ou categoria" aria-label="Pesquisar atividades" value="${esc(fa.busca)}">
+      <select class="extra-cel" data-chg="faStatus" aria-label="Status">${['Abertas', 'Todas', ...STATUS].map(s => `<option ${s === fa.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <select class="extra-cel" data-chg="faPreset" aria-label="Prazo"><option value="">Qualquer prazo</option>${Object.entries(PRESETS).map(([k, t]) => `<option value="${k}" ${k === fa.preset ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <button class="btn abre-filtros ${fa.mais ? 'on' : ''}" data-act="faMais" aria-expanded="${!!fa.mais}">Filtros${usados ? ` <b>${usados}</b>` : ''}</button></div>
+    <div class="row mt extra"><label class="small muted">Prazo de <input type="date" data-chg="faDe" value="${fa.de}"></label><label class="small muted">até <input type="date" data-chg="faAte" value="${fa.ate}"></label>
+      ${db.config.filtrosSalvos.length ? `<select data-chg="usarFiltro" aria-label="Filtros salvos"><option value="">Filtros salvos…</option>${db.config.filtrosSalvos.map((f, i) => `<option value="${i}">${esc(f.nome)}</option>`).join('')}</select>` : ''}<button class="btn sm" data-act="salvarFiltro">Salvar este filtro</button>${usados ? '<button class="link" data-act="faLimpar">Limpar filtros</button>' : ''}</div>
+    <div class="row small mt extra-cel tipos" role="group" aria-label="Tipo de atividade">${['Todas', ...TIPOS].map(t => `<button class="btn sm ${t === fa.tipo ? 'on' : ''}" data-act="faTipo" data-arg="${t}">${t} <b>${t === 'Todas' ? base.length : base.filter(a => a.tipo === t).length}</b></button>`).join('')}</div>
+  </div>
+  <div class="row mb"><span class="small muted" role="status">${L.length} ${L.length === 1 ? 'atividade' : 'atividades'}</span><span class="spacer"></span><div class="modos" role="group" aria-label="Jeito de ver">${vis.map(([k, t]) => `<button class="btn sm ${k === v ? 'on' : ''}" aria-pressed="${k === v}" data-act="viewAtiv" data-arg="${k}">${t}</button>`).join('')}</div></div>${corpo}`;
 };
 function colunaCards(titulo, itens, arrastar) {
   return `<div class="col" data-col="${titulo}"><h3><span>${titulo}</span>${tag(itens.length)}</h3>${itens.map(a => `
@@ -221,7 +222,7 @@ function calendario(L) {
     const evs = eventosDoPeriodo(L, dataDe(somaDias(ini, n)));
     const dias = [...Array(n)].map((_, i) => somaDias(ini, i));
     return `<div class="row mb"><button class="btn sm" data-act="mes" data-arg="-1" aria-label="Anterior">${ic('voltar', 16)}</button><b style="min-width:200px;text-align:center">${fa.cal === 'dia' ? dataDe(ini).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Semana de ' + fmt(ini) + ' a ' + fmt(dias[6])}</b><button class="btn sm" data-act="mes" data-arg="1" aria-label="Próximo">${ic('avancar', 16)}</button><button class="btn sm" data-act="mes" data-arg="0">Hoje</button>${modos}</div>
-      <div class="grid" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${dias.map(s => `<div class="card" style="min-height:260px;${s === hojeIso() ? 'border-color:var(--ceu)' : ''}"><b>${dataDe(s).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' })}</b>
+      <div class="grid semana" style="--dias:${n}">${dias.map(s => `<div class="card" ${s === hojeIso() ? 'style="border-color:var(--ceu)"' : ''}><b>${dataDe(s).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' })}</b>
         ${(evs[s] || []).map(({ a, prev }) => `<div class="kcard ${prev ? 'muted' : ''}" style="margin-top:8px;${prev ? 'border-style:dashed' : ''}" data-go="#/atividade/${a.id}"><div class="small">${prev ? 'prevista · ' : ''}${tag(a.tipo)}</div><div class="t">${esc(a.assunto)}</div><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(nomeUser(a.responsavel))}</div></div>`).join('') || '<p class="small muted">Nada agendado.</p>'}</div>`).join('')}</div>`;
   }
   const base = hoje(); base.setDate(1); base.setMonth(base.getMonth() + fa.mes);
@@ -234,9 +235,9 @@ function calendario(L) {
     for (const p of previstas(a, iso(fimMes))) add(p, `<span class="ev prev" data-go="#/atividade/${a.id}" title="Prevista: ${esc(a.assunto)}">${ic('repetir', 12)} ${esc(a.assunto)}</span>`);
   }
   const dias = []; const d = new Date(ini);
-  for (let i = 0; i < 42; i++) { const s = iso(d); dias.push(`<div class="d ${d.getMonth() !== base.getMonth() ? 'fora' : ''} ${s === hojeIso() ? 'hoje' : ''}"><span class="num">${d.getDate()}</span>${(evs[s] || []).join('')}</div>`); d.setDate(d.getDate() + 1); }
+  for (let i = 0; i < 42; i++) { const s = iso(d); dias.push(`<div class="d ${d.getMonth() !== base.getMonth() ? 'fora' : ''} ${s === hojeIso() ? 'hoje' : ''}"><span class="num" data-sem="${DIAS_SEMANA[d.getDay()]}">${d.getDate()}</span>${(evs[s] || []).join('')}</div>`); d.setDate(d.getDate() + 1); }
   return `<div class="row mb"><button class="btn sm" data-act="mes" data-arg="-1" aria-label="Anterior">${ic('voltar', 16)}</button><b style="min-width:160px;text-align:center">${base.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="btn sm" data-act="mes" data-arg="1" aria-label="Próximo">${ic('avancar', 16)}</button><button class="btn sm" data-act="mes" data-arg="0">Hoje</button>
-    <span class="small muted">Tracejado = ocorrência futura prevista de uma atividade recorrente.</span>${modos}</div>
+    <span class="small muted">Tracejado: ainda vai se repetir.</span>${modos}</div>
     <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(x => `<div class="h">${x}</div>`).join('')}${dias.join('')}</div>`;
 }
 acoes.mes = n => { const passo = { mes: 1, semana: 7, dia: 1 }[fa.cal]; if (fa.cal === 'mes') fa.mes = n === '0' ? 0 : fa.mes + Number(n); else fa.dia = n === '0' ? hojeIso() : somaDias(fa.dia || hojeIso(), Number(n) * passo); render(); };
@@ -246,6 +247,8 @@ acoes.faAte = (_, el) => { fa.ate = el.value; render(); };
 acoes.salvarFiltro = () => formulario({ titulo: 'Salvar este filtro', campos: [{ k: 'nome', rotulo: 'Nome do filtro', obrig: true, dica: 'Ex.: Urgentes do Jardim' }], aoSalvar: d => { db.config.filtrosSalvos.push({ nome: d.nome, f: { tipo: fa.tipo, busca: fa.busca, status: fa.status, preset: fa.preset, de: fa.de, ate: fa.ate } }); toast('Filtro salvo.'); } });
 acoes.usarFiltro = (_, el) => { const f = db.config.filtrosSalvos[el.value]; if (!f) return; Object.assign(fa, f.f); location.hash = '#/atividades/' + (fa.preset || ''); render(); };
 acoes.viewAtiv = v => { db.ui.viewAtiv = v; salvar(); render(); };
+acoes.faMais = () => { fa.mais = !fa.mais; render(); };
+acoes.faLimpar = () => { Object.assign(fa, { tipo: 'Todas', busca: '', status: 'Abertas', preset: '', de: '', ate: '' }); if (location.hash === '#/atividades/') render(); else location.hash = '#/atividades/'; };
 acoes.faTipo = t => { fa.tipo = t; render(); };
 acoes.faStatus = (_, el) => { fa.status = el.value; render(); };
 acoes.faPreset = (_, el) => { location.hash = '#/atividades/' + el.value; };
@@ -315,11 +318,11 @@ rotas.nova = () => {
   const pre = db.ui.textoNova || ''; const preCondo = db.ui.condoNova || db.ui.condo || '';
   return `<div class="row"><button class="btn sm" data-go="#/atividades">← Voltar</button></div>
   <div style="max-width:680px;margin:20px auto;text-align:center">
-    <img src="img/sindi-pensando.png" alt="Sindi pensando" style="height:120px"><h1>O que aconteceu no prédio?</h1>
+    <img src="img/sindi-pensando.png" alt="Sindi pensando" class="sindi-nova"><h1>O que aconteceu no prédio?</h1>
     <p class="sub">Conta em poucas palavras ou fala. A Sindi anota, sugere prazo e fornecedor, e você confere antes de salvar.</p>
     <div class="card" style="text-align:left">
       <label class="f"><span>Condomínio</span><select id="novaCondo"><option value="">Deixe a Sindi descobrir pelo texto</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === preCondo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
-      <textarea id="novaTexto" placeholder="Ex.: O elevador do bloco A está parando entre andares, urgente.">${esc(pre)}</textarea>
+      <textarea id="novaTexto" aria-label="O que aconteceu no prédio" placeholder="Ex.: O elevador do bloco A está parando entre andares, urgente.">${esc(pre)}</textarea>
       <div class="row mt"><button class="btn" data-act="ditar" data-arg="novaTexto">Falar</button>
       <label class="btn">Anexar foto<input type="file" accept="image/*" id="novaFoto" hidden></label><span id="fotoNome" class="small muted"></span>
       <span class="spacer"></span><button class="btn ia" data-act="gerarAtiv">Pode deixar comigo</button></div>
@@ -377,19 +380,16 @@ rotas.atividade = id => {
   const vinc = itensInv.filter(i => (a.itens || []).includes(i.id));
   const info = (t, v) => `<div><b>${t}</b>${v}</div>`;
   return `<div class="row no-print"><button class="btn sm" data-go="#/atividades">← Atividades</button><span class="spacer"></span>
-    <button class="btn sm" data-act="editarAtiv" data-arg="${a.id}">Editar</button><button class="btn sm" data-act="duplicarAtiv" data-arg="${a.id}">Duplicar</button>
-    <button class="btn sm" data-act="compartilharAtiv" data-arg="${a.id}">${a.compartilhada ? 'Parar de compartilhar' : 'Compartilhar com condôminos'}</button>
-    <button class="btn sm" data-act="emailForn" data-arg="${a.id}">E-mail ao fornecedor</button><button class="btn sm" data-act="imprimirFicha">Gerar relatório</button>
-    <button class="btn sm danger" data-act="excluirAtiv" data-arg="${a.id}">Excluir</button></div>
-  <div class="row mt"><h1 style="margin:0">${esc(nomeCondo(a.condoId))} · #${a.num} · ${esc(a.assunto)}</h1>${tag(a.status, corStatus(a.status))}${atrasada(a) ? tag('Atrasada', 'vermelho') : ''}</div>
-  <div class="grid mt tres-dois">
+    <button class="btn sm" data-act="editarAtiv" data-arg="${a.id}">Editar</button>${menuMais([`<button data-act="compartilharAtiv" data-arg="${a.id}">${a.compartilhada ? 'Parar de compartilhar' : 'Compartilhar com condôminos'}</button>`, `<button data-act="emailForn" data-arg="${a.id}">E-mail ao fornecedor</button>`, `<button data-act="imprimirFicha">Gerar relatório</button>`, `<button data-act="duplicarAtiv" data-arg="${a.id}">Duplicar</button>`, `<button data-act="excluirAtiv" data-arg="${a.id}">Excluir</button>`], 'sm')}</div>
+  <div class="mt"><div class="etiqueta">#${a.num} · ${esc(nomeCondo(a.condoId))}</div><h1>${esc(a.assunto)}</h1><div class="row">${tag(a.status, corStatus(a.status))}${atrasada(a) ? tag(`Atrasada, venceu ${faltam(a.prazo)}`, 'vermelho') : aberta(a) && a.prazo ? tag(`Vence ${faltam(a.prazo)}`) : ''}</div></div>
+  <div class="grid mt tres-dois ficha-ativ">
     <div>
       <div class="card">
         <div class="row mb">${tag(a.tipo)}${tag(a.prioridade, corPrio(a.prioridade))}${a.compartilhada ? tag('Compartilhada com condôminos', 'verde') : ''}</div>
         <div class="info">${info('Categoria', esc(a.categoria || '—'))}${info('Origem', esc(a.origem))}${info('Responsável', esc(nomeUser(a.responsavel)))}
           ${info('Fornecedor', esc(nomeForn(a.fornecedorId)))}${info('Aberta em', fmt(a.abertura))}${info('Prazo', `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>`)}
           ${info('Repetição', checklist(a.checklistId) ? esc(quandoRepete(checklist(a.checklistId))) : esc(a.recorrencia) + (a.serieId ? ' · série' : ''))}${info('Concluída em', fmt(a.fechamento))}${info('Anexos', (a.anexos || []).map(esc).join(', ') || '—')}
-          ${info('Grupo', esc(grupoDe(a.categoria)))}${info('Solicitante', a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)} · unidade ${esc(a.morador.unidade)}` : 'Morador <a href="#" data-act="vincularMorador" data-arg="' + a.id + '">vincular</a>') : 'Equipe')}${info('Compartilhada', a.compartilhada ? 'Sim, com os condôminos' : 'Não')}</div>
+          ${info('Grupo', esc(grupoDe(a.categoria)))}${info('Solicitante', a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)} · unidade ${esc(a.morador.unidade)}` : 'Morador <a href="#" data-act="vincularMorador" data-arg="' + a.id + '">vincular</a>') : 'Equipe')}${info('Compartilhada', a.compartilhada ? 'Sim, com os condôminos' : `Não <a href="#" data-act="compartilharAtiv" data-arg="${a.id}">compartilhar</a>`)}</div>
         <h3 class="mt">Descrição</h3><p style="white-space:pre-wrap">${esc(a.descricao) || '<span class="muted">Sem descrição.</span>'}</p>
         ${a.solucao ? `<h3>Solução</h3><p>${esc(a.solucao)}</p>` : ''}
       </div>
@@ -397,22 +397,22 @@ rotas.atividade = id => {
       ${a.tipo === 'Vistoria' || a.checklist?.length ? cartaoChecklist(a) : ''}
       <div class="card mt"><h3>Acompanhamentos (${a.acompanhamentos.length})</h3>
         <div class="timeline">${a.acompanhamentos.slice().reverse().map(c => `<div class="it ${c.publico ? '' : 'int'}"><div class="small muted">${fmt(c.data)} · ${esc(nomeUser(c.autor))} · ${c.publico ? 'público' : 'interno'}</div>${esc(c.texto)}</div>`).join('') || '<p class="muted">Nenhum acompanhamento ainda.</p>'}</div>
-        <textarea id="novoAcomp" placeholder="Escreva um acompanhamento…" class="mt"></textarea>
+        <textarea id="novoAcomp" aria-label="Novo acompanhamento" placeholder="Escreva um acompanhamento…" class="mt"></textarea>
         <div class="row mt"><label class="chk"><input type="checkbox" id="acompPub" ${db.config.acompPublicos ? 'checked' : ''}> Visível para os condôminos</label><span class="spacer"></span><button class="btn pri" data-act="addAcomp" data-arg="${a.id}">Adicionar acompanhamento</button></div>
       </div>
     </div>
     <div>
-      ${a.status === 'Resolvido' ? `<button class="btn" style="width:100%" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok" style="width:100%;padding:11px" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}
-      <div class="card mt"><label class="f"><span>Status</span><select data-chg="statusLinha" data-arg="${a.id}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+      <div class="acao-principal">${a.status === 'Resolvido' ? `<button class="btn" style="width:100%" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok" style="width:100%;padding:11px" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}
+      <div class="card mt"><label class="f"><span>Status</span><select data-chg="statusLinha" data-arg="${a.id}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div></div>
       <div class="card mt"><div class="row"><h3 style="flex:1">Orçamentos</h3><button class="btn sm ia" data-act="novoOrcDeAtiv" data-arg="${a.id}">+ Criar orçamento</button></div>
         ${orcs.map(o => `<div class="row" style="padding:6px 0;cursor:pointer" data-go="#/orcamento/${o.id}"><span style="flex:1">#${o.num} ${esc(o.titulo)}</span>${tag(o.status, o.status === 'Aprovado' ? 'verde' : 'laranja')}</div>`).join('') || '<p class="muted small">Nenhum orçamento.</p>'}</div>
       <div class="card mt"><h3>Seguidores</h3><p class="small muted">Quem segue recebe os avisos desta atividade.</p>
         <div class="row">${(a.seguidores || []).map(u => `<span class="tag azul">${esc(nomeUser(u))} <a href="#" data-act="deixarSeguir" data-arg="${a.id}|${u}">×</a></span>`).join('') || '<span class="small muted">Ninguém segue ainda.</span>'}</div>
-        <select data-chg="seguir" data-arg="${a.id}" class="mt"><option value="">+ Adicionar seguidor…</option>${db.usuarios.filter(u => !(a.seguidores || []).includes(u.id)).map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select>
+        <select data-chg="seguir" data-arg="${a.id}" class="mt" aria-label="Adicionar seguidor"><option value="">+ Adicionar seguidor…</option>${db.usuarios.filter(u => !(a.seguidores || []).includes(u.id)).map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select>
         ${a.solicitante === 'Morador' ? `<button class="btn sm mt" data-act="vincularMorador" data-arg="${a.id}">${a.morador ? 'Trocar morador' : 'Vincular morador'}</button>` : ''}</div>
       ${a.checklistId ? '' : `<div class="card mt"><h3>Itens do inventário</h3>
         ${vinc.map(i => `<div class="row small" style="padding:4px 0"><span style="flex:1">${esc(i.nome)} · ${esc(i.local || '')}</span><button class="btn sm" data-act="desvincItem" data-arg="${a.id}|${i.id}">×</button></div>`).join('') || '<p class="muted small">Nenhum item vinculado.</p>'}
-        ${itensInv.length ? `<select data-chg="vincItem" data-arg="${a.id}" class="mt"><option value="">+ Vincular item…</option>${itensInv.filter(i => !vinc.includes(i)).map(i => `<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select>` : '<p class="small muted">Este condomínio ainda não tem inventário.</p>'}</div>`}
+        ${itensInv.length ? `<select data-chg="vincItem" data-arg="${a.id}" class="mt" aria-label="Vincular item do inventário"><option value="">+ Vincular item…</option>${itensInv.filter(i => !vinc.includes(i)).map(i => `<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select>` : '<p class="small muted">Este condomínio ainda não tem inventário.</p>'}</div>`}
     </div>
   </div>`;
 };
@@ -450,8 +450,8 @@ acoes.desvincItem = arg => { const [id, item] = arg.split('|'); const a = ativ(i
 acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><div style="flex:1"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>' });
 acoes.restaurar = i => { const [l] = db.lixeira.splice(Number(i), 1); db.atividades.unshift(l.item); salvar(); fecharModal(); render(); toast('Pode deixar. Restaurei com anexos e acompanhamentos.'); };
 acoes.manualAtiv = () => abrirModal({ titulo: 'Manual do módulo de Atividades', largo: true, corpo: `
-  <p>Chamados, manutenções, obras e vistorias vivem num lugar só. A barra <b>Filtrar por tipo</b> recorta a lista com um clique.</p>
-  <h3>As quatro visões</h3><ul><li><b>Lista:</b> troque status e responsável direto na linha.</li><li><b>Por prioridade:</b> do urgente ao baixo.</li><li><b>Calendário:</b> por mês, semana ou dia; as recorrentes já aparecem previstas (tracejado).</li><li><b>Kanban:</b> arraste o cartão entre as colunas para mudar o status.</li></ul>
+  <p>Chamados, manutenções, obras e vistorias vivem num lugar só. Os botões de tipo recortam a lista com um clique. Em <b>Filtros</b> ficam as datas e os filtros salvos.</p>
+  <h3>As quatro visões</h3><ul><li><b>Lista:</b> troque status e responsável direto na linha.</li><li><b>Prioridade:</b> do urgente ao baixo.</li><li><b>Calendário:</b> por mês, semana ou dia; as recorrentes já aparecem previstas (tracejado).</li><li><b>Kanban:</b> arraste o cartão entre as colunas para mudar o status.</li></ul>
   <h3>Cadastro com a Sindi</h3><p>Descreva ou fale o problema. A Sindi sugere tipo, categoria, prioridade, prazo e fornecedor, e você revisa. Escreva "resolver em 3 dias" para definir o prazo.</p>
   <h3>Regras de agenda</h3><ul><li>Prazo no sábado vai para sexta; no domingo, para segunda. Os <a href="#/checklists" data-fechar>checklists</a> são a exceção: ficam no dia escolhido.</li><li>Ao finalizar uma atividade recorrente, a próxima ocorrência é criada sozinha. Ao editar, você escolhe se muda só esta ocorrência ou a série inteira.</li></ul>
   <h3>Mensagens automáticas</h3><p>Criar, atribuir, finalizar e reabrir atividades dispara os gatilhos ligados em <a href="#/gatilhos">Mensagens automáticas</a>.</p>` });

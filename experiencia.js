@@ -17,6 +17,12 @@ function iconesFixos() {
 acoes.abrirMenu = () => document.body.classList.add('menu-aberto');
 acoes.fecharMenu = () => document.body.classList.remove('menu-aberto');
 window.addEventListener('hashchange', acoes.fecharMenu);
+// no celular, o botão da Sindi sai da frente enquanto a pessoa desce a tela e volta quando ela sobe
+let alturaAntes = 0;
+$('#content').addEventListener('scroll', e => {
+  const y = e.target.scrollTop; if (Math.abs(y - alturaAntes) < 12) return;
+  document.body.classList.toggle('descendo', y > alturaAntes && y > 60); alturaAntes = y;
+}, { passive: true });
 
 // ---------- busca rápida (⌘K ou /) ----------
 const busca = { q: '', i: 0, itens: [] };
@@ -79,7 +85,8 @@ document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#paleta').classList.contains('show') ? fecharBusca() : acoes.busca(); return; }
   if (e.key === 'Escape') {
     if ($('#paleta').classList.contains('show')) return fecharBusca();
-    if ($('#modal').classList.contains('show')) return fecharModal();
+    if ($('#modal').classList.contains('show')) return fecharSeVazio();
+    const aberto = $('details.mais[open]'); if (aberto) { aberto.open = false; return $('summary', aberto).focus(); }
     if (document.body.classList.contains('menu-aberto')) return acoes.fecharMenu();
     if ($('#sindiPainel').classList.contains('show')) return acoes.sindiFechar();
     return;
