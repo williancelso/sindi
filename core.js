@@ -22,6 +22,13 @@ function completarDados() {
     for (const k of Object.keys(ex)) if (c[k] === undefined) c[k] = ex[k];
     if (!c.slug) c.slug = linkLivre(c.nome, c.id);
     if (!c.fluxoMorador) c.fluxoMorador = 'Aprovação';
+    // o contato solto da administradora virou o SAC, e dois serviços mudaram de nome (15/12/2026)
+    if ((c.admContato || c.admEmail) && !(c.setores || []).some(s => s.id === 'sac')) {
+      const telefone = (String(c.admContato || '').match(/[(+\d][\d\s().-]{6,}\d/) || [''])[0];
+      c.setores = [...(c.setores || []), { id: 'sac', cargo: 'SAC', nome: String(c.admContato || '').replace(telefone, '').replace(/^[\s·,;:|-]+|[\s·,;:|-]+$/g, ''), telefone, email: c.admEmail || '', acesso: ehPublico(c, 'administracao') ? 'Público' : 'Interno' }];
+    }
+    delete c.admContato; delete c.admEmail;
+    for (const p of c.prestadores || []) p.servico = { 'Câmeras': 'Câmeras (CFTV)', 'Gás': 'Gás de cozinha' }[p.servico] || p.servico;
   }
   for (const a of db.atividades) {
     if (!a.solicitante) a.solicitante = ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem) ? 'Morador' : 'Equipe';
@@ -121,9 +128,15 @@ let modalVoltaFoco = null;
 function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('show')) return; bg.classList.remove('show'); bg.innerHTML = ''; modalVoltaFoco && modalVoltaFoco.focus && document.contains(modalVoltaFoco) && modalVoltaFoco.focus(); }
 
 const opcoes = o => (typeof o === 'function' ? o() : o).map(x => typeof x === 'object' ? x : { v: x, t: x });
-function campo(f, valor) {
+// várias entradas do mesmo tipo (telefones, e-mails). Ficam guardadas num texto só, separadas por vírgula
+const variasEntradas = (nome, tipo, valor, rotulo) => { const L = String(valor || '').split(/[,;]\s*/).filter(Boolean); return `<div class="varias">${(L.length ? L : ['']).map(v => `<input type="${tipo}" name="${nome}" value="${esc(v)}" aria-label="${esc(rotulo)}">`).join('')}<button type="button" class="link" data-act="maisUma">+ ${tipo === 'tel' ? 'Outro telefone' : 'Outro e-mail'}</button></div>`; };
+const lerVarias = (nome, raiz) => $$(`[name="${nome}"]`, raiz).map(x => x.value.trim()).filter(Boolean).join(', ');
+// f.desenhar e f.ler: o campo que se desenha e se lê do próprio jeito
+function campo(f, valor, valores = {}) {
+  if (f.desenhar) return f.desenhar(valor, valores);
   const v = valor ?? f.padrao ?? '';
   const rot = `<span>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</span>`, nota = f.nota ? `<small class="muted">${esc(f.nota)}</small>` : '', lista = f.sugestoes ? 'lista-' + f.k : '';
+  if (f.varios) return `<fieldset class="f opcoes"><legend>${esc(f.rotulo)}</legend>${variasEntradas(f.k, f.tipo, v, f.rotulo)}${nota}</fieldset>`;
   if (f.tipo === 'select') return `<label class="f">${rot}<select name="${f.k}">${f.semVazio ? '' : '<option value="">—</option>'}${opcoes(f.opcoes).map(o => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></label>`;
   if (f.tipo === 'textarea') return `<label class="f">${rot}<textarea name="${f.k}" placeholder="${esc(f.dica || '')}">${esc(v)}</textarea></label>`;
   if (f.tipo === 'opcao' || f.tipo === 'multi') return `<fieldset class="f opcoes"><legend>${esc(f.rotulo)}${f.obrig ? ' *' : ''}</legend><div class="row">${opcoes(f.opcoes).map(o => `<label class="opc"><input type="${f.tipo === 'multi' ? 'checkbox' : 'radio'}" name="${f.k}" value="${esc(o.v)}" ${(f.tipo === 'multi' ? (v || []).includes(o.v) : o.v === v) ? 'checked' : ''}><span>${esc(o.t)}</span></label>`).join('')}</div>${nota}</fieldset>`;
@@ -134,6 +147,8 @@ function campo(f, valor) {
 function lerCampos(campos, raiz = document) {
   const r = {};
   for (const f of campos) {
+    if (f.ler) { r[f.k] = f.ler(raiz); continue; }
+    if (f.varios) { r[f.k] = lerVarias(f.k, raiz); continue; }
     if (f.tipo === 'opcao') { r[f.k] = $(`[name="${f.k}"]:checked`, raiz)?.value || ''; continue; }
     if (f.tipo === 'multi') { r[f.k] = $$(`[name="${f.k}"]:checked`, raiz).map(x => x.value); continue; }
     const el = $(`[name="${f.k}"]`, raiz); if (!el) continue;
@@ -144,7 +159,7 @@ function lerCampos(campos, raiz = document) {
 function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar' }) {
   abrirModal({
     titulo, largo,
-    corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k])}</div>`).join('')}</form>`,
+    corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k], valores)}</div>`).join('')}</form>`,
     rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
     aoAbrir: bg => {
       $('form', bg).addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); $('#btnSalvar').click(); } });
@@ -182,6 +197,7 @@ const acoes = {};
 const rotas = {};
 let depoisRender = [];
 const depois = fn => depoisRender.push(fn);
+acoes.maisUma = (_, b) => { const novo = b.previousElementSibling.cloneNode(); novo.value = ''; b.before(novo); novo.focus(); };
 
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
