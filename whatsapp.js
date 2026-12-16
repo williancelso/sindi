@@ -127,7 +127,7 @@ document.addEventListener('keydown', e => { if (e.target.id === 'waTexto' && e.k
 acoes.waAssumir = id => { const c = db.conversas.find(x => x.id === id); c.responsavel = db.ui.userId; c.fila = c.fila === 'Fornecedores' || c.fila === 'Grupos' ? c.fila : 'Em andamento'; salvar(); render(); toast('Conversa assumida'); };
 acoes.waEncerrar = id => { const c = db.conversas.find(x => x.id === id); c.status = 'Encerrada'; c.encerradaPor = c.fila === 'IA' && !c.responsavel ? 'IA' : 'Equipe'; salvar(); wa.conv = ''; render(); toast('Conversa encerrada'); };
 acoes.waReabrir = id => { const c = db.conversas.find(x => x.id === id); c.status = 'Aberta'; c.encerradaPor = ''; c.ultimaEm = new Date().toISOString(); c.fila = c.tipo === 'Fornecedor' ? 'Fornecedores' : c.tipo === 'Grupo' ? 'Grupos' : c.tipo === 'Vistoria' ? 'Vistoria' : 'Em andamento'; salvar(); render(); };
-acoes.waAtividade = id => { const c = db.conversas.find(x => x.id === id); db.ui.textoNova = c.msgs.filter(m => m.de === 'morador').map(m => m.texto).join(' '); db.ui.condoNova = c.condoId; db.ui.origemNova = 'WhatsApp'; db.ui.conversaNova = c.id; salvar(); location.hash = '#/nova'; };
+acoes.waAtividade = id => { const c = db.conversas.find(x => x.id === id); comecarNova({ texto: c.msgs.filter(m => m.de === 'morador').map(m => m.texto).join(' '), condoId: c.condoId, origem: 'WhatsApp', conversaId: c.id }); abrirNova(); };
 acoes.waMorador = id => {
   abrirModal({ titulo: 'Simular resposta do morador', corpo: `<textarea id="simTexto" placeholder="O que o morador escreve agora?"></textarea>`, rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSim">Enviar como morador</button>`,
     aoAbrir: () => { $('#btnSim').onclick = () => { const t = $('#simTexto').value.trim(); if (!t) return; const c = db.conversas.find(x => x.id === id); novaMsg(c, { de: 'morador', texto: t, hora: horaAgora() }); if (c.status === 'Encerrada') { c.status = 'Aberta'; c.encerradaPor = ''; } if (!c.responsavel) atender(c, t); else c.lida = false; salvar(); fecharModal(); render(); }; } });
@@ -271,7 +271,7 @@ acoes.salvarTexto = arg => { const [k, el] = arg.split('|'); db.config[k] = $('#
 acoes.novaTriagem = () => formulario({ titulo: 'Novo assunto de triagem', campos: [{ k: 'assunto', rotulo: 'Assunto', obrig: true }, { k: 'palavras', rotulo: 'Palavras que indicam o assunto', obrig: true }, { k: 'nivel', rotulo: 'Nível', tipo: 'select', opcoes: ['Emergência', 'Demanda', 'Dúvida'], semVazio: true }, { k: 'prazoHoras', rotulo: 'Prazo de resposta (horas)', tipo: 'number' }], aoSalvar: d => { db.triagem.push(d); } });
 acoes.delTriagem = a => { db.triagem = db.triagem.filter(x => x.assunto !== a); salvar(); render(); };
 
-// ================= SINDI (assistente do síndico) =================
+// ================= SINDI (assistente do síndico; quem envia a pergunta é o ia.js) =================
 function abrirSindi() { $('#sindiPainel').classList.add('show'); document.body.classList.add('sindi-aberta'); desenharSindi(); setTimeout(() => $('#sindiTexto').focus(), 60); }
 acoes.sindi = () => $('#sindiPainel').classList.contains('show') ? acoes.sindiFechar() : abrirSindi();
 acoes.sindiFechar = () => { $('#sindiPainel').classList.remove('show'); document.body.classList.remove('sindi-aberta'); };
@@ -280,14 +280,14 @@ acoes.sindiCondo = (_, el) => { db.ui.condo = el.value; salvar(); render(); dese
 acoes.sindiHist = () => abrirModal({ titulo: 'Conversas anteriores com a Sindi', corpo: db.historicoSindi.length ? db.historicoSindi.map((h, i) => `<div class="card mb row"><div style="flex:1"><b>${esc(h.msgs[0]?.texto || '')}</b><div class="small muted">${new Date(h.quando).toLocaleString('pt-BR')} · ${esc(h.condoId ? nomeCondo(h.condoId) : 'Todos os condomínios')} · ${h.msgs.length} mensagens</div></div><button class="btn sm" data-act="sindiRetomar" data-arg="${i}">Abrir</button></div>`).join('') : '<p class="muted">Ainda não há conversas guardadas. Ao começar uma nova conversa, a anterior fica aqui.</p>' });
 acoes.sindiRetomar = i => { const h = db.historicoSindi.splice(Number(i), 1)[0]; if (db.conversaSindi.length) db.historicoSindi.unshift({ quando: new Date().toISOString(), condoId: db.ui.condo, msgs: db.conversaSindi }); db.conversaSindi = h.msgs; db.ui.condo = h.condoId || ''; salvar(); fecharModal(); render(); abrirSindi(); };
 acoes.sindiSug = t => { $('#sindiTexto').value = t; acoes.sindiEnviar(); };
-acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q) return; db.conversaSindi.push({ de: 'eu', texto: q }, { de: 'ia', ...responderSindi(q) }); salvar(); $('#sindiTexto').value = ''; desenharSindi(); };
 function desenharSindi() {
   $('#sindiCondo').innerHTML = `<option value="">Todos os condomínios</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}`;
   const sug = ['O que eu devo fazer hoje?', 'O que está atrasado?', 'Quem está esperando resposta?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Quantos extintores tem?', 'Quais áreas comuns tem?', 'Qual o horário da piscina?', 'Contratos que vencem'];
-  $('#sindiMsgs').innerHTML = db.conversaSindi.length ? db.conversaSindi.map(m => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${m.html}${m.fonte ? `<div class="q">Fonte: ${esc(m.fonte)}</div>` : ''}</div></div>`).join('')
+  $('#sindiMsgs').innerHTML = db.conversaSindi.length ? db.conversaSindi.map((m, i) => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${falaSindi(m, i)}</div></div>`).join('') + (sindiPensando ? falaPensando : '')
     : `<div style="text-align:center"><img src="img/sindi-acenando.png" alt="Sindi acenando" style="height:110px"></div><div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">Oi, ${esc(nomeUser(db.ui.userId).split(' ')[0])}! Eu sou a Sindi. Como está o prédio hoje? Pode perguntar do prédio, de atividades, orçamentos, contatos e documentos. Eu mostro de onde tirei cada resposta.</div></div><div class="sug">${sug.map(s => `<button class="btn" data-act="sindiSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
   $('#sindiMsgs').scrollTop = 1e6;
 }
+// resposta pelas regras: vale sem a IA, e quando ela falha (ia.js)
 function responderSindi(q) {
   const ficha = responderFicha(q); if (ficha) return ficha;
   const t = semAcento(q); const A = doCondo(db.atividades).filter(aberta);

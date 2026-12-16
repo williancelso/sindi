@@ -128,18 +128,9 @@ acoes.boasVindas = () => {
   db.ui.boasVindasVisto = true; salvar(); mostrar();
 };
 
-// ---------- a Sindi pensa um instante antes de responder ----------
-acoes.sindiEnviar = () => {
-  const q = $('#sindiTexto').value.trim(); if (!q) return;
-  db.conversaSindi.push({ de: 'eu', texto: q }); salvar(); $('#sindiTexto').value = ''; desenharSindi();
-  $('#sindiMsgs').insertAdjacentHTML('beforeend', `<div class="fala" id="sindiPensa"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia pensando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></div></div>`);
-  $('#sindiMsgs').scrollTop = 1e6;
-  setTimeout(() => { db.conversaSindi.push({ de: 'ia', ...responderSindi(q) }); salvar(); desenharSindi(); }, 650);
-};
-
 // ---------- começo (chamado depois de carregar os dados) ----------
 function comecarExperiencia() {
-  iconesFixos();
+  iconesFixos(); verIA();
   if (!db.ui.boasVindasVisto && !location.hash.startsWith('#/cadastro')) setTimeout(acoes.boasVindas, 400);
 }
 

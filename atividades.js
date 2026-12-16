@@ -1,4 +1,4 @@
-// Início, Painel e Atividades (lista, prioridade, calendário, kanban, cadastro por IA, ficha, estatísticas).
+// Início, Painel e Atividades (lista, prioridade, calendário, kanban, ficha, estatísticas). O cadastro fica em nova-atividade.js.
 const TIPOS = ['Chamado', 'Vistoria', 'Manutenção de conservação', 'Manutenção obrigatória', 'Manutenção corretiva', 'Obra', 'Reportes de condômino'];
 const STATUS = ['Pendente', 'Em andamento', 'Aguardando assembleia', 'Resolvido'];
 const PRIOS = ['Urgente', 'Alta', 'Normal', 'Baixa'];
@@ -104,6 +104,8 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Foto na atividade: fotografe o problema no cadastro, e ela fica guardada junto.'],
+  ['dez/2026', 'Nova atividade falando: toque em Falar, conte com calma e toque em Parar.'],
   ['dez/2026', 'Visitas: chegou, conferiu, fotografou, saiu. O relatório fica pronto, com a hora de cada coisa.'],
   ['dez/2026', 'Conselho: cada conselheiro recebe um link, lê o resumo do mês e dá a opinião sobre orçamentos.'],
   ['dez/2026', 'Histórico de tudo: quem mudou, quando, e como era antes.'],
@@ -321,55 +323,6 @@ function insightsFinal(a, nova) {
     rodape: `<button class="btn pri" data-fechar>Fechar</button>` });
 }
 
-// ================= CADASTRO (IA ou manual) =================
-let rascunhoAtiv = null;
-rotas.nova = () => {
-  if (rascunhoAtiv) return revisaoAtividade();
-  const pre = db.ui.textoNova || ''; const preCondo = db.ui.condoNova || db.ui.condo || '';
-  return `<div class="row"><button class="btn sm" data-go="#/atividades">← Voltar</button></div>
-  <div style="max-width:680px;margin:20px auto;text-align:center">
-    <img src="img/sindi-pensando.png" alt="Sindi pensando" class="sindi-nova"><h1>O que aconteceu no prédio?</h1>
-    <p class="sub">Conta em poucas palavras ou fala. A Sindi anota, sugere prazo e fornecedor, e você confere antes de salvar.</p>
-    <div class="card" style="text-align:left">
-      <label class="f"><span>Condomínio</span><select id="novaCondo"><option value="">Deixe a Sindi descobrir pelo texto</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === preCondo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
-      <textarea id="novaTexto" aria-label="O que aconteceu no prédio" placeholder="Ex.: O elevador do bloco A está parando entre andares, urgente.">${esc(pre)}</textarea>
-      <div class="row mt"><button class="btn" data-act="ditar" data-arg="novaTexto">Falar</button>
-      <label class="btn">Anexar foto<input type="file" accept="image/*" id="novaFoto" hidden></label><span id="fotoNome" class="small muted"></span>
-      <span class="spacer"></span><button class="btn ia" data-act="gerarAtiv">Pode deixar comigo</button></div>
-    </div>
-    <p class="muted mt">Prefere fazer manualmente? Comece pelo tipo:</p>
-    <div class="row" style="justify-content:center">${TIPOS.map(t => `<button class="btn sm" data-act="manualTipo" data-arg="${t}">${t}</button>`).join('')}</div>
-  </div>`;
-};
-document.addEventListener('change', e => { if (e.target.id === 'novaFoto' && e.target.files[0]) { db.ui.fotoNova = e.target.files[0].name; $('#fotoNome').textContent = 'Anexo: ' + e.target.files[0].name; } });
-acoes.gerarAtiv = () => {
-  const t = $('#novaTexto').value.trim(); if (!t) return toast('Me conta o que aconteceu primeiro.');
-  rascunhoAtiv = { ...classificar(t, $('#novaCondo').value), abertura: hojeIso(), origem: db.ui.origemNova || 'Portal Web', responsavel: db.ui.userId, anexos: db.ui.fotoNova ? [db.ui.fotoNova] : [], conversaId: db.ui.conversaNova || '', ...pedidoDaConversa(db.ui.conversaNova) };
-  db.ui.textoNova = ''; db.ui.condoNova = ''; db.ui.fotoNova = ''; render();
-};
-acoes.manualTipo = t => { rascunhoAtiv = { tipo: t, prioridade: 'Normal', abertura: hojeIso(), condoId: db.ui.condo || '', responsavel: db.ui.userId, faltando: [], manual: true }; render(); };
-function revisaoAtividade() {
-  const r = rascunhoAtiv;
-  return `<div class="row"><button class="btn sm" data-act="voltarNova">← Voltar</button></div>
-  <div style="max-width:820px;margin:16px auto">
-    <h1>${r.manual ? 'Preencha os campos da atividade' : 'Confira o que a Sindi anotou'}</h1>
-    <p class="sub">${r.manual ? 'Cadastro manual.' : 'Já vi aqui e preenchi o que deu. Ajuste o que quiser.'}</p>
-    ${r.faltando?.length ? `<div class="card mb" style="background:var(--salvia-t)"><b>A Sindi precisa saber:</b><ul>${r.faltando.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
-    <div class="card"><form class="grid g2" id="frmAtiv" onsubmit="return false">${CAMPOS_ATIV.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, r[f.k])}</div>`).join('')}</form>
-    <div class="row"><span class="spacer"></span><button class="btn" data-act="voltarNova">Cancelar</button><button class="btn pri" data-act="salvarNova">Cadastrar atividade</button></div></div>
-  </div>`;
-}
-acoes.voltarNova = () => { rascunhoAtiv = null; render(); };
-acoes.salvarNova = () => {
-  const d = lerCampos(CAMPOS_ATIV, $('#frmAtiv'));
-  const falta = CAMPOS_ATIV.filter(f => f.obrig && !d[f.k]); if (falta.length) return toast('Preencha: ' + falta.map(f => f.rotulo).join(', '));
-  const extra = { anexos: rascunhoAtiv.anexos || [], ...(d.solicitante === 'Morador' && rascunhoAtiv.morador ? { morador: rascunhoAtiv.morador } : {}) };
-  const conv = rascunhoAtiv.conversaId; rascunhoAtiv = null; db.ui.origemNova = ''; db.ui.conversaNova = '';
-  const a = criarAtividade({ ...d, ...extra, abertura: d.abertura || hojeIso() });
-  if (conv) { const c = db.conversas.find(x => x.id === conv); if (c) c.atividadeId = a.id; }
-  salvar(); location.hash = '#/atividade/' + a.id; toast('Anotei. Atividade #' + a.num + ' cadastrada.');
-};
-
 // ================= FICHA DA ATIVIDADE =================
 const CHECKLISTS = {
   'salao|festa|churrasq': ['Mesas', 'Cadeiras', 'Churrasqueira, grelha e utensílios', 'Geladeira', 'Freezer', 'Fogão', 'Pia e bancada', 'Iluminação', 'Ventiladores', 'Banheiros', 'Piso e paredes', 'Portas e fechaduras', 'Limpeza geral'],
@@ -399,9 +352,10 @@ rotas.atividade = id => {
         <div class="row mb">${tag(a.tipo)}${tag(a.prioridade, corPrio(a.prioridade))}${a.compartilhada ? tag('Compartilhada com condôminos', 'verde') : ''}</div>
         <div class="info">${info('Categoria', esc(a.categoria || '—'))}${info('Origem', esc(a.origem))}${info('Responsável', esc(nomeUser(a.responsavel)))}
           ${info('Fornecedor', esc(nomeForn(a.fornecedorId)))}${info('Aberta em', fmt(a.abertura))}${info('Prazo', `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>`)}
-          ${info('Repetição', checklist(a.checklistId) ? esc(quandoRepete(checklist(a.checklistId))) : esc(a.recorrencia) + (a.serieId ? ' · série' : ''))}${info('Concluída em', fmt(a.fechamento))}${info('Anexos', (a.anexos || []).map(esc).join(', ') || '—')}
+          ${info('Repetição', checklist(a.checklistId) ? esc(quandoRepete(checklist(a.checklistId))) : esc(a.recorrencia) + (a.serieId ? ' · série' : ''))}${info('Concluída em', fmt(a.fechamento))}${a.anexos?.length ? info('Anexos', a.anexos.map(esc).join(', ')) : ''}
           ${info('Grupo', esc(grupoDe(a.categoria)))}${info('Solicitante', a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)} · unidade ${esc(a.morador.unidade)}` : 'Morador') : 'Equipe')}${info('Compartilhada', a.compartilhada ? 'Sim, com os condôminos' : `Não <a href="#" data-act="compartilharAtiv" data-arg="${a.id}">compartilhar</a>`)}</div>
         <h3 class="mt">Descrição</h3><p style="white-space:pre-wrap">${esc(a.descricao) || '<span class="muted">Sem descrição.</span>'}</p>
+        ${cartaoFotos(a)}
         ${a.solucao ? `<h3>Solução</h3><p>${esc(a.solucao)}</p>` : ''}
       </div>
       ${cartaoOrigem(a)}${cartaoVisita(a)}

@@ -310,7 +310,7 @@ function disparar(evento, { resumo, condoId, semMorador, a }) {
   });
 }
 
-// ---------- IA local (regras simples, sem servidor) ----------
+// ---------- regras da Sindi (valem sem a IA, e quando ela falha; a IA está em ia.js) ----------
 const semAcento = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const REGRAS_IA = [
   { re: /vazam|vazando|infiltra|cano|encanamento|alaga|torneira|esgoto/, tipo: 'Manutenção corretiva', categoria: 'Hidráulica', servico: 'Hidráulica' },
@@ -371,19 +371,36 @@ function palavrasChave(texto) {
   const pare = new Set(['para', 'como', 'quando', 'onde', 'qual', 'quais', 'sobre', 'pelo', 'pela', 'com', 'sem', 'mais', 'muito', 'esse', 'essa', 'isso', 'este', 'esta', 'pode', 'deve', 'são', 'está', 'morador', 'moradores']);
   return [...new Set(semAcento(texto).split(/[^a-z0-9]+/).filter(w => w.length > 3 && !pare.has(w)))].slice(0, 8).join(' ');
 }
-// ditado por voz (quando o navegador permite)
-function ditar(alvo) {
+// Ditado por voz (quando o navegador permite). Num texto longo ela continua ouvindo até a pessoa tocar em Parar;
+// numa linha só, para sozinha no fim da frase.
+let ouvindo = null;
+const botaoDitar = id => $(`[data-act="ditar"][data-arg="${id}"]`);
+function marcarDitado(id, sim) {
+  const b = botaoDitar(id); if (!b) return;
+  b.classList.toggle('ouvindo', sim); b.setAttribute('aria-pressed', sim);
+  const t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim()); if (t) t.data = sim ? ' Parar' : ' Falar';
+}
+function pararDitado() { const o = ouvindo; if (!o) return; ouvindo = null; marcarDitado(o.id, false); try { o.r.stop(); } catch (e) { /* já tinha parado */ } }
+acoes.ditar = id => {
+  if (ouvindo) { const este = ouvindo.id === id; pararDitado(); if (este) return; }
+  const campo = () => $('#' + id);
+  const escrever = t => { const el = campo(); if (!el) return pararDitado(); el.value = (el.value.trim() ? el.value.trimEnd() + ' ' : '') + t.trim(); el.dispatchEvent(new Event('input', { bubbles: true })); };
   if (typeof capDitado !== 'undefined' && capDitado) { // hospedada no Claude: o ditado vem do próprio Claude
-    ditar.alvo = alvo;
-    if (!ditar.ouvindo) { ditar.ouvindo = true; capDitado.onFinal(({ text }) => { const el = ditar.alvo; if (!el) return; el.value = (el.value ? el.value + ' ' : '') + text; el.dispatchEvent(new Event('input')); }); }
+    if (!capDitado.ligado) { capDitado.ligado = true; capDitado.onFinal(({ text }) => capDitado.escrever(text)); }
+    capDitado.escrever = escrever;
     capDitado.start().then(() => toast('Pode falar, estou ouvindo.'), () => toast('Não consegui ouvir. Escreve aqui mesmo?'));
     return;
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('Este navegador não deixa ditar. No Chrome funciona, ou escreve aqui mesmo.');
-  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = false;
-  r.onresult = e => { alvo.value = (alvo.value ? alvo.value + ' ' : '') + e.results[0][0].transcript; alvo.dispatchEvent(new Event('input')); };
-  r.onerror = () => toast('Não consegui ouvir. Tenta de novo ou escreve?');
-  r.start(); toast('Pode falar, estou ouvindo.');
-}
-acoes.ditar = alvoId => ditar($('#' + alvoId));
+  const r = new SR(), longo = campo().tagName === 'TEXTAREA', o = ouvindo = { id, r }; let silencio = 0;
+  r.lang = 'pt-BR'; r.interimResults = false;
+  r.onresult = e => { silencio = 0; escrever(e.results[e.results.length - 1][0].transcript); };
+  r.onerror = e => {
+    if (ouvindo !== o) return;
+    if (longo && e.error === 'no-speech' && ++silencio < 3) return; // uma pausa para pensar não encerra
+    pararDitado(); toast(e.error === 'not-allowed' ? 'O navegador não me deixou usar o microfone. Libera nas permissões do site?' : silencio ? 'Parei de ouvir.' : 'Não consegui ouvir. Tenta de novo ou escreve?');
+  };
+  r.onend = () => { if (ouvindo !== o) return; if (!longo || !campo()) return pararDitado(); try { r.start(); } catch (e) { pararDitado(); } };
+  r.start(); marcarDitado(id, true); toast(longo ? 'Pode falar com calma. Quando terminar, toque em Parar.' : 'Pode falar, estou ouvindo.');
+};

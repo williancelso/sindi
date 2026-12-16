@@ -422,6 +422,10 @@ body.sindi-aberta .fab{display:none}
 .sindi-painel .msgs{flex:1;overflow:auto;padding:18px}
 .sindi-painel .msg{max-width:88%}
 .sindi-painel .msg.ia a{color:var(--nuvem)}
+.msg.ia>p{margin:0 0 8px}.msg.ia>ul{margin:0 0 8px;padding-left:18px}.msg.ia>:last-child{margin-bottom:0}
+.contato-sindi,.rascunho-sindi{margin:8px 0;padding:10px 12px;border-radius:var(--raio-m);background:var(--nuvem);color:var(--texto)}
+.rascunho-sindi p{margin:6px 0 0}.rascunho-sindi .btn{margin-top:8px}
+.sindi-painel .msg.ia :is(.contato-sindi,.rascunho-sindi) :is(b,p,a,button,.small){color:var(--texto)}
 .sindi-painel .compor{display:flex;gap:6px;padding:12px;border-top:1px solid var(--linha);background:var(--papel)}
 .sindi-painel .compor input{border-radius:999px}
 .sindi-painel .aviso{padding:0 16px 12px;margin:0;background:var(--papel)}
@@ -471,6 +475,12 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 .condo-menu{display:none;padding:0 26px 10px}
 #soCondo{display:none}
 .sindi-nova{height:120px}
+.nova{max-width:680px;margin:20px auto;text-align:center}
+.nova .card{text-align:left}
+.aviso-nova{background:var(--pessego-t);border-color:var(--pessego)}
+.btn.ouvindo{background:var(--pessego);border-color:var(--pessego)}
+.foto-nova{position:relative;width:84px;height:84px;border:1px solid var(--linha);border-radius:var(--raio-p);overflow:hidden;background:var(--ceu-t)}
+.ck-fotos .foto-nova button{position:absolute;top:4px;right:4px;width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--nuvem);color:var(--texto)}
 .cotacoes{width:220px}
 .condo-menu select{border-radius:999px}
 .ceu{position:relative;background:var(--ceu-t);border-radius:var(--raio);padding:22px 26px;overflow:hidden}

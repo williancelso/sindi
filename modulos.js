@@ -240,6 +240,7 @@ rotas.conta = () => {
     <div class="card mt row"><div style="flex:1"><b>Síndico principal</b><div class="small muted">Quem recebe os avisos para o "Síndico" nas mensagens automáticas.</div></div><select data-chg="cfgCampo" data-arg="sindicoPrincipal" style="width:auto">${db.usuarios.map(u => `<option value="${u.id}" ${u.id === db.config.sindicoPrincipal ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></div>
     <div class="card mt"><b>Aplicativo de condôminos</b><p class="small muted">O que cada condomínio mostra no app dos moradores.</p>
       ${tabela([{ t: 'Condomínio', f: c => `<b>${esc(c.nome)}</b>` }, ...[['chamados', 'Abrir chamados'], ['compartilhadas', 'Atividades compartilhadas'], ['documentos', 'Documentos'], ['notificacoes', 'Notificações'], ['sindi', 'Falar com a Sindi']].map(([k, t]) => ({ t, f: c => `<input type="checkbox" data-chg="togApp" data-arg="${c.id}|${k}" ${(ap[c.id] || {})[k] ? 'checked' : ''}>` }))], db.condominios)}</div>
+    ${cartaoIA()}
     <div class="card mt"><b>WhatsApp e Sindi</b><p class="small muted">Ficam em <a href="#/whatsapp-config">WhatsApp › Configurações</a>.</p></div>`; }
   if (abaConta === 'dadosapp') corpo = `<div class="card" style="max-width:640px"><h3>Seus dados</h3><p class="small muted">${ESPACO ? 'Tudo fica salvo no banco. Quem tem o link vê e muda os mesmos dados, em qualquer aparelho. Use só dados inventados.' : 'Este protótipo guarda tudo no próprio navegador, neste computador. Faça um backup para não perder.'} O backup leva os dados, não os arquivos anexados.</p>${ESPACO ? `<div class="row mb"><button class="btn pri" data-act="copiarEspaco">${ic('copiar', 17)} Copiar o link</button><button class="btn" data-act="sairEspaco">Sair deste espaço</button></div>` : ''}
     <div class="row"><button class="btn" data-act="backup">${ic('baixar', 17)} Baixar backup (JSON)</button><label class="btn">${ic('subir', 17)} Restaurar backup<input type="file" accept=".json" id="restaurarArq" hidden></label><button class="btn danger" data-act="resetar">Voltar aos dados de exemplo</button></div></div>`;
@@ -247,7 +248,7 @@ rotas.conta = () => {
 };
 const CAMPOS_EMP = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'email', rotulo: 'E-mail principal' }, { k: 'telefone', rotulo: 'Telefone principal' }, { k: 'grupoWhats', rotulo: 'Grupo de WhatsApp da empresa' }];
 const CAMPOS_USER = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail', obrig: true }, { k: 'papel', rotulo: 'Papel', tipo: 'select', opcoes: ['Síndica profissional', 'Síndico profissional', 'Gerente predial', 'Assistente', 'Zelador'] }, { k: 'status', rotulo: 'Status', tipo: 'select', opcoes: ['Ativo', 'Inativo'], semVazio: true }];
-acoes.abaConta = a => { abaConta = a; render(); };
+acoes.abaConta = a => { abaConta = a; render(); if (a === 'preferencias') verIA(); };
 acoes.salvarEmp = () => { Object.assign(db.empresa, lerCampos(CAMPOS_EMP, $('#frmEmp')), { corPrincipal: $('#corPri').value, corSecundaria: $('#corSec').value }); salvar(); render(); toast('Dados atualizados'); };
 let abaCat = 'atividades';
 acoes.abaCat = a => { abaCat = a; render(); };
@@ -298,7 +299,7 @@ document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' ||
 rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e o que ainda é simulado neste protótipo.</p>
   <div class="grid g2">
     <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu abro a ficha: estrutura, áreas comuns, garagem, conta, corpo diretivo e prestadores. O que você preencher, eu respondo quando perguntar.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
-    <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. Cadastre escrevendo ou falando: a Sindi preenche e você confere.</p></div>
+    <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. ${ia.ligada ? 'Escreva, fale ou fotografe: eu preparo e você confere. Se forem dois problemas, separo em duas.' : 'Escreva ou fale, e junte a foto: eu preparo e você confere.'}</p></div>
     <div class="card"><h3>${ic('balao', 30)} Pedidos dos moradores</h3><p>Todo pedido tem um prazo para a primeira resposta. Em “Responder ao morador”, você diz quem cuida e o próximo passo, e eu escrevo a mensagem.</p></div>
     <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos, manutenções e férias na mesma lista, com o comprovante junto. Eu aviso antes de vencer.</p></div>
     <div class="card"><h3>${ic('nuvem', 30)} Resumo do mês</h3><p>Uma página por prédio com o que foi feito, o que está aberto, o que foi pago e o que vence. Dá para imprimir, salvar em PDF ou copiar em texto.</p></div>
@@ -319,6 +320,6 @@ rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e
   <div class="card mt" style="background:var(--pessego-t);border-color:var(--pessego)"><h3>O que ainda é simulado</h3><ul>
     <li>${COM_LOGIN ? 'Os dados da equipe ficam online: quem entra pelo link de acesso vê os mesmos dados, e o que um muda aparece para os outros na hora. Neste navegador fica só o que é seu, como filtros e a conversa com a Sindi.' : ESPACO ? 'Os dados ficam no banco, sem login: quem tem o link vê e muda as mesmas coisas, e o que um faz aparece para o outro em segundos. Por isso, use só dados inventados.' : 'Os dados ficam só neste navegador (faça backup em Minha conta). Não há login nem servidor.'}</li>
     <li>O WhatsApp não está conectado: conversas e envios automáticos são registrados no app, mas nenhuma mensagem sai de verdade.</li>
-    <li>A “IA” funciona por regras e palavras-chave no próprio navegador. Para entender fotos e textos livres de verdade, é preciso ligar um modelo de IA num servidor.</li>
+    ${ia.ligada ? '' : `<li>Eu ainda trabalho por regras e palavras-chave. ${ESPACO ? 'Para eu entender fotos e frases livres, falta ligar a IA no servidor.' : 'A IA, que entende fotos e frases livres, funciona no espaço da equipe.'}</li>`}
     <li>As etiquetas trazem um código impresso, ainda sem QR code.</li>
     <li>Os tutoriais em vídeo ainda estão sendo gravados.</li></ul></div>`;

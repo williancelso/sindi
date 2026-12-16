@@ -1,4 +1,4 @@
-// Arquivos de verdade: PDF ou foto dos documentos, como a ata de eleição, e as fotos dos checklists.
+// Arquivos de verdade: PDF ou foto dos documentos, como a ata de eleição, e as fotos de atividades, checklists, visitas e notificações.
 // No espaço por link ficam no Supabase (banco/006 e 007). Na demonstração, no próprio navegador (IndexedDB).
 // Quem usa o arquivo guarda só a referência: arquivoId e arquivo (o nome). O conteúdo é lido quando alguém abre.
 const TIPOS_ARQUIVO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
@@ -44,26 +44,27 @@ const aceitos = soFoto => soFoto ? TIPOS_ARQUIVO.slice(1) : TIPOS_ARQUIVO;
 // diz o que impede de guardar um arquivo; vazio quando está tudo certo
 const problemaNoArquivo = (arq, soFoto) => COM_LOGIN ? 'Com login, ainda não guardo arquivos.' : !aceitos(soFoto).includes(arq.type) ? (soFoto ? 'Aqui aceito só foto (JPG, PNG).' : 'Aceito PDF ou foto (JPG, PNG). Consegue salvar assim?')
   : arq.type === 'application/pdf' && arq.size > LIMITE_ARQUIVO ? 'Esse arquivo passa de 10 MB. Tenta um menor?' : '';
-// guarda o arquivo escolhido e devolve a referência para quem vai usar
-async function guardarArquivo(arq, aoGuardar, soFoto) {
-  const problema = problemaNoArquivo(arq, soFoto); if (problema) return toast(problema);
+// guarda o arquivo e devolve a referência. Quando não dá, avisa a pessoa e não devolve nada
+async function guardarUm(arq, soFoto) {
+  const problema = problemaNoArquivo(arq, soFoto); if (problema) { toast(problema); return; }
   toast('Guardando o arquivo…');
   try {
     const blob = await encolherFoto(arq, soFoto);
-    if (blob.size > LIMITE_ARQUIVO) return toast('Esse arquivo passa de 10 MB. Tenta um menor?');
+    if (blob.size > LIMITE_ARQUIVO) { toast('Esse arquivo passa de 10 MB. Tenta um menor?'); return; }
     const id = uid('arq'); await arquivos().guardar(id, blob);
-    aoGuardar({ arquivoId: id, arquivo: arq.name, arquivoEm: hojeIso() });
-    salvar(); render();
+    return { arquivoId: id, arquivo: arq.name, arquivoEm: hojeIso() };
   } catch (e) { toast(/cheio/.test(e?.message || '') ? 'O espaço para arquivos encheu. Tire algum que não usa mais.' : 'Não consegui guardar o arquivo. Tenta de novo?'); }
 }
-// abre a escolha do arquivo e guarda
-function anexar(aoGuardar, soFoto) {
+async function guardarArquivo(arq, aoGuardar, soFoto) { const ref = await guardarUm(arq, soFoto); if (ref) { aoGuardar(ref); salvar(); render(); } }
+// abre a escolha do arquivo
+function escolherArquivo(aoEscolher, soFoto, varios) {
   $('#escolheArquivo')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<input type="file" id="escolheArquivo" accept="${aceitos(soFoto).join(',')}" hidden>`);
+  document.body.insertAdjacentHTML('beforeend', `<input type="file" id="escolheArquivo" accept="${aceitos(soFoto).join(',')}" ${varios ? 'multiple' : ''} hidden>`);
   const campo = $('#escolheArquivo');
-  campo.onchange = () => { const arq = campo.files[0]; campo.remove(); if (arq) guardarArquivo(arq, aoGuardar, soFoto); };
+  campo.onchange = () => { const L = [...campo.files]; campo.remove(); if (L.length) aoEscolher(L); };
   campo.click();
 }
+const anexar = (aoGuardar, soFoto) => escolherArquivo(([arq]) => guardarArquivo(arq, aoGuardar, soFoto), soFoto);
 const apagarArquivo = id => { if (id) arquivos().apagar(id).catch(() => { /* sobra no banco sai sozinha depois (006) */ }); };
 
 // põe o arquivo no documento; o que estava antes sai
@@ -86,7 +87,7 @@ async function abrirArquivo(d) {
   } catch (e) { aba?.close(); toast('Não consegui abrir o arquivo agora. Tenta de novo?'); }
 }
 
-// ---------- fotos dentro de um registro (checklist, visita e notificação): campos foto_<arquivo>, cada um com o item a que pertence ----------
+// ---------- fotos dentro de um registro (atividade, checklist, visita e notificação): campos foto_<arquivo>, cada um com o item a que pertence ----------
 const comFotos = id => ativ(id) || visita(id) || db.notificacoes.find(n => n.id === id);
 const doArg = arg => { const i = arg.indexOf('|'); return [comFotos(arg.slice(0, i)), arg.slice(i + 1)]; };
 const fotosDe = (a, item) => Object.keys(a).filter(k => k.startsWith('foto_') && a[k].item === item).map(k => ({ k, ...a[k] }));

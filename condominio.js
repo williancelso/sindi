@@ -217,13 +217,18 @@ function mudarAcessoContato(c, el) {
   x.acesso = el.value; salvar();
   toast(`${x.cargo}${x.nome ? `, ${x.nome}` : ''}: ${el.value === 'Público' ? 'agora posso contar aos moradores.' : 'fica só com a equipe.'}`);
 }
+// os campos preenchidos de um tópico, um por linha, para ler de uma vez
+function linhasDosCampos(c, s) {
+  const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
+  let grupo = ''; const L = [];
+  for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(c[f.k]) && (!f.se || f.se(c))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, c[f.k])}`); }
+  return L;
+}
 // mostra, tópico por tópico, o que a Sindi pode contar aos moradores deste prédio
 acoes.verComoMorador = id => {
   const c = condo(id), p = fichaPublica(c);
-  const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
   const bloco = s => {
-    let grupo = ''; const L = [];
-    for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(p[f.k]) && (!f.se || f.se(p))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, p[f.k])}`); }
+    const L = linhasDosCampos(p, s);
     if (s.k === 'prestadores') L.push(...(p.prestadores || []).flatMap(x => linhasPrest(x)));
     else if (!s.campos) for (const x of p[s.lista] || []) L.push(`${x[LISTAS_FICHA[s.lista].chave]}: ${[x.nome, contatoDe(x)].filter(Boolean).join(' · ')}`);
     return `<h3>${s.t}</h3>${L.length ? `<ul>${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="small muted">Público, mas ainda sem nada preenchido.</p>'}`;
