@@ -153,7 +153,7 @@ const CAMPOS_DOC = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoe
   { k: 'moradores', rotulo: 'Disponibilizar para os moradores', tipo: 'check' }, { k: 'assistente', rotulo: 'Usar com a Sindi', tipo: 'check' },
   { k: 'texto', rotulo: 'Texto do documento para a Sindi consultar (opcional)', tipo: 'textarea', inteiro: true }];
 const situDoc = d => !d.vigencia ? ['Sem vencimento', ''] : diasAte(d.vigencia) < 0 ? ['Vencido', 'vermelho'] : diasAte(d.vigencia) <= 60 ? [`Vence em ${diasAte(d.vigencia)} dias`, 'laranja'] : ['Vigente', 'verde'];
-rotas.documentos = () => `<div class="row"><div><h1>Documentos</h1><p class="sub">Contratos, apólices, AVCB e regimentos. Os que vencem em 60 dias aparecem no Início.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
+rotas.documentos = () => `<div class="row"><div><h1>Documentos</h1><p class="sub">Contratos, apólices, AVCB e regimentos. Os vencidos e os que vencem em 60 dias aparecem no Início.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
   ${tabela([{ t: 'Título', f: d => `<b>${esc(d.titulo)}</b><div class="small muted">${esc(nomeCondo(d.condoId))} · ${esc(d.tipo)}</div>` }, { t: 'Vigência', f: d => `${d.vigencia ? fmt(d.vigencia) + ' ' : ''}${tag(...situDoc(d))}` },
     { t: 'Arquivos', f: d => d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button> <button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Trocar</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` }, { t: 'Moradores', f: d => d.moradores ? tag('Sim', 'verde') : '—' }, { t: 'Sindi', f: d => d.assistente ? tag('Usa', 'roxo') : '—' }, { t: '', f: d => `<button class="btn sm danger" data-act="excluirDoc" data-arg="${d.id}" aria-label="Excluir ${esc(d.titulo)}">Excluir</button>` }], doCondo(db.documentos).sort((a, b) => (a.vigencia || '9').localeCompare(b.vigencia || '9')), { busca: 'documento', attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
 // o arquivo vai junto no mesmo formulário: guarda o documento e, em seguida, o arquivo dele
@@ -180,16 +180,17 @@ const NORMAS = { // obrigações por categoria de equipamento
 };
 const SUG_LOCAIS = ['Bloco A', 'Bloco B', 'Torre 1', 'Torre 2', 'Garagem', 'Casa de máquinas', 'Cobertura', 'Salão de festas', 'Piscina', 'Portaria', 'Playground'];
 const SUG_POR_CATEG = { Elevadores: ['Elevador', 'Elevador'], Incêndio: ['Extintor PQS 4kg', 'Extintor'], Hidráulica: ['Bomba de recalque', 'Bomba'], Limpeza: ['Caixa d’água', 'Caixa d’água'], Segurança: ['Portão automático da garagem', 'Portão automático'], 'Áreas comuns': ['Playground', 'Playground'], Elétrica: ['Iluminação de emergência', 'Iluminação de emergência'] };
-const inv = cid => (db.inventario[cid] = db.inventario[cid] || { locais: [], itens: [] });
+const lerInv = cid => db.inventario[cid] || { locais: [], itens: [] }; // para mostrar: só olhar não cria nada no banco
+const inv = cid => (db.inventario[cid] = lerInv(cid)); // para mudar
 function sugestoesIA(cid) {
-  const I = inv(cid); const fora = I.descartadas || [];
+  const I = lerInv(cid); const fora = I.descartadas || [];
   // da ficha do prédio: some quando o item entrou, ou quando a categoria já foi montada à mão
   const daFicha = sugestoesFicha(condo(cid) || {}).filter(([nome, cat]) => !fora.includes(nome) && !I.itens.some(i => i.nome === nome || (i.categoria === cat && !i.daFicha)));
   const ja = new Set([...I.itens.map(i => i.categoria), ...fora, ...daFicha.map(s => s[1])]);
   return [...daFicha, ...[...new Set(db.atividades.filter(a => a.condoId === cid).map(a => a.categoria))].map(c => SUG_POR_CATEG[c]).filter(s => s && !ja.has(s[1]))];
 }
 function passosInv(cid) {
-  const I = inv(cid);
+  const I = lerInv(cid);
   const obrig = I.itens.filter(i => NORMAS[i.categoria]);
   return [
     ['Locais', I.locais.length > 0], ['Itens', I.itens.length > 0], ['Revisar o que a Sindi encontrou', I.itens.length > 0 && sugestoesIA(cid).length === 0],
@@ -199,14 +200,14 @@ function passosInv(cid) {
 rotas.inventario = cid => {
   if (cid) return inventarioCondo(cid);
   const L = db.ui.condo ? db.condominios.filter(c => c.id === db.ui.condo) : db.condominios;
-  const lin = L.map(c => { const p = passosInv(c.id); const n = p.filter(x => x[1]).length; return { c, n, prox: p.find(x => !x[1])?.[0] || '—', atr: inv(c.id).itens.filter(i => proxManut(i) && diasAte(proxManut(i)) < 0).length }; }).sort((a, b) => a.n - b.n);
+  const lin = L.map(c => { const p = passosInv(c.id); const n = p.filter(x => x[1]).length; return { c, n, prox: p.find(x => !x[1])?.[0] || '—', atr: lerInv(c.id).itens.filter(i => proxManut(i) && diasAte(proxManut(i)) < 0).length }; }).sort((a, b) => a.n - b.n);
   return `<h1>Inventário</h1><p class="sub">O que cada condomínio tem, onde fica e o que cada equipamento exige. Quem falta mais aparece primeiro.</p>
   ${tabela([{ t: 'Condomínio', f: x => `<b>${esc(x.c.nome)}</b>` }, { t: 'Montagem', f: x => tag(x.n === 0 ? 'Não começou' : x.n === 6 ? 'Montado' : `Em andamento (${x.n}/6)`, x.n === 6 ? 'verde' : x.n ? 'azul' : '') }, { t: 'Próximo passo', f: x => esc(x.prox) }, { t: 'Manutenções atrasadas', f: x => x.atr ? tag(x.atr, 'vermelho') : '—' }],
     lin, { attrs: x => `data-go="#/inventario/${x.c.id}"` })}`;
 };
 const proxManut = i => NORMAS[i.categoria] && i.ultimaManut ? somaMeses(i.ultimaManut, NORMAS[i.categoria][1]) : null;
 function inventarioCondo(cid) {
-  const I = inv(cid); const P = passosInv(cid); const sug = sugestoesIA(cid);
+  const I = lerInv(cid); const P = passosInv(cid); const sug = sugestoesIA(cid);
   const passo = (n, titulo, feito, corpo) => `<div class="step ${feito ? 'feito' : ''}"><div class="bola">${feito ? ic('check', 16) : n}</div><div style="flex:1;min-width:0"><h3>${titulo}</h3>${corpo}</div></div>`;
   const obrig = I.itens.filter(i => NORMAS[i.categoria]);
   return `<div class="row no-print"><button class="btn sm" data-go="#/inventario">← Inventário</button></div>
@@ -225,7 +226,7 @@ function inventarioCondo(cid) {
 acoes.irAtividade = id => { location.hash = '#/atividade/' + id; };
 const codigo = (cid, i) => `CS-${cid.toUpperCase()}-${String(inv(cid).itens.indexOf(i) + 1).padStart(3, '0')}`;
 const CAMPOS_ITEM = cid => [{ k: 'nome', rotulo: 'Nome do item', obrig: true }, { k: 'categoria', rotulo: 'Categoria', tipo: 'select', opcoes: Object.keys(NORMAS), obrig: true, semVazio: true }, { k: 'qtd', rotulo: 'Quantidade', tipo: 'number', padrao: 1 },
-  { k: 'local', rotulo: 'Local', tipo: 'select', opcoes: inv(cid).locais }, { k: 'ultimaManut', rotulo: 'Última manutenção', tipo: 'date' }, { k: 'garantia', rotulo: 'Garantia até', tipo: 'date' }, { k: 'fornecedorId', rotulo: 'Fornecedor', tipo: 'select', opcoes: optForns }];
+  { k: 'local', rotulo: 'Local', tipo: 'select', opcoes: lerInv(cid).locais }, { k: 'ultimaManut', rotulo: 'Última manutenção', tipo: 'date' }, { k: 'garantia', rotulo: 'Garantia até', tipo: 'date' }, { k: 'fornecedorId', rotulo: 'Fornecedor', tipo: 'select', opcoes: optForns }];
 acoes.novoItem = cid => formulario({ titulo: 'Adicionar item', campos: CAMPOS_ITEM(cid), largo: true, aoSalvar: d => { inv(cid).itens.push({ id: uid('i'), ...d }); } });
 acoes.editItem = arg => { const [cid, id] = arg.split('|'); const i = inv(cid).itens.find(x => x.id === id); formulario({ titulo: 'Editar item', campos: CAMPOS_ITEM(cid), largo: true, valores: i, aoSalvar: d => Object.assign(i, d) }); };
 // a Sindi lê uma lista solta (colada de planilha, laudo ou anotação) e monta os itens

@@ -54,7 +54,7 @@ rotas.home = () => {
   const ab = L.filter(aberta);
   const sete = ab.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7);
   const minhas = ab.filter(a => a.responsavel === db.ui.userId);
-  const docs = doCondo(db.documentos).filter(d => d.vigencia && diasAte(d.vigencia) >= 0 && diasAte(d.vigencia) <= 60);
+  const docs = doCondo(db.documentos).filter(d => d.vigencia && diasAte(d.vigencia) <= 60), docsVenc = docs.filter(d => diasAte(d.vigencia) < 0).length, docsPerto = docs.length - docsVenc;
   const orcPend = doCondo(db.orcamentos).filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length;
   const atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
   const naoLidas = doCondo(db.conversas).filter(c => !c.lida && c.status !== 'Encerrada').length;
@@ -64,7 +64,7 @@ rotas.home = () => {
   const passos = primeirosPassos(db.ui.condo);
   // o resumo da Sindi: primeiro o que ela viu, depois o próximo passo
   const primeira = minhasAtr[0] || atr[0] || minhasHoje[0];
-  const partes = [atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, docs.length && `${docs.length} contrato${docs.length > 1 ? 's' : ''} perto de vencer`].filter(Boolean);
+  const partes = [atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, docsVenc && `${docsVenc} documento${docsVenc > 1 ? 's' : ''} vencido${docsVenc > 1 ? 's' : ''}`, docsPerto && `${docsPerto} documento${docsPerto > 1 ? 's' : ''} perto de vencer`].filter(Boolean);
   const resumo = partes.length ? `Já vi aqui: ${partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.at(-1) : partes[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : passos ? 'Este prédio é novo por aqui. Vamos montar juntos? Os primeiros passos estão logo abaixo.' : 'Está tudo em dia por aqui. Aproveita o café com calma.';
   const kpi = (n, txt, icone, ir, atencao) => `<div class="card kpi ${atencao ? 'atencao' : ''}" data-go="${ir}" role="link" tabindex="0">${ic(icone, 42)}<div><div class="n">${n}</div><div class="muted">${txt}</div></div></div>`;
   const lista = (titulo, itens, ir) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
@@ -86,7 +86,7 @@ rotas.home = () => {
     ${kpi(ab.filter(a => !a.prazo).length, 'Sem prazo', 'prancheta', '#/atividades/semprazo')}
     ${kpi(tmr(L) + ' dias', 'Tempo médio para resolver', 'nuvem', '#/estatisticas')}
     ${kpi(orcPend, 'Orçamentos em aberto', 'orcamento', '#/orcamentos')}
-    ${kpi(docs.length, 'Contratos que vencem em 60 dias', 'pasta', '#/documentos', docs.some(d => diasAte(d.vigencia) <= 30))}
+    ${kpi(docs.length, docsVenc ? 'Documentos vencidos ou perto de vencer' : 'Documentos que vencem em 60 dias', 'pasta', '#/documentos', docs.some(d => diasAte(d.vigencia) <= 30))}
   </div>
   <section class="secao"><div class="etiqueta">Com você</div><div class="grid g3">
     ${lista('Atrasadas', minhasAtr, '#/atividades/atrasadas')}
