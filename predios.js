@@ -14,18 +14,37 @@ function situacaoDo(c) {
     [db.pagamentos.filter(p => meu(p) && esperaAprovacao(p)).length, 'conta esperando a segunda aprovação', 'contas esperando a segunda aprovação', 1, '#/pagamentos'],
     [venc.filter(v => v.falta >= 0).length, 'vencimento chegando', 'vencimentos chegando', 1, '#/vencimentos'],
   ].filter(x => x[0]).map(([n, um, varios, peso, ir]) => ({ n, t: conta(n, um, varios), peso, ir }));
-  const urgente = L.filter(x => x.peso === 2).reduce((s, x) => s + x.n, 0), perto = L.filter(x => x.peso === 1).reduce((s, x) => s + x.n, 0);
-  return { c, L, urgente, perto, abertas: ab.length, nivel: urgente ? ['Precisa de você', 'vermelho'] : perto ? ['Vale olhar', 'laranja'] : ['Tranquilo', 'verde'] };
+  const porPrazo = (a, b) => (a.prazo || '9').localeCompare(b.prazo || '9');
+  const urgentes = ab.filter(a => a.prioridade === 'Urgente').sort(porPrazo), doDia = ab.filter(a => a.prazo === hojeIso());
+  // a urgente que já atrasou está na conta das atrasadas
+  const urgente = L.filter(x => x.peso === 2).reduce((s, x) => s + x.n, 0) + urgentes.filter(a => !atrasada(a)).length, perto = L.filter(x => x.peso === 1).reduce((s, x) => s + x.n, 0);
+  return { c, L, urgentes, doDia, urgente, perto, abertas: ab.length, nivel: urgente ? ['Precisa de você', 'vermelho'] : perto ? ['Vale olhar', 'laranja'] : ['Tranquilo', 'verde'] };
 }
+// nome, CNPJ e endereço: cada um com o seu botão de copiar, e um botão para os três
+const DADOS_PREDIO = { nome: ['Nome', c => c.nome], cnpj: ['CNPJ', c => c.cnpj], endereco: ['Endereço', c => enderecoDe(c)] };
+const botaoCopiar = (c, k) => `<button class="btn icone copia" data-act="copiarDadoPredio" data-arg="${c.id}|${k}" aria-label="Copiar ${DADOS_PREDIO[k][0]} de ${esc(c.nome)}" title="Copiar ${DADOS_PREDIO[k][0]}">${ic('copiar', 16)}</button>`;
+const dadosDoPredio = c => `<div class="dados">${['cnpj', 'endereco'].map(k => { const [rotulo, ler] = DADOS_PREDIO[k], v = ler(c);
+  return `<div class="dado"><div><span class="small muted">${rotulo}</span><div>${v ? esc(v) : `<a href="#/condominio/${c.id}">Completar na ficha</a>`}</div></div>${v ? botaoCopiar(c, k) : ''}</div>`; }).join('')}
+  ${c.cnpj || enderecoDe(c) ? `<button class="btn sm" data-act="copiarDadoPredio" data-arg="${c.id}|tudo">${ic('copiar', 15)} Copiar tudo</button>` : ''}</div>`;
+acoes.copiarDadoPredio = arg => {
+  const [id, k] = arg.split('|'), c = condo(id);
+  if (k !== 'tudo') return copiar(DADOS_PREDIO[k][1](c), `${DADOS_PREDIO[k][0]} copiado.`);
+  copiar([c.nome, c.cnpj && `CNPJ: ${c.cnpj}`, enderecoDe(c) && `Endereço: ${enderecoDe(c)}`].filter(Boolean).join('\n'), 'Dados do prédio copiados.');
+};
+// até três atividades pelo nome; o resto abre na lista
+const ativsDoPredio = (c, titulo, L, classe = '') => `<section class="ativs ${classe}"><h3>${titulo}</h3>${L.length ? `<ul class="lista-predinho">${L.slice(0, 3).map(a => `<li><a href="#/atividade/${a.id}">${esc(a.assunto)}</a>${atrasada(a) ? ' <span class="small">· atrasada</span>' : ''}</li>`).join('')}</ul>${L.length > 3 ? `<a class="small" href="#/atividades" data-act="noPredio" data-arg="${c.id}|#/atividades">E mais ${L.length - 3}</a>` : ''}` : '<p class="small muted">Nada com prazo para hoje.</p>'}</section>`;
 rotas.predios = () => {
   const P = db.condominios.map(situacaoDo).sort((a, b) => b.urgente - a.urgente || b.perto - a.perto || a.c.nome.localeCompare(b.c.nome));
   const calmos = P.filter(p => !p.urgente).length;
   return `<div class="row"><div><h1>Meus prédios</h1><p class="sub">Quem precisa de você aparece primeiro.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoCondo">+ Cadastrar condomínio</button></div>
-  <p class="small muted">${P.length ? `${conta(P.length, 'prédio', 'prédios')}, ${calmos ? conta(calmos, 'sem nada atrasado', 'sem nada atrasado') : 'todos com alguma coisa atrasada'}. A ordem conta o que já passou da hora: emergência, morador esperando, atividade, vencimento e conta.` : ''}</p>
+  <p class="small muted">${P.length ? `${conta(P.length, 'prédio', 'prédios')}, ${calmos ? `${calmos} sem nada urgente` : 'todos com algo urgente'}. A ordem conta as atividades urgentes e o que já passou da hora: emergência, morador esperando, atividade, vencimento e conta.` : ''}</p>
   <div class="grid g3 predios">${P.map(p => `<article class="card predio ${p.urgente ? 'chama' : ''}">
-    <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2>${esc(p.c.nome)}</h2></div>
+    <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2>${esc(p.c.nome)}</h2>${botaoCopiar(p.c, 'nome')}</div>
+    ${dadosDoPredio(p.c)}
     <div>${tag(...p.nivel)} <span class="small muted">${conta(p.abertas, 'atividade aberta', 'atividades abertas')}</span></div>
-    ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : '<p class="muted">Está tudo em dia por aqui.</p>'}
+    ${p.urgentes.length ? ativsDoPredio(p.c, 'Urgentes', p.urgentes, 'urgentes') : ''}
+    ${ativsDoPredio(p.c, 'Hoje', p.doDia)}
+    ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente ? '' : '<p class="muted">Está tudo em dia por aqui.</p>'}
     <p class="small muted" style="margin:0">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
     <div class="row pe"><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Início</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
 };
