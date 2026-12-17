@@ -215,10 +215,14 @@ document.addEventListener('input', e => { if (e.target.dataset.busca) filtrarTab
 function abas(lista, atual, acao) {
   return `<div class="tabs">${lista.map(a => { const [k, t] = Array.isArray(a) ? a : [a, a]; return `<button class="${k === atual ? 'on' : ''}" data-act="${acao}" data-arg="${esc(k)}">${esc(t)}</button>`; }).join('')}</div>`;
 }
-function barras(pares, total) {
+// campo: quando vem, cada linha abre as atividades daquele valor. O par pode trazer um terceiro item, que é o valor a procurar
+function barras(pares, campo) {
   const max = Math.max(1, ...pares.map(p => p[1]));
   if (!pares.length) return '<p class="muted">Sem dados.</p>';
-  return pares.map(([n, v]) => `<div class="hbar"><span>${esc(n)}</span><div class="bar"><i style="width:${(v / max) * 100}%"></i></div><b>${v}</b></div>`).join('');
+  return pares.map(([n, v, valor = n]) => {
+    const dentro = `<span>${esc(n)}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><b>${v}</b>`;
+    return campo ? `<button class="hbar" data-act="verAtividades" data-arg="${esc(campo + '|' + valor)}">${dentro}</button>` : `<div class="hbar">${dentro}</div>`;
+  }).join('');
 }
 const contar = (lista, fn) => Object.entries(lista.reduce((m, x) => { const k = fn(x) || '—'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
 
