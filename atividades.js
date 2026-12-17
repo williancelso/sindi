@@ -104,6 +104,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Na ficha do prédio, diga quantas torres ou blocos e aparece uma linha para o nome de cada um.'],
   ['dez/2026', 'Meus prédios mostra CNPJ e endereço, com botão de copiar, e as atividades urgentes e de hoje.'],
   ['dez/2026', 'Foto na atividade: fotografe o problema no cadastro, e ela fica guardada junto.'],
   ['dez/2026', 'Nova atividade falando: toque em Falar, conte com calma e toque em Parar.'],

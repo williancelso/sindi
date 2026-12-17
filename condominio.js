@@ -27,7 +27,7 @@ const SECOES_CONDO = [
   { k: 'banco', t: 'Conta do condomínio', curto: 'Conta', icone: 'carteira', essencial: ['banco', 'conta'], nota: 'Nos testes, use dados inventados.', campos: [
     { k: 'banco', rotulo: 'Banco' }, { k: 'bancoNum', rotulo: 'Número do banco', dica: 'Ex.: 001' }, { k: 'tipoConta', rotulo: 'Tipo', tipo: 'opcao', opcoes: ['Corrente', 'Poupança'] }, { k: 'agencia', rotulo: 'Agência' }, { k: 'conta', rotulo: 'Conta com dígito' }, { k: 'titular', rotulo: 'Titular' }, { k: 'pix', rotulo: 'Chave Pix' }] },
   { k: 'estrutura', t: 'Estrutura do prédio', curto: 'Estrutura', icone: 'ajustes', essencial: ['torres', 'andares', 'unidades'], campos: [
-    { k: 'tipoTorre', rotulo: 'Aqui se fala', tipo: 'opcao', opcoes: ['Torre', 'Bloco'] }, qtd('torres', 'Quantidade de torres ou blocos'), { k: 'nomesTorres', rotulo: 'Número, letra ou nome de cada um (separe por vírgula)', dica: 'Ex.: A, B ou Torre Ipê, Torre Jatobá', inteiro: true, conta: 'contaTorres' }, qtd('andares', 'Andares'), qtd('aptosAndar', 'Apartamentos por andar'), { ...qtd('unidades', 'Total de apartamentos'), conta: 'contaAptos' },
+    { k: 'tipoTorre', rotulo: 'Aqui se fala', tipo: 'opcao', opcoes: ['Torre', 'Bloco'] }, qtd('torres', 'Quantidade de torres ou blocos'), { k: 'nomesTorres', rotulo: 'Nomes das torres ou blocos', inteiro: true, linhas: 'linhasTorres' }, qtd('andares', 'Andares'), qtd('aptosAndar', 'Apartamentos por andar'), { ...qtd('unidades', 'Total de apartamentos'), conta: 'contaAptos' },
     { k: 'entrega', rotulo: 'Entrega do prédio (habite-se)', tipo: 'date' }, { k: 'construtora', rotulo: 'Construtora', sugestoes: () => db.fornecedores.map(f => f.nome) }, { k: 'funcProprio', rotulo: 'Tem funcionário próprio?', tipo: 'opcao', opcoes: ['Sim', 'Não', 'Não sei'] },
     { titulo: 'Elevadores' }, qtd('elevSocial', 'Sociais'), qtd('elevServico', 'De serviço'),
     { titulo: 'Caixas d’água' }, qtd('aguaQtd', 'Quantidade'), qtd('aguaLitros', 'Capacidade de cada uma (litros)'),
@@ -89,7 +89,11 @@ function fichaPublica(c) {
 const seletorAcesso = (nome, publico, t) => `<fieldset class="acesso"><legend class="vis-oculto">Quem pode saber: ${esc(t)}</legend>${['Interno', 'Público'].map(v => `<label class="opc"><input type="radio" name="${nome}" value="${v}" ${publico === (v === 'Público') ? 'checked' : ''}><span>${v}</span></label>`).join('')}</fieldset>`;
 const temValor = v => Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '';
 const areasDe = c => [...(c.areas || []), ...String(c.outrasAreas || '').split(',').map(a => a.trim()).filter(Boolean)];
-const nomesTorresDe = c => String(c.nomesTorres || '').split(',').map(a => a.trim()).filter(Boolean);
+// o nome de cada torre, na ordem (guardado separado por vírgula). Lê também o texto corrido de antes: "1 Solar e 2 Pontal"
+const torresDe = c => String(c.nomesTorres || '').split(/,|\s+e\s+(?=\d)/).map((a, i) => a.trim().replace(/^(\d+)\s+(?=\D)/, (m, n) => Number(n) === i + 1 ? '' : m));
+const MAX_TORRES = 60, quantasTorres = c => Math.min(MAX_TORRES, temValor(c.torres) ? c.torres : c.nomesTorres ? torresDe(c).length : 0);
+// como se fala: "A" e "Torre Ipê" vão sozinhos; "Solar" leva o número, "1 Solar"
+const nomesTorresDe = c => torresDe(c).slice(0, quantasTorres(c)).map((n, i) => !n || n.length < 3 || /^(torre|bloco|\d)/i.test(n) ? n : `${i + 1} ${n}`).filter(Boolean);
 const secaoPronta = (c, s) => s.essencial.every(k => temValor(c[k])) && !(s.k === 'garagem' && c.garagem === 'Sim' && !temValor(c.vagas));
 const partesFicha = c => SECOES_CONDO.filter(s => s.essencial).map(s => secaoPronta(c, s));
 const enderecoDe = c => [[c.endereco, c.numero].filter(Boolean).join(', '), c.complemento, c.bairro, [c.cidade, c.uf].filter(Boolean).join(' - '), c.cep && 'CEP ' + c.cep].filter(Boolean).join(' · ');
@@ -155,7 +159,7 @@ rotas.condominio = (id, sec) => {
     <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" style="width:0"></i></div>
       <div class="partes">${SECOES_CONDO.map(s => `<button data-act="irSecao" data-arg="${s.k}" data-parte="${s.k}"><span class="marca"></span>${s.curto}</button>`).join('')}</div></nav>
     <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><div class="row topico"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.k === 'moradores' ? '' : seletorAcesso('acesso_' + s.k, ehPublico(c, s.k), s.t)}</div>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
-      ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.k === 'administracao' ? ataFicha(c) : ''}${s.lista ? listaFicha(c, s.lista) : ''}
+      ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro">${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${f.linhas ? `<div id="${f.linhas}"></div>` : campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.k === 'administracao' ? ataFicha(c) : ''}${s.lista ? listaFicha(c, s.lista) : ''}
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
       ${s.k === 'moradores' ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
@@ -170,6 +174,17 @@ function listaFicha(c, lista) {
   return `${L.titulo ? `<h3>${L.titulo}</h3>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div><b>${esc(x.nome || x[L.chave])}</b> ${x.nome ? tag(x[L.chave], 'azul') : ''}${detalhesDoItem(x).map(d => `<div class="small muted">${esc(d)}</div>`).join('')}</div>${lista === 'setores' ? seletorAcesso('contato_' + x.id, contatoPublico(c, x), x.nome || x[L.chave]) : ''}<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(x.nome || x[L.chave])}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(x.nome || x[L.chave])}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
     <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}</div>`;
 }
+// uma linha por torre, conforme a quantidade. Só redesenha quando muda a quantidade ou o jeito de falar, para não tirar o cursor do lugar
+function linhasTorres(c, n) {
+  const el = $('#linhasTorres'), tipo = c.tipoTorre || 'Torre', marca = tipo + n; if (el.dataset.marca === marca) return;
+  const nomes = torresDe(c); el.dataset.marca = marca;
+  el.innerHTML = n ? `<fieldset class="opcoes torres"><legend>Nome de cada ${tipo.toLowerCase()}</legend>${Array.from({ length: n }, (_, i) => `<label><span>${tipo} ${i + 1}</span><input name="torre_${i}" value="${esc(nomes[i] || '')}" placeholder="${i ? 'Nome ou letra' : 'Ex.: Solar'}" autocomplete="off"></label>`).join('')}</fieldset>` : '<p class="small muted">Diga a quantidade e eu abro uma linha para o nome de cada uma.</p>';
+}
+// as linhas aparecem enquanto a pessoa digita a quantidade
+document.addEventListener('input', e => {
+  const form = e.target.name === 'torres' && e.target.closest('[data-ficha]'), c = form && condo(form.dataset.ficha);
+  if (c) linhasTorres(c, e.target.value === '' ? quantasTorres({ ...c, torres: '' }) : Math.min(MAX_TORRES, Math.max(0, Math.floor(Number(e.target.value)))));
+});
 // marca as partes prontas, esconde o que não se aplica e mostra as contas, sem redesenhar a tela
 function atualizarFicha(c) {
   const partes = partesFicha(c), n = partes.filter(Boolean).length;
@@ -179,8 +194,7 @@ function atualizarFicha(c) {
   for (const s of SECOES_CONDO) for (const f of s.campos || []) if (f.se) $(`[data-se="${f.k}"]`).hidden = !f.se(c);
   const porConta = c.torres * c.andares * c.aptosAndar;
   $('#contaAptos').textContent = porConta && porConta !== c.unidades ? `Pela conta seriam ${porConta}: ${c.torres} × ${c.andares} andares × ${c.aptosAndar} por andar.` : '';
-  const nomes = nomesTorresDe(c).length;
-  $('#contaTorres').textContent = nomes && temValor(c.torres) && nomes !== c.torres ? `Aqui tem ${conta(nomes, 'nome', 'nomes')} para ${conta(c.torres, 'torre ou bloco', 'torres ou blocos')}.` : '';
+  linhasTorres(c, quantasTorres(c));
   const soma = Number(c.vagasTravadas || 0) + Number(c.vagasLivres || 0);
   $('#contaVagas').textContent = soma && temValor(c.vagas) && soma !== c.vagas ? `Travadas e destravadas somam ${soma}.` : '';
 }
@@ -190,6 +204,10 @@ document.addEventListener('change', e => {
   if (e.target.id === 'fichaLogo') return lerLogo(c, e.target.files[0]);
   if (e.target.name.startsWith('acesso_')) return mudarAcesso(c, e.target);
   if (e.target.name.startsWith('contato_')) return mudarAcessoContato(c, e.target);
+  if (e.target.name.startsWith('torre_')) { // a vírgula separa os nomes, então não entra em um nome
+    const nomes = torresDe(c); e.target.value = e.target.value.replace(/[,\s]+/g, ' ').trim(); nomes[Number(e.target.name.slice(6))] = e.target.value;
+    c.nomesTorres = Array.from(nomes, n => n || '').join(', ').replace(/[,\s]+$/, ''); salvar(); return;
+  }
   const f = SECOES_CONDO.flatMap(s => s.campos || []).find(x => x.k === e.target.name); if (!f) return;
   let v = lerCampos([f], form)[f.k];
   if (f.tipo === 'number') { v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value)); e.target.value = v; }
@@ -219,7 +237,7 @@ function mudarAcessoContato(c, el) {
 }
 // os campos preenchidos de um tópico, um por linha, para ler de uma vez
 function linhasDosCampos(c, s) {
-  const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
+  const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : f.k === 'nomesTorres' ? juntar(nomesTorresDe(c)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
   let grupo = ''; const L = [];
   for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(c[f.k]) && (!f.se || f.se(c))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, c[f.k])}`); }
   return L;
