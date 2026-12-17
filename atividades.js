@@ -102,6 +102,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Marcou na Agenda do síndico? O e-mail para a gerência já abre pronto, com dia, horário e pautas.'],
   ['dez/2026', 'O subsíndico acompanha os checklists do prédio dele pelo próprio link, sem senha: datas, resultado e fotos.'],
   ['dez/2026', 'No Painel, toque numa prioridade, num tipo ou em qualquer linha dos quadros para abrir as atividades dela.'],
   ['dez/2026', 'Agenda do síndico: conselho, assembleia, café e vistoria de todos os prédios num calendário, cada um com a sua cor.'],

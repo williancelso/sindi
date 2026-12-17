@@ -55,7 +55,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `prazos.js` | Prazos de manutenção, com a fonte de cada um, e Vencimentos |
 | `pedidos.js` | Pedido do morador: prazo da resposta, próximo passo e mensagem |
 | `predios.js` | Meus prédios e o Resumo do mês |
-| `agenda.js` | Agenda do síndico: o calendário do mês e os compromissos, com uma cor por tipo |
+| `agenda.js` | Agenda do síndico: o calendário do mês e os compromissos, com uma cor por tipo, e o e-mail pronto para a gerência |
 | `visitas.js` | Visita do síndico: roteiro, anotações, fotos e relatório |
 | `notificacoes.js` | Notificações a moradores |
 | `conselho.js` | Conselho: quem é, o que foi mandado e as respostas |
