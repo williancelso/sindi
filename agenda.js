@@ -1,12 +1,15 @@
 // Agenda do síndico: reuniões, assembleias, cafés e vistorias de todos os prédios num calendário só.
-// db.eventos guarda um registro por compromisso: tipo, prédio (vazio quando é de todos), nome, dia, horário, local e observação.
+// db.eventos guarda um registro por compromisso: tipo, prédio (vazio quando é de todos), nome, dia, horário, local e observação (na assembleia, são as pautas).
 
 // cada tipo tem a sua cor, da paleta da marca. A assembleia fica em azul telhado: o amarelo não entra na paleta (Willian, 17/12/2026)
 const COMPROMISSOS = { 'Reunião de conselho': 'pessego', Assembleia: 'telhado', 'Café com síndico': 'ceu', Vistoria: 'salvia', Outro: 'nuvem' };
+const nomeDaObs = tipo => tipo === 'Assembleia' ? 'Pautas' : 'Observação';
 const CAMPOS_COMPROMISSO = [{ k: 'tipo', rotulo: 'O que é', tipo: 'opcao', opcoes: Object.keys(COMPROMISSOS), obrig: true, inteiro: true },
   { k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: () => [{ v: '', t: 'Nenhum em especial' }, ...optCondos()], semVazio: true }, { k: 'titulo', rotulo: 'Nome, se quiser outro', dica: 'Ex.: Assembleia de eleição' },
   { k: 'data', rotulo: 'Dia', tipo: 'date', obrig: true }, { k: 'local', rotulo: 'Onde', dica: 'Ex.: Salão de festas' }, { k: 'hora', rotulo: 'Começa às', tipo: 'time' }, { k: 'fim', rotulo: 'Termina às', tipo: 'time' },
-  { k: 'obs', rotulo: 'Observação', tipo: 'textarea', inteiro: true }];
+  { k: 'obs', rotulo: 'Pautas ou observação', inteiro: true, desenhar: (v, d) => `<label class="f"><span id="nomeDaObs">${nomeDaObs(d.tipo)}</span><textarea name="obs">${esc(v)}</textarea></label>` }];
+// o nome do campo acompanha o tipo escolhido
+document.addEventListener('change', e => { if (e.target.name === 'tipo' && $('#nomeDaObs')) $('#nomeDaObs').textContent = nomeDaObs(e.target.value); });
 const compromisso = id => db.eventos.find(e => e.id === id);
 const horarioDe = e => e.hora ? e.hora + (e.fim ? ' às ' + e.fim : '') : 'Dia todo';
 let mesAgenda = ''; // vazio é o mês de hoje
@@ -40,7 +43,7 @@ acoes.novoCompromisso = arg => { const [data, tipo] = (arg || '').split('|'); fo
 acoes.editarCompromisso = id => { const e = compromisso(id); formulario({ titulo: 'Editar compromisso', historico: 'eventos|' + id, campos: CAMPOS_COMPROMISSO, largo: true, valores: { ...e, titulo: e.titulo === e.tipo ? '' : e.titulo }, aoSalvar: d => guardarCompromisso(d, compromisso(id)) }); };
 acoes.verCompromisso = id => {
   const e = compromisso(id), info = (t, v) => v ? `<div><b>${t}</b>${esc(v)}</div>` : '';
-  abrirModal({ titulo: e.titulo, corpo: `<div class="info duas">${info('O que é', e.tipo)}${info('Condomínio', e.condoId && nomeCondo(e.condoId))}${info('Dia', dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}${info('Horário', horarioDe(e))}${info('Onde', e.local)}</div>${e.obs ? `<p style="white-space:pre-wrap">${esc(e.obs)}</p>` : ''}`,
+  abrirModal({ titulo: e.titulo, corpo: `<div class="info duas">${info('O que é', e.tipo)}${info('Condomínio', e.condoId && nomeCondo(e.condoId))}${info('Dia', dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}${info('Horário', horarioDe(e))}${info('Onde', e.local)}</div>${e.obs ? `<h3 class="mt">${nomeDaObs(e.tipo)}</h3><p style="white-space:pre-wrap">${esc(e.obs)}</p>` : ''}`,
     rodape: `<button class="btn danger esquerda" data-act="excluirCompromisso" data-arg="${id}">Excluir</button><button class="btn" data-fechar>Fechar</button><button class="btn pri" data-act="editarCompromisso" data-arg="${id}">Editar</button>` });
 };
 acoes.excluirCompromisso = id => { const e = compromisso(id); db.eventos = db.eventos.filter(x => x.id !== id); salvar(); fecharModal(); render(); toast(`${e.titulo} saiu da agenda.`, { desfazer: () => { db.eventos.push(e); } }); };
