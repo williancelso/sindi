@@ -1,8 +1,8 @@
 // Agenda do síndico: reuniões, assembleias, cafés e vistorias de todos os prédios num calendário só.
 // db.eventos guarda um registro por compromisso: tipo, prédio (vazio quando é de todos), nome, dia, horário, local e observação (na assembleia, são as pautas).
 
-// cada tipo tem a sua cor, da paleta da marca. A assembleia fica em azul telhado: o amarelo não entra na paleta (Willian, 17/12/2026)
-const COMPROMISSOS = { 'Reunião de conselho': 'pessego', Assembleia: 'telhado', 'Café com síndico': 'ceu', Vistoria: 'salvia', Outro: 'nuvem' };
+// cada tipo tem a sua cor, da paleta da marca. O laranja (calêndula) e o amarelo (camomila) entraram na paleta a pedido de Willian, em 17/12/2026
+const COMPROMISSOS = { 'Reunião de conselho': 'calendula', Assembleia: 'camomila', 'Café com síndico': 'ceu', Vistoria: 'salvia', Outro: 'nuvem' };
 const nomeDaObs = tipo => tipo === 'Assembleia' ? 'Pautas' : 'Observação';
 const CAMPOS_COMPROMISSO = [{ k: 'tipo', rotulo: 'O que é', tipo: 'opcao', opcoes: Object.keys(COMPROMISSOS), obrig: true, inteiro: true },
   { k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: () => [{ v: '', t: 'Nenhum em especial' }, ...optCondos()], semVazio: true }, { k: 'titulo', rotulo: 'Nome, se quiser outro', dica: 'Ex.: Assembleia de eleição' },

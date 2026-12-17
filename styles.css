@@ -3,7 +3,7 @@
    Cantos arredondados (24 px nas caixas), cores chapadas, nada de sombra dura, degradê ou 3D.
    Calma de hotel: muito respiro, títulos em peso normal com etiqueta pequena em caixa alta acima. */
 :root{
-  --ceu:#8FB3D1; --salvia:#7A9A7E; --pessego:#E9B99C; --telhado:#5B7DA3; --texto:#2E3A4F; --nuvem:#F5F8FB;
+  --ceu:#8FB3D1; --salvia:#7A9A7E; --pessego:#E9B99C; --calendula:#E8995F; --camomila:#F0DF90; --telhado:#5B7DA3; --texto:#2E3A4F; --nuvem:#F5F8FB;
   /* as mesmas cores, mais leves, para fundos suaves */
   --ceu-t:rgba(143,179,209,.22); --salvia-t:rgba(122,154,126,.16); --pessego-t:rgba(233,185,156,.34); --telhado-t:rgba(91,125,163,.08);
   --pessego-claro:#F8E7DD;
@@ -211,11 +211,11 @@ tr.click:hover td{background:var(--nuvem)}
 .cal .ev.prev{background:transparent;border:1px dashed var(--telhado);color:var(--suave)}
 .cal .ev.atr{background:var(--pessego-t)}
 /* agenda do síndico: a cor do tipo na borda e, mais clara, no fundo, para o texto continuar em azul noite */
-.cor-pessego{--cor:var(--pessego)}.cor-telhado{--cor:var(--telhado)}.cor-ceu{--cor:var(--ceu)}.cor-salvia{--cor:var(--salvia)}.cor-nuvem{--cor:var(--linha-forte)}
+.cor-calendula{--cor:var(--calendula);--forca:85%}.cor-camomila{--cor:var(--camomila);--forca:85%}.cor-ceu{--cor:var(--ceu)}.cor-salvia{--cor:var(--salvia)}.cor-nuvem{--cor:var(--linha-forte)}
 .agenda .d{cursor:pointer;min-height:118px}
 .agenda .d.folga{background:var(--nuvem)}
 .agenda .num{background:none;border:0;padding:2px 0;font:inherit;color:inherit;cursor:pointer}
-.agenda .ev{width:100%;border:0;border-left:5px solid var(--cor);background:color-mix(in srgb,var(--cor) 50%,var(--papel));color:var(--texto);font:inherit;text-align:left;padding:4px 7px}
+.agenda .ev{width:100%;border:0;border-left:5px solid var(--cor);background:color-mix(in srgb,var(--cor) var(--forca,50%),var(--papel));color:var(--texto);font:inherit;text-align:left;padding:4px 7px}
 .agenda .ev b,.agenda .ev span{display:block;overflow:hidden;text-overflow:ellipsis}
 .agenda .ev.passou{background:color-mix(in srgb,var(--cor) 20%,var(--papel))}
 .mes-agenda{min-width:160px;text-align:center}
