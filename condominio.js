@@ -27,8 +27,9 @@ const SECOES_CONDO = [
   { k: 'banco', t: 'Conta do condomínio', curto: 'Conta', icone: 'carteira', essencial: ['banco', 'conta'], nota: 'Nos testes, use dados inventados.', campos: [
     { k: 'banco', rotulo: 'Banco' }, { k: 'bancoNum', rotulo: 'Número do banco', dica: 'Ex.: 001' }, { k: 'tipoConta', rotulo: 'Tipo', tipo: 'opcao', opcoes: ['Corrente', 'Poupança'] }, { k: 'agencia', rotulo: 'Agência' }, { k: 'conta', rotulo: 'Conta com dígito' }, { k: 'titular', rotulo: 'Titular' }, { k: 'pix', rotulo: 'Chave Pix' }] },
   { k: 'estrutura', t: 'Estrutura do prédio', curto: 'Estrutura', icone: 'ajustes', essencial: ['torres', 'andares', 'unidades'], campos: [
-    { k: 'tipoTorre', rotulo: 'Aqui se fala', tipo: 'opcao', opcoes: ['Torre', 'Bloco'] }, qtd('torres', 'Quantidade de torres ou blocos'), { k: 'nomesTorres', rotulo: 'Nomes das torres ou blocos', inteiro: true, linhas: 'linhasTorres' }, qtd('andares', 'Andares'), qtd('aptosAndar', 'Apartamentos por andar'), { ...qtd('unidades', 'Total de apartamentos'), conta: 'contaAptos' },
-    { k: 'entrega', rotulo: 'Entrega do prédio (habite-se)', tipo: 'date' }, { k: 'construtora', rotulo: 'Construtora', sugestoes: () => db.fornecedores.map(f => f.nome) }, { k: 'funcProprio', rotulo: 'Tem funcionário próprio?', tipo: 'opcao', opcoes: ['Sim', 'Não', 'Não sei'] },
+    { k: 'tipoTorre', rotulo: 'Aqui se fala', tipo: 'opcao', opcoes: ['Torre', 'Bloco'] }, qtd('torres', 'Quantidade de torres ou blocos'), { k: 'nomesTorres', rotulo: 'Nomes das torres ou blocos', inteiro: true, linhas: 'linhasTorres' },
+    { titulo: 'Andares e apartamentos', solto: true }, qtd('andares', 'Andares'), qtd('aptosAndar', 'Apartamentos por andar'), { ...qtd('unidades', 'Total de apartamentos'), conta: 'contaAptos' },
+    { titulo: 'Sobre o prédio', solto: true }, { k: 'entrega', rotulo: 'Entrega do prédio (habite-se)', tipo: 'date' }, { k: 'construtora', rotulo: 'Construtora', sugestoes: () => db.fornecedores.map(f => f.nome) }, { k: 'funcProprio', rotulo: 'Tem funcionário próprio?', tipo: 'opcao', opcoes: ['Sim', 'Não', 'Não sei'] },
     { titulo: 'Elevadores' }, qtd('elevSocial', 'Sociais'), qtd('elevServico', 'De serviço'),
     { titulo: 'Caixas d’água' }, qtd('aguaQtd', 'Quantidade'), qtd('aguaLitros', 'Capacidade de cada uma (litros)'),
     { titulo: 'Caixas de esgoto' }, qtd('esgotoQtd', 'Quantidade'), qtd('esgotoLitros', 'Capacidade de cada uma (litros)'),
@@ -178,7 +179,7 @@ function listaFicha(c, lista) {
 function linhasTorres(c, n) {
   const el = $('#linhasTorres'), tipo = c.tipoTorre || 'Torre', marca = tipo + n; if (el.dataset.marca === marca) return;
   const nomes = torresDe(c); el.dataset.marca = marca;
-  el.innerHTML = n ? `<fieldset class="opcoes torres"><legend>Nome de cada ${tipo.toLowerCase()}</legend>${Array.from({ length: n }, (_, i) => `<label><span>${tipo} ${i + 1}</span><input name="torre_${i}" value="${esc(nomes[i] || '')}" placeholder="${i ? 'Nome ou letra' : 'Ex.: Solar'}" autocomplete="off"></label>`).join('')}</fieldset>` : '<p class="small muted">Diga a quantidade e eu abro uma linha para o nome de cada uma.</p>';
+  el.innerHTML = n ? `<h3>${tipo}s</h3><div class="grid g2">${Array.from({ length: n }, (_, i) => `<label class="f"><span>${tipo} ${i + 1}</span><input name="torre_${i}" value="${esc(nomes[i] || '')}" placeholder="${i ? 'Nome ou letra' : 'Ex.: Solar'}" autocomplete="off"></label>`).join('')}</div>` : '<p class="small muted">Diga a quantidade e eu abro uma linha para o nome de cada uma.</p>';
 }
 // as linhas aparecem enquanto a pessoa digita a quantidade
 document.addEventListener('input', e => {
@@ -239,7 +240,7 @@ function mudarAcessoContato(c, el) {
 function linhasDosCampos(c, s) {
   const valor = (f, v) => f.k === 'equipe' ? juntar(v.map(nomeUser)) : f.k === 'nomesTorres' ? juntar(nomesTorresDe(c)) : Array.isArray(v) ? juntar(v) : f.tipo === 'date' ? fmt(v) : f.tipo === 'number' ? Number(v).toLocaleString('pt-BR') : v;
   let grupo = ''; const L = [];
-  for (const f of s.campos || []) { if (f.titulo) { grupo = f.titulo + ': '; continue; } if (temValor(c[f.k]) && (!f.se || f.se(c))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, c[f.k])}`); }
+  for (const f of s.campos || []) { if (f.titulo) { grupo = f.solto ? '' : f.titulo + ': '; continue; } if (temValor(c[f.k]) && (!f.se || f.se(c))) L.push(`${grupo ? grupo + f.rotulo.toLowerCase() : f.k === 'areas' ? 'O prédio tem' : f.rotulo}: ${valor(f, c[f.k])}`); }
   return L;
 }
 // mostra, tópico por tópico, o que a Sindi pode contar aos moradores deste prédio
