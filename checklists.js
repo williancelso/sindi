@@ -110,7 +110,7 @@ rotas.checklists = () => {
     { t: 'Próxima', f: c => { const a = ultimaAberta(c); return a ? `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>` : '—'; } },
     { t: 'Última', f: c => { const a = ultimaFeita(c); return a ? `${fmt(a.fechamento)} ${resultado(a)}` : '—'; } },
     { t: '', f: c => `<button class="btn sm" data-act="fazerChecklist" data-arg="${c.id}">Fazer agora</button>` }],
-    L, { attrs: c => `data-go="#/checklist/${c.id}"`, vazio: 'Nenhum checklist ainda. Comece por um lugar, como o salão de festas.' })}`;
+    L, { attrs: c => `data-go="#/checklist/${c.id}"`, vazio: 'Nenhum checklist ainda. Comece por um lugar, como o salão de festas.' })}${quemAcompanha()}`;
 };
 rotas.vistorias = rotas.checklists; // endereço de antes
 const ultimaFeita = ck => ocorrencias(ck).filter(a => !aberta(a)).sort((a, b) => a.fechamento < b.fechamento ? 1 : -1)[0];

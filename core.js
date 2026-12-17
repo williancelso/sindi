@@ -57,6 +57,8 @@ const dataDe = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Nu
 const somaDias = (s, n) => { const x = dataDe(s); x.setDate(x.getDate() + n); return iso(x); };
 const somaMeses = (s, n) => { const x = dataDe(s); x.setMonth(x.getMonth() + n); return iso(x); };
 const somaDiasUteis = (s, n) => { const x = dataDe(s); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return iso(x); };
+const aberta = a => a.status !== 'Resolvido';
+const atrasada = a => aberta(a) && a.prazo && dataDe(a.prazo) < hoje();
 const diasAte = s => s ? Math.round((dataDe(s) - hoje()) / 86400000) : null;
 // a data dita do jeito que a gente fala: "há 2 dias", "hoje", "em 5 dias"
 const faltam = s => { const d = diasAte(s); return d === 0 ? 'hoje' : d === 1 ? 'amanhã' : d === -1 ? 'ontem' : d < 0 ? `há ${-d} dias` : `em ${d} dias`; };

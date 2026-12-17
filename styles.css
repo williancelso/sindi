@@ -328,6 +328,10 @@ tr.click:hover td{background:var(--nuvem)}
 .pagina-conselho .content{padding:34px 20px 80px}
 .pagina-conselho .content>*{max-width:760px}
 .cartao-conselho{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;margin:0 auto 12px}
+.conferencias details{border-bottom:1px solid var(--linha)}.conferencias details:last-child{border-bottom:0}
+.conferencias summary{display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer;list-style:none}.conferencias summary::-webkit-details-marker{display:none}
+.conferencias summary::after{content:"▾";color:var(--telhado);transition:transform .2s}.conferencias details[open]>summary::after{transform:rotate(180deg)}
+.conferencias summary>div{flex:1;min-width:0}.conferencias .ck-item{padding-left:14px}
 .cartao-conselho>span:first-child{flex:1;min-width:0}.cartao-conselho b{display:block;font-size:17px}
 .volta-visita{display:flex;align-items:center;gap:10px;background:var(--pessego-claro);border-radius:var(--raio-m);padding:10px 16px;margin-bottom:22px;color:var(--texto);text-decoration:none}
 .volta-visita span{flex:1;min-width:0}.volta-visita .nq{flex:none;font-weight:700;text-decoration:underline}

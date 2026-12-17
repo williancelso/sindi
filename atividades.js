@@ -7,8 +7,6 @@ const PASSO_MESES = { Mensal: 1, Bimestral: 2, Trimestral: 3, Semestral: 6, Anua
 const RECORR = ['Não se repete', 'Semanal', ...Object.keys(PASSO_MESES)];
 const corPrio = p => ({ Urgente: 'vermelho', Alta: 'laranja', Normal: 'azul' }[p] || '');
 const corStatus = s => ({ Resolvido: 'verde', 'Em andamento': 'azul', 'Aguardando assembleia': 'roxo' }[s] || 'laranja');
-const atrasada = a => a.status !== 'Resolvido' && a.prazo && dataDe(a.prazo) < hoje();
-const aberta = a => a.status !== 'Resolvido';
 const proxData = (s, rec) => rec === 'Semanal' ? somaDias(s, 7) : PASSO_MESES[rec] ? somaMeses(s, PASSO_MESES[rec]) : null;
 const ativ = id => db.atividades.find(a => a.id === id);
 const tmr = lista => { const r = lista.filter(a => a.status === 'Resolvido' && a.fechamento); return r.length ? Math.round(r.reduce((s, a) => s + Math.max(0, (dataDe(a.fechamento) - dataDe(a.abertura)) / 86400000), 0) / r.length) : 0; };
@@ -104,6 +102,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'O subsíndico acompanha os checklists do prédio dele pelo próprio link, sem senha: datas, resultado e fotos.'],
   ['dez/2026', 'No Painel, toque numa prioridade, num tipo ou em qualquer linha dos quadros para abrir as atividades dela.'],
   ['dez/2026', 'Agenda do síndico: conselho, assembleia, café e vistoria de todos os prédios num calendário, cada um com a sua cor.'],
   ['dez/2026', 'Meus prédios: o pedido do morador agora é a primeira coisa do cartão.'],

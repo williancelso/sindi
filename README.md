@@ -59,7 +59,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `visitas.js` | Visita do síndico: roteiro, anotações, fotos e relatório |
 | `notificacoes.js` | Notificações a moradores |
 | `conselho.js` | Conselho: quem é, o que foi mandado e as respostas |
-| `conselho.html`, `conselho-pagina.js` | A página que o conselheiro abre pelo link dele |
+| `conselho.html`, `conselho-pagina.js` | A página que o conselheiro abre pelo link dele. O subsíndico acompanha também os checklists do prédio |
 | `historico.js` | Histórico: a tela e, na demonstração, a anotação das mudanças |
 | `modulos.js` | Demais módulos |
 | `servidor.mjs` | Servidor local opcional |
