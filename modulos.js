@@ -1,4 +1,4 @@
-// Orçamentos, Pagamentos, Fornecedores, Documentos, Inventário, Férias, Condomínios, Minha conta e Ajuda.
+// Orçamentos, Pagamentos, Fornecedores, Documentos, Inventário, Condomínios, Minha conta e Ajuda.
 
 // ================= ORÇAMENTOS =================
 const ETAPAS_ORC = ['Levantamento', 'Cotação', 'Análise', 'Aprovação do conselho', 'Contratação'];
@@ -208,21 +208,6 @@ acoes.etiquetas = cid => { const I = inv(cid); I.etiquetas = true; salvar(); ren
   $('#areaEtiquetas').innerHTML = `<div class="grid g4 mt">${I.itens.map(i => `<div class="label-qr"><div class="small">${esc(nomeCondo(cid))}</div><div class="cod">${codigo(cid, i)}</div><b>${esc(i.nome)}</b><div class="small muted">${esc(i.local || '')}</div></div>`).join('')}</div>`;
   imprimir(); };
 
-// ================= CONTROLE DE FÉRIAS =================
-const CAMPOS_FUNC = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true }, { k: 'nome', rotulo: 'Nome do funcionário', obrig: true }, { k: 'cargo', rotulo: 'Cargo' }, { k: 'telefone', rotulo: 'Telefone' },
-  { k: 'email', rotulo: 'E-mail' }, { k: 'cpf', rotulo: 'CPF' }, { k: 'ctps', rotulo: 'CTPS' }, { k: 'admissao', rotulo: 'Data da admissão', tipo: 'date', obrig: true }, { k: 'feriasTiradas', rotulo: 'Férias já tiradas (períodos)', tipo: 'number', padrao: 0 }];
-function ferias(e) {
-  const n = Number(e.feriasTiradas || 0); const ini = somaMeses(e.admissao, n * 12); const adq = somaMeses(ini, 12); const lim = somaMeses(adq, 12);
-  const st = diasAte(adq) > 0 ? ['Em aquisição', ''] : diasAte(lim) < 0 ? ['Vencida (pagar em dobro)', 'vermelho'] : diasAte(lim) <= 60 ? ['Liberada · marcar logo', 'laranja'] : ['Liberada', 'verde'];
-  return { ref: `${n + 1}º período`, ini, adq, lim, dias: diasAte(lim), st };
-}
-rotas.ferias = () => `<div class="row"><div><h1>Controle de férias</h1><p class="sub">Período aquisitivo e prazo para conceder as férias dos funcionários.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoFunc">+ Cadastrar</button></div>
-  ${tabela([{ t: 'Funcionário', f: e => `<b>${esc(e.nome)}</b><div class="small muted">${[e.cargo, nomeCondo(e.condoId)].filter(Boolean).map(esc).join(' · ')}</div>` }, { t: 'Período aquisitivo', f: e => `${fmt(ferias(e).ini)} a ${fmt(ferias(e).adq)}<div class="small muted">${ferias(e).ref}</div>` }, { t: 'Data limite', f: e => `${fmt(ferias(e).lim)}<div class="small muted">${faltam(ferias(e).lim)}</div>` }, { t: 'Status', f: e => tag(...ferias(e).st) }, { t: '', f: e => diasAte(ferias(e).adq) <= 0 ? `<button class="btn sm" data-act="registrarFerias" data-arg="${e.id}">Registrar férias</button>` : '' }],
-    doCondo(db.funcionarios), { busca: 'funcionário', attrs: e => `data-act="editFunc" data-arg="${e.id}"` })}`;
-acoes.novoFunc = () => formulario({ titulo: 'Novo funcionário', campos: CAMPOS_FUNC, largo: true, valores: { condoId: db.ui.condo }, aoSalvar: d => { db.funcionarios.push({ id: uid('e'), ...d }); } });
-acoes.editFunc = id => { const e = db.funcionarios.find(x => x.id === id); formulario({ titulo: 'Editar funcionário', historico: 'funcionarios|' + id, campos: CAMPOS_FUNC, largo: true, valores: e, aoSalvar: d => Object.assign(e, d) }); };
-acoes.registrarFerias = id => { const e = db.funcionarios.find(x => x.id === id); confirmar(`Registrar que ${e.nome} tirou as férias do ${ferias(e).ref}?`, () => { e.feriasTiradas = Number(e.feriasTiradas || 0) + 1; }, 'Registrar'); };
-
 // ================= MINHA CONTA =================
 let abaConta = 'dados';
 rotas.conta = () => {
@@ -301,7 +286,8 @@ rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e
     <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu abro a ficha: estrutura, áreas comuns, garagem, conta, corpo diretivo e prestadores. O que você preencher, eu respondo quando perguntar.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
     <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. ${ia.ligada ? 'Escreva, fale ou fotografe: eu preparo e você confere. Se forem dois problemas, separo em duas.' : 'Escreva ou fale, e junte a foto: eu preparo e você confere.'}</p></div>
     <div class="card"><h3>${ic('balao', 30)} Pedidos dos moradores</h3><p>Todo pedido tem um prazo para a primeira resposta. Em “Responder ao morador”, você diz quem cuida e o próximo passo, e eu escrevo a mensagem.</p></div>
-    <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos, manutenções e férias na mesma lista, com o comprovante junto. Eu aviso antes de vencer.</p></div>
+    <div class="card"><h3>${ic('agenda', 30)} Agenda do síndico</h3><p>Reunião de conselho, assembleia, café e vistoria de todos os prédios no mesmo calendário. Toque num dia para marcar.</p></div>
+    <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos e manutenções na mesma lista, com o comprovante junto. Eu aviso antes de vencer.</p></div>
     <div class="card"><h3>${ic('nuvem', 30)} Resumo do mês</h3><p>Uma página por prédio com o que foi feito, o que está aberto, o que foi pago e o que vence. Dá para imprimir, salvar em PDF ou copiar em texto.</p></div>
     <div class="card"><h3>${ic('visita', 30)} Visitas</h3><p>Ao chegar no prédio, toque em “Cheguei”. Eu mostro o que vale olhar, você fotografa e anota, e o relatório sai pronto, com a hora de cada coisa.</p></div>
     <div class="card"><h3>${ic('conselho', 30)} Conselho</h3><p>Cada conselheiro recebe um link só dele. Você manda o resumo do mês ou pede a opinião sobre um orçamento, e a resposta aparece aqui.</p></div>

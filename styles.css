@@ -210,6 +210,16 @@ tr.click:hover td{background:var(--nuvem)}
 .cal .ev{display:block;margin-top:4px;padding:2px 7px;border-radius:8px;background:var(--ceu-t);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}
 .cal .ev.prev{background:transparent;border:1px dashed var(--telhado);color:var(--suave)}
 .cal .ev.atr{background:var(--pessego-t)}
+/* agenda do síndico: a cor do tipo na borda e, mais clara, no fundo, para o texto continuar em azul noite */
+.cor-pessego{--cor:var(--pessego)}.cor-telhado{--cor:var(--telhado)}.cor-ceu{--cor:var(--ceu)}.cor-salvia{--cor:var(--salvia)}.cor-nuvem{--cor:var(--linha-forte)}
+.agenda .d{cursor:pointer;min-height:118px}
+.agenda .d.folga{background:var(--nuvem)}
+.agenda .num{background:none;border:0;padding:2px 0;font:inherit;color:inherit;cursor:pointer}
+.agenda .ev{width:100%;border:0;border-left:5px solid var(--cor);background:color-mix(in srgb,var(--cor) 50%,var(--papel));color:var(--texto);font:inherit;text-align:left;padding:4px 7px}
+.agenda .ev b,.agenda .ev span{display:block;overflow:hidden;text-overflow:ellipsis}
+.agenda .ev.passou{background:color-mix(in srgb,var(--cor) 20%,var(--papel))}
+.mes-agenda{min-width:160px;text-align:center}
+.legenda i{width:14px;height:14px;border-radius:5px;background:var(--cor);flex:none}
 
 /* janela (modal) */
 .modal-bg{position:fixed;inset:0;background:rgba(46,58,79,.32);backdrop-filter:blur(3px);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:50;overflow:auto}
@@ -296,6 +306,10 @@ tr.click:hover td{background:var(--nuvem)}
 .predio .dado>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .predio .ativs h3{margin:0 0 4px;font-size:15px}
 .predio .ativs p{margin:0}
+.predio .pedidos{background:var(--ceu-t);border-radius:16px;padding:12px 14px}
+.predio .pedidos.tem{background:var(--ceu)}
+.predio .pedidos.tem a{color:var(--texto);border-color:currentColor;text-decoration-color:currentColor}
+.predio .pedidos summary{cursor:pointer}
 .predio .urgentes{background:var(--pessego);border-radius:16px;padding:12px 14px}
 .predio .urgentes a{color:var(--texto);border-color:currentColor;text-decoration-color:currentColor}
 .predio .pe{margin-top:auto}
@@ -321,7 +335,7 @@ tr.click:hover td{background:var(--nuvem)}
 .logo-resumo{width:72px;height:72px;object-fit:contain;border-radius:var(--raio-m)}
 
 /* ---------- checklists ---------- */
-#frmCk:not(:has([value="Semanal"]:checked)) .ck-dias,#frmCk:has([value="Não se repete"]:checked) .ck-prazos{display:none}
+#frmCk:not(:has([value="Personalizada"]:checked)) .ck-dias,#frmCk:has([value="Não se repete"]:checked) .ck-prazos{display:none}
 .tres-dois{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
 .ck-info{grid-template-columns:1fr 1fr}
 .ck-dia{white-space:nowrap}
@@ -345,6 +359,7 @@ form:has([name="cargo"]):not(:has([name="cargo"][value="Outro"]:checked))>div:ha
 .ficha-partes .grid{gap:0 18px}
 .ficha-partes .inteiro{grid-column:1/-1}
 .ficha-partes h3.inteiro{margin:10px 0 8px}
+.ficha-partes h3[hidden]{display:none}
 #linhasTorres h3{margin:10px 0 8px}
 .ficha-partes .conta{margin:-8px 0 12px}
 .ficha-partes .conta:empty{display:none}
@@ -602,6 +617,7 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .cal .num::after{content:" · " attr(data-sem);font-weight:400}
   .cal .ev{white-space:normal;padding:9px 12px;border-radius:12px}
   .cal:not(:has(.d:not(.fora) .ev))::before{content:"Nada neste mês com esses filtros.";color:var(--suave)}
+  .cal.agenda:not(:has(.d:not(.fora) .ev))::before{content:"Nada marcado neste mês."}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .kpis .kpi{flex-direction:column;align-items:flex-start;gap:8px;padding:16px}
   .kpis .kpi .ic{width:32px;height:32px}

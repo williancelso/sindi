@@ -104,7 +104,7 @@ function manutencaoFeita(a, proxima) {
 
 // ================= VENCIMENTOS =================
 // com quantos dias de antecedência eu aviso
-const AVISO = { Documento: 60, Mandato: 90, Manutenção: 30, Férias: 60, Garantia: 60 };
+const AVISO = { Documento: 60, Mandato: 90, Manutenção: 30, Garantia: 60 };
 const doArquivo = (st, abrir, anexar, arg) => st.arquivoId ? `<button class="btn sm" data-act="${abrir}" data-arg="${arg}" title="${esc(st.arquivo)}">Abrir</button>` : `<button class="btn sm" data-act="${anexar}" data-arg="${arg}">Anexar</button>`;
 function vencimentos(cid = db.ui.condo) {
   const L = [], meu = x => !cid || x.condoId === cid, predios = db.condominios.filter(c => !cid || c.id === cid);
@@ -118,7 +118,6 @@ function vencimentos(cid = db.ui.condo) {
   // a manutenção obrigatória que a equipe abriu à mão, sem item do inventário
   const doInventario = new Set(L.map(v => v.ativ));
   for (const a of db.atividades) if (a.tipo === 'Manutenção obrigatória' && aberta(a) && a.prazo && meu(a) && !doInventario.has(a.id)) add({ tipo: 'Manutenção', condoId: a.condoId, titulo: a.assunto, detalhe: nomeForn(a.fornecedorId) === '—' ? '' : nomeForn(a.fornecedorId), data: a.prazo, ativ: a.id, abre: `data-go="#/atividade/${a.id}"` });
-  for (const e of db.funcionarios) if (meu(e) && e.admissao && diasAte(ferias(e).adq) <= 0) add({ tipo: 'Férias', condoId: e.condoId, titulo: 'Férias de ' + e.nome, detalhe: e.cargo || '', data: ferias(e).lim, abre: `data-act="editFunc" data-arg="${e.id}"` });
   return L.sort((a, b) => a.data.localeCompare(b.data));
 }
 // o que todo prédio costuma ter e ainda está sem data aqui

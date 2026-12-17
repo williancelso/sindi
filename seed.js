@@ -12,7 +12,8 @@ function criarDadosIniciais() {
   const condominios = [
     { ...comum, setores: setoresAdm('Público'), acesso_administracao: 'Público', id: 'c1', nome: 'Residencial Jardim das Acácias', slug: 'jardim-das-acacias', cnpj: '12.345.678/0001-01', unidades: 120, mandato: d(400), cep: '01000-001', endereco: 'Rua das Acácias', numero: '100', bairro: 'Jardim Exemplo', email: 'acacias@exemplo.com', telefone: '(11) 90000-2001', sindico: 'Ana Ribeiro', equipe: ['u1', 'u3'], conta: '10001-1', titular: 'Residencial Jardim das Acácias', pix: 'acacias@exemplo.com',
       tipoTorre: 'Bloco', torres: 2, nomesTorres: 'A, B', andares: 10, aptosAndar: 6, entrega: '2012-05-10', construtora: 'Construtora Exemplo', elevSocial: 2, elevServico: 2, aguaQtd: 4, aguaLitros: 10000, esgotoQtd: 4, esgotoLitros: 1000, gorduraQtd: 2, gorduraLitros: 500,
-      areas: ['Academia', 'Piscina', 'Quadra', 'Playground', 'Salão de festas', 'Churrasqueira', 'Jardim'], extPo: 8, extAgua: 6, extCo2: 0, mangueiras: 20, portasFogo: 22, garagemTipo: 'Coberta', vagas: 130, vagasTravadas: 40, vagasLivres: 90, vagasMoto: 12, vagasPcd: 4, rotativas: 'Não',
+      areas: ['Academia', 'Piscina', 'Quadra', 'Playground', 'Salão de festas', 'Churrasqueira', 'Jardim'], extPo: 8, extAgua: 6, extCo2: 0, mangueiras: 20, portasFogo: 22, garagemTipo: 'Coberta', vagas: 130, vagasTravadas: 40, vagasLivres: 90, vagasMoto: 12, vagasPcd: 4, pcdUso: 3, vagasIdoso: 6, idosoUso: 6, rotativas: 'Não',
+      vagasReservadas: [{ id: 'g1', tipo: 'PCD', numero: '12', local: 'Subsolo 1, ao lado do elevador', situacao: 'Livre' }, { id: 'g2', tipo: 'Idoso', numero: '20', local: 'Térreo, perto da portaria', situacao: 'Em uso' }],
       corpo: [pessoa('x1', 'Subsíndico', 'Helena Prado', '3001'), pessoa('x2', 'Presidente do conselho', 'Roberto Dias', '3002'), pessoa('x3', 'Conselheiro', 'Lúcia Campos', '3003'), pessoa('x4', 'Suplente', 'Igor Melo', '3004')],
       prestadores: [presta('x5', 'Elevadores', 'Elevadores Ascenda', '(11) 90000-1001', 'contato@ascenda.com', 'plantão 24 horas'), { ...presta('x6', 'Portaria', 'Portaria Exemplo', '(11) 90000-4001'), contatos: [{ cargo: 'Supervisor', nome: 'Marta Lima', telefone: '(11) 90000-4005', email: 'marta@exemplo.com' }, { cargo: 'Financeiro', nome: 'Caio Duarte', telefone: '(11) 90000-4006', email: 'caio@exemplo.com' }] }, presta('x7', 'Zelador', 'Antônio', '(11) 90000-4002'), presta('x8', 'Bombas', 'HidroFix Encanamentos', '(11) 90000-1002', 'paula@hidrofix.com')] },
     { ...comum, setores: setoresAdm('Interno'), id: 'c2', nome: 'Edifício Vila Serena', slug: 'vila-serena', cnpj: '23.456.789/0001-02', unidades: 48, mandato: d(220), cep: '01000-002', endereco: 'Rua Serena', numero: '48', bairro: 'Vila Exemplo', email: 'serena@exemplo.com', telefone: '(11) 90000-2002', sindico: 'Ana Ribeiro', equipe: ['u1', 'u3'], conta: '10002-2', titular: 'Edifício Vila Serena', pix: 'serena@exemplo.com',
@@ -62,7 +63,7 @@ function criarDadosIniciais() {
     at({ condoId: 'c4', tipo: 'Obra', categoria: 'Áreas comuns', assunto: 'Reforma da brinquedoteca e coworking', prioridade: 'Normal', status: 'Pendente', prazo: d(-12), responsavel: 'u2' }),
   ];
   // checklists: um que se repete no fim de semana, com a próxima conferência já na agenda, e um para usar quando precisar
-  const salao = { id: 'k1', nome: 'Salão de festas e churrasqueira', condoId: 'c1', local: 'Salão de festas', categoria: 'Áreas comuns', comando: '', responsavel: 'u2', recorrencia: 'Semanal', dias: ['5', '6', '0'], inicio: d(0), fim: '',
+  const salao = { id: 'k1', nome: 'Salão de festas e churrasqueira', condoId: 'c1', local: 'Salão de festas', categoria: 'Áreas comuns', comando: '', responsavel: 'u2', recorrencia: 'Personalizada', dias: ['5', '6', '0'], inicio: d(0), fim: '',
     itens: ['Mesas', 'Cadeiras', 'Churrasqueira, grelha e utensílios', 'Geladeira', 'Iluminação', 'Banheiros', 'Limpeza geral'].map((texto, i) => ({ id: 't' + i, texto })) };
   const checklists = [salao, { id: 'v1', nome: 'Ronda da portaria', condoId: '', local: 'Portaria', categoria: 'Segurança', comando: '/ronda', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
     itens: ['Interfone funcionando', 'Câmeras gravando', 'Livro de ocorrências em dia', 'Iluminação externa'].map((texto, i) => ({ id: 't' + i, texto })) }];
@@ -99,11 +100,6 @@ function criarDadosIniciais() {
     { id: 'n1', num: 1, condoId: 'c2', unidade: '702', infracao: 'Barulho após as 22h', dataFato: d(-20), etapa: 'Orientação', situacao: 'Concluída', prazoDefesa: '', provas: 'Registro da portaria', decisao: 'Mantida' },
     { id: 'n2', num: 2, condoId: 'c2', unidade: '702', infracao: 'Barulho após as 22h', dataFato: d(-4), etapa: 'Advertência', situacao: 'Enviada ao morador', prazoDefesa: d(17), prazoCorrigir: d(6), enviadaEm: d(-3), regra: 'Art. 12 do Regimento Interno: o silêncio vale das 22h às 8h, todos os dias.', provas: 'Registro da portaria às 23h40.', decisao: '' },
     { id: 'n3', num: 3, condoId: 'c1', unidade: 'B-34', infracao: 'Vaga de garagem ocupada indevidamente', dataFato: d(-1), etapa: 'Orientação', situacao: 'Rascunho', prazoDefesa: '', provas: '', decisao: '' },
-  ];
-  const funcionarios = [
-    { id: 'e1', condoId: 'c1', nome: 'José Almeida', cargo: 'Zelador', telefone: '(11) 98888-0001', admissao: d(-900), feriasTiradas: 1 },
-    { id: 'e2', condoId: 'c3', nome: 'Maria Fernandes', cargo: 'Porteira', telefone: '(11) 98888-0002', admissao: d(-500), feriasTiradas: 0 },
-    { id: 'e3', condoId: 'c4', nome: 'Paulo Nunes', cargo: 'Faxineiro', telefone: '(11) 98888-0003', admissao: d(-120), feriasTiradas: 0 },
   ];
   const agora = h => new Date(Date.now() - h * 3600000).toISOString(); // h horas atrás
   const conversas = [
@@ -166,7 +162,7 @@ function criarDadosIniciais() {
     },
     series: {}, historicoSindi: [],
     condominios, usuarios, fornecedores, atividades, checklists, orcamentos, pagamentos, documentos, inventario,
-    notificacoes, funcionarios, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], conselheiros: [], consultas: [],
+    notificacoes, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], eventos: [], conselheiros: [], consultas: [],
     config: {
       iaLigada: true, iaSoCadastrados: false, avisoEmergencia: true, horarioAtivo: true, horario: '08:00–18:00, seg a sex',
       foraHorario: 'Oi! Nossa equipe atende de segunda a sexta, das 8h às 18h. Sua mensagem foi registrada e respondemos assim que possível.',

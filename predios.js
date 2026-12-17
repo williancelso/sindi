@@ -1,24 +1,37 @@
 // Meus prédios (quem precisa de atenção primeiro) e o Resumo do mês de cada um, pronto para o conselho.
 
 // ================= MEUS PRÉDIOS =================
+// o que chegou dos moradores e continua aberto: emergência, quem espera resposta e, por fim, o que já foi respondido
+function pedidosDoPredio(c, ab) {
+  const semEquipe = x => !x.msgs.some(m => m.de === 'equipe'), emergencia = x => x && x.gravidade === 'Emergência' && semEquipe(x);
+  const conversas = db.conversas.filter(x => x.condoId === c.id && aberta_(x) && x.tipo === 'Morador' && (esperandoEquipe(x) || emergencia(x)) && !ab.some(a => a.id === x.atividadeId))
+    .map(x => ({ t: `${x.contato}: ${x.msgs.filter(m => m.de === 'morador').at(-1)?.texto || 'nova conversa'}`, obs: emergencia(x) ? 'emergência' : 'esperando resposta', ordem: emergencia(x) ? 0 : 1, abrir: `href="#/whatsapp" data-act="conversaDoPredio" data-arg="${c.id}|${x.id}"` }));
+  const atividades = [...semResposta(ab), ...ab.filter(a => ehPedido(a) && respostaDe(a).em)].map(a => { const falta = !respostaDe(a).em, grave = falta && emergencia(conversaDe(a));
+    return { t: a.assunto, obs: grave ? 'emergência' : falta ? esperaDe(a) : atrasada(a) ? 'atrasada' : a.status.toLowerCase(), ordem: grave ? 0 : falta ? 1 : 2, abrir: `href="#/atividade/${a.id}"` }; });
+  return [...conversas, ...atividades].sort((a, b) => a.ordem - b.ordem);
+}
+acoes.conversaDoPredio = arg => { const [cid, id] = arg.split('|'); db.ui.condo = cid; salvar(); acoes.abrirConversa(id); };
+const linhaPedido = p => `<li><a ${p.abrir}>${esc(p.t.length > 80 ? p.t.slice(0, 80).trim() + '…' : p.t)}</a> <span class="small">· ${esc(p.obs)}</span></li>`;
+const topoPedidos = L => `<section class="ativs pedidos ${L.length ? 'tem' : ''}"><h3>Pedidos dos moradores${L.length ? ` · ${L.length}` : ''}</h3>${L.length ? `<ul class="lista-predinho">${L.slice(0, 3).map(linhaPedido).join('')}</ul>${L.length > 3 ? `<details><summary class="small">E mais ${L.length - 3}</summary><ul class="lista-predinho">${L.slice(3).map(linhaPedido).join('')}</ul></details>` : ''}` : '<p class="small">Nenhum pedido aberto.</p>'}</section>`;
 // o que pede atenção em um prédio, do mais urgente ao que só está chegando
 function situacaoDo(c) {
   const meu = x => x.condoId === c.id, ab = db.atividades.filter(a => meu(a) && aberta(a)), venc = vencimentos(c.id).filter(v => v.perto && !v.ativ);
   const L = [
-    [db.conversas.filter(x => meu(x) && x.gravidade === 'Emergência' && x.status !== 'Encerrada' && !x.msgs.some(m => m.de === 'equipe')).length, 'emergência sem resposta', 'emergências sem resposta', 2, '#/whatsapp'],
-    [semResposta(ab).filter(a => respostaDe(a).passou).length, 'morador esperando resposta', 'moradores esperando resposta', 2, '#/atividades/esperando'],
+    [db.conversas.filter(x => meu(x) && x.gravidade === 'Emergência' && x.status !== 'Encerrada' && !x.msgs.some(m => m.de === 'equipe')).length, 'emergência sem resposta', 'emergências sem resposta', 2, '#/whatsapp', true],
+    [semResposta(ab).filter(a => respostaDe(a).passou).length, 'morador esperando resposta', 'moradores esperando resposta', 2, '#/atividades/esperando', true],
     [ab.filter(atrasada).length, 'atividade atrasada', 'atividades atrasadas', 2, '#/atividades/atrasadas'],
     [venc.filter(v => v.falta < 0).length, 'vencimento que passou da data', 'vencimentos que passaram da data', 2, '#/vencimentos'],
     [db.pagamentos.filter(p => meu(p) && situPag(p)[0] === 'Vencido').length, 'conta vencida', 'contas vencidas', 2, '#/pagamentos'],
     [ab.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7).length, 'atividade vence em 7 dias', 'atividades vencem em 7 dias', 1, '#/atividades/avencer'],
     [db.pagamentos.filter(p => meu(p) && esperaAprovacao(p)).length, 'conta esperando a segunda aprovação', 'contas esperando a segunda aprovação', 1, '#/pagamentos'],
     [venc.filter(v => v.falta >= 0).length, 'vencimento chegando', 'vencimentos chegando', 1, '#/vencimentos'],
-  ].filter(x => x[0]).map(([n, um, varios, peso, ir]) => ({ n, t: conta(n, um, varios), peso, ir }));
+  ].filter(x => x[0]).map(([n, um, varios, peso, ir, noTopo]) => ({ n, t: conta(n, um, varios), peso, ir, noTopo })); // noTopo: conta na ordem dos prédios, mas já aparece nos pedidos
+  const pedidos = pedidosDoPredio(c, ab), falta = pedidos.some(p => p.ordem < 2);
   const porPrazo = (a, b) => (a.prazo || '9').localeCompare(b.prazo || '9');
   const urgentes = ab.filter(a => a.prioridade === 'Urgente').sort(porPrazo), doDia = ab.filter(a => a.prazo === hojeIso());
   // a urgente que já atrasou está na conta das atrasadas
   const urgente = L.filter(x => x.peso === 2).reduce((s, x) => s + x.n, 0) + urgentes.filter(a => !atrasada(a)).length, perto = L.filter(x => x.peso === 1).reduce((s, x) => s + x.n, 0);
-  return { c, L, urgentes, doDia, urgente, perto, abertas: ab.length, nivel: urgente ? ['Precisa de você', 'vermelho'] : perto ? ['Vale olhar', 'laranja'] : ['Tranquilo', 'verde'] };
+  return { c, L: L.filter(x => !x.noTopo), pedidos, falta, urgentes, doDia, urgente, perto, abertas: ab.length, nivel: urgente ? ['Precisa de você', 'vermelho'] : perto || falta ? ['Vale olhar', 'laranja'] : ['Tranquilo', 'verde'] };
 }
 // nome, CNPJ e endereço: cada um com o seu botão de copiar, e um botão para os três
 const DADOS_PREDIO = { nome: ['Nome', c => c.nome], cnpj: ['CNPJ', c => c.cnpj], endereco: ['Endereço', c => enderecoDe(c)] };
@@ -40,11 +53,12 @@ rotas.predios = () => {
   <p class="small muted">${P.length ? `${conta(P.length, 'prédio', 'prédios')}, ${calmos ? `${calmos} sem nada urgente` : 'todos com algo urgente'}. A ordem conta as atividades urgentes e o que já passou da hora: emergência, morador esperando, atividade, vencimento e conta.` : ''}</p>
   <div class="grid g3 predios">${P.map(p => `<article class="card predio ${p.urgente ? 'chama' : ''}">
     <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2>${esc(p.c.nome)}</h2>${botaoCopiar(p.c, 'nome')}</div>
+    ${topoPedidos(p.pedidos)}
     ${dadosDoPredio(p.c)}
     <div>${tag(...p.nivel)} <span class="small muted">${conta(p.abertas, 'atividade aberta', 'atividades abertas')}</span></div>
     ${p.urgentes.length ? ativsDoPredio(p.c, 'Urgentes', p.urgentes, 'urgentes') : ''}
     ${ativsDoPredio(p.c, 'Hoje', p.doDia)}
-    ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente ? '' : '<p class="muted">Está tudo em dia por aqui.</p>'}
+    ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente || p.falta ? '' : '<p class="muted">Está tudo em dia por aqui.</p>'}
     <p class="small muted" style="margin:0">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
     <div class="row pe"><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Início</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
 };

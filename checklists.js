@@ -5,9 +5,12 @@
 // aparece também em Atividades, no calendário e nos atrasos. Existe uma por vez: ao finalizar, nasce a próxima.
 // As respostas ficam em campos próprios da atividade, um por item (ck_<item>) e um por foto (foto_<arquivo>),
 // para duas pessoas conferirem ao mesmo tempo sem uma apagar a marcação da outra (nuvem.js junta por campo).
-const REPETE = ['Não se repete', 'Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Trimestral', 'Semestral', 'Anual'];
+const REPETE = ['Não se repete', 'Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Trimestral', 'Semestral', 'Anual', 'Personalizada']; // Personalizada: a pessoa escolhe os dias da semana
 const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const checklist = id => db.checklists.find(c => c.id === id);
+// na personalizada, os dias escolhidos; na semanal, o dia da semana do início
+const diasDe = ck => ck.dias?.length ? ck.dias : [String(dataDe(ck.inicio || hojeIso()).getDay())];
+const porSemana = ck => ['Semanal', 'Personalizada'].includes(ck.recorrencia);
 const repete = ck => !!ck && ck.recorrencia !== 'Não se repete' && !!ck.condoId;
 
 // até 15/12/2026 eram os modelos da Vistoria guiada, com os itens num texto só
@@ -19,7 +22,7 @@ const deModeloAntigo = m => ({ id: m.id, nome: m.nome, condoId: m.condoId || '',
 function dataDoChecklist(ck, de) {
   const ini = ck.inicio || hojeIso(); let s = de > ini ? de : ini;
   const passo = PASSO_MESES[ck.recorrencia];
-  if (ck.recorrencia === 'Semanal') { const dias = ck.dias?.length ? ck.dias : [String(dataDe(ini).getDay())]; while (!dias.includes(String(dataDe(s).getDay()))) s = somaDias(s, 1); }
+  if (porSemana(ck)) { const dias = diasDe(ck); while (!dias.includes(String(dataDe(s).getDay()))) s = somaDias(s, 1); }
   else if (ck.recorrencia === 'Quinzenal') s = somaDias(ini, Math.ceil(Math.round((dataDe(s) - dataDe(ini)) / 86400000) / 14) * 14);
   else if (passo) { // sempre contado do início: dia 31 vira o último dia nos meses curtos e volta a ser 31 depois
     const i = dataDe(ini), no = k => { const ultimo = new Date(i.getFullYear(), i.getMonth() + k * passo + 1, 0).getDate(); return iso(new Date(i.getFullYear(), i.getMonth() + k * passo, Math.min(i.getDate(), ultimo))); };
@@ -30,8 +33,8 @@ function dataDoChecklist(ck, de) {
 function quandoRepete(ck) {
   if (!repete(ck)) return 'Quando precisar';
   const dia = dataDe(ck.inicio), cada = { Trimestral: 'A cada 3 meses', Semestral: 'A cada 6 meses' }[ck.recorrencia];
-  if (ck.recorrencia === 'Diária' || (ck.recorrencia === 'Semanal' && ck.dias.length === 7)) return 'Todos os dias';
-  if (ck.recorrencia === 'Semanal') return 'Toda semana: ' + ck.dias.map(d => DIAS_SEMANA[d]).join(', ');
+  if (ck.recorrencia === 'Diária' || (porSemana(ck) && diasDe(ck).length === 7)) return 'Todos os dias';
+  if (porSemana(ck)) return 'Toda semana: ' + diasDe(ck).map(d => DIAS_SEMANA[d]).join(', ');
   if (ck.recorrencia === 'Quinzenal') return 'A cada 15 dias, ' + DIAS_SEMANA[dia.getDay()];
   if (ck.recorrencia === 'Anual') return 'Todo ano, em ' + fmt(ck.inicio).slice(0, 5);
   return `${cada || 'Todo mês'}, dia ${dia.getDate()}`;
@@ -166,12 +169,13 @@ acoes.novoChecklist = condoId => montarChecklist({ condoId: condoId || db.ui.con
 acoes.editarChecklist = id => montarChecklist(checklist(id));
 acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarChecklist({ ...ck, condoId: '', responsavel: '', itens: ck.itens.map(i => ({ texto: i.texto })) }); };
 function montarChecklist(ck) {
+  if (ck.recorrencia === 'Semanal' && ck.dias?.length) ck = { ...ck, recorrencia: 'Personalizada' }; // até 17/12/2026 os dias ficavam na semanal
   const novo = !ck.id, itens = ck.itens || [], marcados = new Set(itens.filter(i => i.itemId).map(i => i.itemId));
   const doInventario = cid => (cid && db.inventario[cid]?.itens) || [];
   const existe = id => doInventario(ck.condoId).some(i => i.id === id);
   const campos1 = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: () => [{ v: '', t: 'Todos (sem repetição)' }, ...optCondos()], semVazio: true }, { k: 'nome', rotulo: 'Nome', obrig: true, dica: 'Ex.: Salão de festas' },
     { k: 'local', rotulo: 'Local', dica: 'Ex.: Salão de festas', sugestoes: () => [...new Set([...(db.inventario[ck.condoId]?.locais || []), ...SUG_LOCAIS])] }, { k: 'responsavel', rotulo: 'Quem confere', tipo: 'select', opcoes: optUsers, padrao: novo ? db.ui.userId : '' }];
-  const campos2 = [{ k: 'recorrencia', rotulo: 'Repetição', tipo: 'opcao', opcoes: REPETE, padrao: 'Não se repete' }, { k: 'dias', rotulo: 'Em quais dias?', tipo: 'multi', opcoes: [1, 2, 3, 4, 5, 6, 0].map(d => ({ v: String(d), t: DIAS_SEMANA[d] })) },
+  const campos2 = [{ k: 'recorrencia', rotulo: 'Repetição', tipo: 'opcao', opcoes: REPETE, padrao: 'Não se repete' }, { k: 'dias', rotulo: 'Em quais dias da semana?', tipo: 'multi', opcoes: [1, 2, 3, 4, 5, 6, 0].map(d => ({ v: String(d), t: DIAS_SEMANA[d] })) },
     { k: 'inicio', rotulo: 'Início', tipo: 'date', padrao: hojeIso() }, { k: 'fim', rotulo: 'Término (vazio = sem término)', tipo: 'date' }];
   const todos = [...campos1, ...campos2];
   const C = Object.fromEntries(todos.map(f => [f.k, campo(f, ck[f.k] || undefined)]));
@@ -213,10 +217,10 @@ function montarChecklist(ck) {
         if (!lista.length && !escritos.length) return toast('Diz pelo menos um item para conferir.');
         if (d.recorrencia !== 'Não se repete') {
           if (!d.condoId) return toast('Para repetir, escolha o condomínio.');
-          if (d.recorrencia === 'Semanal' && !d.dias.length) return toast('Escolha os dias da semana.');
+          if (d.recorrencia === 'Personalizada' && !d.dias.length) return toast('Escolha os dias da semana.');
           d.inicio = d.inicio || hojeIso();
           if (d.fim && d.fim < d.inicio) return toast('O término ficou antes do início.');
-          d.dias = d.recorrencia === 'Semanal' ? d.dias : [];
+          d.dias = d.recorrencia === 'Personalizada' ? d.dias : [];
         } else Object.assign(d, { dias: [], inicio: '', fim: '' });
         const guardar = d.condoId && $('#ckGuardar').checked;
         for (const texto of escritos) {
