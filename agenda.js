@@ -1,9 +1,9 @@
 // Agenda do síndico: reuniões, assembleias, cafés e vistorias de todos os prédios num calendário só.
-// db.eventos guarda um registro por compromisso: tipo, prédio (vazio quando é de todos), nome, dia, horário, local e observação (na assembleia, são as pautas).
+// db.eventos guarda um registro por compromisso: tipo, prédio (vazio quando é de todos), nome, dia, horário, local e observação (na assembleia e no café, são as pautas).
 
 // cada tipo tem a sua cor, da paleta da marca. O laranja (calêndula) e o amarelo (camomila) entraram na paleta a pedido de Willian, em 17/12/2026
 const COMPROMISSOS = { 'Reunião de conselho': 'calendula', Assembleia: 'camomila', 'Café com síndico': 'ceu', Vistoria: 'salvia', Outro: 'nuvem' };
-const nomeDaObs = tipo => tipo === 'Assembleia' ? 'Pautas' : 'Observação';
+const nomeDaObs = tipo => ['Assembleia', 'Café com síndico'].includes(tipo) ? 'Pautas' : 'Observação';
 const CAMPOS_COMPROMISSO = [{ k: 'tipo', rotulo: 'O que é', tipo: 'opcao', opcoes: Object.keys(COMPROMISSOS), obrig: true, inteiro: true },
   { k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: () => [{ v: '', t: 'Nenhum em especial' }, ...optCondos()], semVazio: true }, { k: 'titulo', rotulo: 'Nome, se quiser outro', dica: 'Ex.: Assembleia de eleição' },
   { k: 'data', rotulo: 'Dia', tipo: 'date', obrig: true }, { k: 'local', rotulo: 'Onde', dica: 'Ex.: Salão de festas' }, { k: 'hora', rotulo: 'Começa às', tipo: 'time' }, { k: 'fim', rotulo: 'Termina às', tipo: 'time' },
