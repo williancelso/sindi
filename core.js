@@ -280,11 +280,14 @@ document.addEventListener('change', e => {
 
 // [rota, ícone, nome, etiqueta da página]
 const MENU = [
-  ['home', 'sol', 'Início', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'], ['dashboard', 'painel', 'Painel', 'Visão geral'], ['agenda', 'agenda', 'Agenda do síndico', 'O dia a dia'], ['atividades', 'prancheta', 'Atividades', 'O dia a dia'], ['checklists', 'lupa', 'Checklists', 'O dia a dia'], ['visitas', 'visita', 'Visitas', 'O dia a dia'], ['notificacoes', 'correio', 'Notificações', 'Moradores'],
+  ['home', 'sol', 'Início', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'], ['dashboard', 'painel', 'Painel', 'Visão geral'],
+  ['grp', 'Organização'], ['documentos', 'pasta', 'Documentos', 'Organização'], ['contratos', 'chaves', 'Contratos', 'Organização'], ['obrigacoes', 'guarda-chuva', 'Obrigações legais', 'Organização'], ['vencimentos', 'calendario', 'Vencimentos', 'Organização'],
+  ['grp', 'Operacional'], ['visitas', 'visita', 'Visitas', 'Operacional'], ['checklists', 'lupa', 'Checklists', 'Operacional'], ['atividades', 'prancheta', 'Atividades', 'Operacional'], ['notificacoes', 'correio', 'Notificações', 'Operacional'],
+  ['grp', 'Comunicação'], ['agenda', 'agenda', 'Agenda do síndico', 'Comunicação'], ['resumo', 'balao', 'Resumo do mês', 'Comunicação'], ['conselho', 'conselho', 'Conselho', 'Comunicação'], ['terceiros', 'interfone', 'Terceiros', 'Comunicação'],
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
   ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['vencimentos', 'calendario', 'Vencimentos', 'Condomínio'], ['resumo', 'balao', 'Resumo do mês', 'Condomínio'], ['conselho', 'conselho', 'Conselho', 'Condomínio'], ['terceiros', 'chaves', 'Terceiros', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'],
+  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'],
   ['grp', 'Conta'], ['historico', 'historico', 'Histórico', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
 const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };

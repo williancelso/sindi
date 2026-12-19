@@ -320,7 +320,8 @@ tr.click:hover td{background:var(--nuvem)}
 .resumo .ck-fotos button{width:148px;height:112px}
 .info.quatro{grid-template-columns:repeat(4,1fr)}
 .doc-notif{line-height:1.7}.doc-notif .ck-fotos{margin-top:16px}.doc-notif .ck-fotos button{width:148px;height:112px}
-.fileira.click{cursor:pointer}
+.fileira.click,.fileira.obrig{cursor:pointer}
+.fileira.obrig.fora>div:first-child b{color:var(--suave);font-weight:600}
 .modal footer .esquerda{margin-right:auto}
 .dia-hist{margin:22px 0 2px;color:var(--telhado)}.dia-hist:first-child{margin-top:0}
 .muda{overflow-wrap:anywhere}.muda s{color:var(--suave)}

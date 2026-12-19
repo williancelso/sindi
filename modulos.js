@@ -146,15 +146,29 @@ acoes.editForn = id => { const f = forn(id); formulario({ titulo: 'Editar fornec
 acoes.relForn = () => baixar('fornecedores.csv', csv([['Nome', 'CPF/CNPJ', 'Serviço', 'Avaliação', 'Contato', 'E-mail', 'Celular', 'Site', 'Endereço', 'Cidade', 'UF'], ...db.fornecedores.map(f => [f.nome, f.doc, f.servicos, f.avaliacao, f.contato, f.email, f.celular, f.site, [f.endereco, f.complemento, f.bairro].filter(Boolean).join(', '), f.cidade, f.uf])]), 'text/csv');
 
 // ================= DOCUMENTOS =================
-const CAMPOS_DOC = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true }, { k: 'tipo', rotulo: 'Tipo', tipo: 'select', opcoes: ['Contrato', 'Apólice de seguro', 'AVCB', 'Regimento interno', 'Convenção', 'Ata de eleição', 'Ata de assembleia', 'Laudo', 'Outros'], obrig: true },
+const CAMPOS_DOC = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true }, { k: 'tipo', rotulo: 'Tipo', tipo: 'select', opcoes: ['Contrato', 'Obrigação legal', 'Apólice de seguro', 'AVCB', 'Regimento interno', 'Convenção', 'Ata de eleição', 'Ata de assembleia', 'Laudo', 'Outros'], obrig: true },
   { k: 'titulo', rotulo: 'Título', obrig: true }, { k: 'fornecedorId', rotulo: 'Fornecedor', tipo: 'select', opcoes: optForns }, { k: 'vigencia', rotulo: 'Vigência até', tipo: 'date' }, { k: 'valor', rotulo: 'Valor (R$)', tipo: 'number' },
   { k: 'renovacao', rotulo: 'Renovação', tipo: 'select', opcoes: ['Automática', 'Manual'] },
   { k: 'moradores', rotulo: 'Disponibilizar para os moradores', tipo: 'check' }, { k: 'assistente', rotulo: 'Usar com a Sindi', tipo: 'check' },
   { k: 'texto', rotulo: 'Texto do documento para a Sindi consultar (opcional)', tipo: 'textarea', inteiro: true }];
-const situDoc = d => !d.vigencia ? ['Sem vencimento', ''] : diasAte(d.vigencia) < 0 ? ['Vencido', 'vermelho'] : diasAte(d.vigencia) <= 60 ? [`Vence em ${diasAte(d.vigencia)} dias`, 'laranja'] : ['Vigente', 'verde'];
-rotas.documentos = () => `<div class="row"><div><h1>Documentos</h1><p class="sub">Contratos, apólices, AVCB e regimentos. Quem tem data aparece também em Vencimentos.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
-  ${tabela([{ t: 'Título', f: d => `<b>${esc(d.titulo)}</b><div class="small muted">${esc(nomeCondo(d.condoId))} · ${esc(d.tipo)}</div>` }, { t: 'Vigência', f: d => `${d.vigencia ? fmt(d.vigencia) + ' ' : ''}${tag(...situDoc(d))}` },
-    { t: 'Arquivos', f: d => d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button> <button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Trocar</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` }, { t: 'Moradores', f: d => d.moradores ? tag('Sim', 'verde') : '—' }, { t: 'Sindi', f: d => d.assistente ? tag('Usa', 'roxo') : '—' }, { t: '', f: d => `<button class="btn sm danger" data-act="excluirDoc" data-arg="${d.id}" aria-label="Excluir ${esc(d.titulo)}">Excluir</button>` }], doCondo(db.documentos).sort((a, b) => (a.vigencia || '9').localeCompare(b.vigencia || '9')), { busca: 'documento', attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
+const situDoc = d => !d.vigencia ? ['Sem vencimento', ''] : diasAte(d.vigencia) < 0 ? ['Vencido', 'vermelho'] : diasAte(d.vigencia) <= AVISO[tipoVenc(d)] ? [`Vence em ${diasAte(d.vigencia)} dias`, 'laranja'] : ['Vigente', 'verde'];
+// Documentos guarda atas, regimento, convenção e o resto. Contratos e obrigações legais têm a tela deles
+const PASTAS_DOC = { Atas: d => /^Ata /.test(d.tipo), 'Regimento interno': d => d.tipo === 'Regimento interno', Convenção: d => d.tipo === 'Convenção', Diversos: d => !/^Ata /.test(d.tipo) && !['Regimento interno', 'Convenção'].includes(d.tipo) };
+const soDocumento = d => d.tipo !== 'Contrato' && !ehObrigacao(d);
+let pastaDoc = 'Todos';
+acoes.pastaDoc = p => { pastaDoc = p; render(); };
+const colunasDoc = extra => [{ t: 'Título', f: d => `<b>${esc(d.titulo)}</b><div class="small muted">${[nomeCondo(d.condoId), d.tipo === 'Contrato' ? nomeForn(d.fornecedorId) : d.tipo].filter(x => x && x !== '—').map(esc).join(' · ')}</div>` }, ...extra, { t: 'Vigência', f: d => `${d.vigencia ? fmt(d.vigencia) + ' ' : ''}${tag(...situDoc(d))}` },
+    { t: 'Arquivos', f: d => d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button> <button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Trocar</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` }, { t: 'Moradores', f: d => d.moradores ? tag('Sim', 'verde') : '—' }, { t: 'Sindi', f: d => d.assistente ? tag('Usa', 'roxo') : '—' }, { t: '', f: d => `<button class="btn sm danger" data-act="excluirDoc" data-arg="${d.id}" aria-label="Excluir ${esc(d.titulo)}">Excluir</button>` }];
+const porVigencia = L => L.sort((a, b) => (a.vigencia || '9').localeCompare(b.vigencia || '9'));
+rotas.documentos = () => {
+  const todos = doCondo(db.documentos).filter(soDocumento), L = todos.filter(d => pastaDoc === 'Todos' || PASTAS_DOC[pastaDoc](d));
+  return `<div class="row"><div><h1>Documentos</h1><p class="sub">Atas, regimento, convenção e o que mais o prédio guarda. Contratos e obrigações legais ficam nas telas deles.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoDoc">+ Cadastrar</button></div>
+  <div class="modos mb" role="group" aria-label="Pasta">${['Todos', ...Object.keys(PASTAS_DOC)].map(p => `<button class="btn sm ${p === pastaDoc ? 'on' : ''}" aria-pressed="${p === pastaDoc}" data-act="pastaDoc" data-arg="${p}">${p} <b>${p === 'Todos' ? todos.length : todos.filter(PASTAS_DOC[p]).length}</b></button>`).join('')}</div>
+  ${tabela(colunasDoc([]), porVigencia(L), { busca: 'documento', vazio: 'Nada nesta pasta ainda.', attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
+};
+rotas.contratos = () => `<div class="row"><div><h1>Contratos</h1><p class="sub">Eu aviso ${AVISO.Contrato} dias antes de vencer, para dar tempo de renegociar ou cancelar.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoContrato">+ Contrato</button></div>
+  ${tabela(colunasDoc([{ t: 'Valor', f: d => d.valor ? brl(d.valor) : '—' }, { t: 'Renovação', f: d => d.renovacao || '—' }]).filter(c => c.t !== 'Moradores'), porVigencia(doCondo(db.documentos).filter(d => d.tipo === 'Contrato')), { busca: 'contrato', vazio: 'Nenhum contrato ainda. Cadastre o primeiro e eu aviso antes de vencer.', attrs: d => `data-act="editDoc" data-arg="${d.id}"` })}`;
+acoes.novoContrato = () => acoes.novoDoc({ tipo: 'Contrato', renovacao: 'Automática' });
 // o arquivo vai junto no mesmo formulário: guarda o documento e, em seguida, o arquivo dele
 const camposDoc = d => [...CAMPOS_DOC.slice(0, 3), { k: 'novoArquivo', rotulo: 'Arquivo', tipo: 'arquivo', aceita: TIPOS_ARQUIVO.join(','), nota: d?.arquivoId ? `Já tem: ${d.arquivo}. Escolha outro só para trocar.` : 'PDF ou foto, até 10 MB.' }, ...CAMPOS_DOC.slice(3)];
 function salvarDoc({ novoArquivo, ...d }, doc) {
@@ -162,7 +176,7 @@ function salvarDoc({ novoArquivo, ...d }, doc) {
   if (doc) Object.assign(doc, d); else db.documentos.push(doc = { id: uid('d'), ...d });
   if (novoArquivo) guardarArquivo(novoArquivo, noDocumento(doc.id));
 }
-acoes.novoDoc = valores => formulario({ titulo: 'Novo documento', campos: camposDoc(), largo: true, valores: { condoId: db.ui.condo, ...valores }, aoSalvar: d => salvarDoc(d) });
+acoes.novoDoc = valores => formulario({ titulo: { Contrato: 'Novo contrato', 'Obrigação legal': 'Nova obrigação legal' }[valores?.tipo] || 'Novo documento', campos: camposDoc(), largo: true, valores: { condoId: db.ui.condo, ...valores }, aoSalvar: d => salvarDoc(d) });
 acoes.editDoc = id => { const x = db.documentos.find(d => d.id === id); formulario({ titulo: 'Editar documento', historico: 'documentos|' + id, campos: camposDoc(x), largo: true, valores: x, aoSalvar: d => salvarDoc(d, x) }); };
 // o arquivo só é apagado depois que o "Desfazer" some
 acoes.excluirDoc = id => {
@@ -327,6 +341,7 @@ rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e
     <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. ${ia.ligada ? 'Escreva, fale ou fotografe: eu preparo e você confere. Se forem dois problemas, separo em duas.' : 'Escreva ou fale, e junte a foto: eu preparo e você confere.'}</p></div>
     <div class="card"><h3>${ic('balao', 30)} Pedidos dos moradores</h3><p>Todo pedido tem um prazo para a primeira resposta. Em “Responder ao morador”, você diz quem cuida e o próximo passo, e eu escrevo a mensagem.</p></div>
     <div class="card"><h3>${ic('agenda', 30)} Agenda do síndico</h3><p>Reunião de conselho, assembleia, café e vistoria de todos os prédios no mesmo calendário. Toque num dia para marcar. Depois, mande para a gerência: o e-mail abre pronto.</p></div>
+    <div class="card"><h3>${ic('guarda-chuva', 30)} Obrigações legais</h3><p>AVCB, ART, extintores, caixa d’água, seguro, elevadores e o que o prédio precisa ter em dia. Preencha a validade e anexe o documento. O que não vale no prédio, marque “Não se aplica”.</p><button class="link" data-go="#/obrigacoes">Abrir Obrigações legais</button></div>
     <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos e obrigações legais na mesma lista, com o comprovante junto. Eu aviso antes de vencer: nos contratos, 90 dias antes, para dar tempo de renegociar ou cancelar.</p></div>
     <div class="card"><h3>${ic('nuvem', 30)} Resumo do mês</h3><p>Uma página por prédio com o que foi feito, o que está aberto, o que foi pago e o que vence. Dá para imprimir, salvar em PDF ou copiar em texto.</p></div>
     <div class="card"><h3>${ic('visita', 30)} Visitas</h3><p>Ao chegar no prédio, toque em “Cheguei”. Eu mostro o que vale olhar, você puxa um checklist se quiser, fotografa e anota, e o relatório sai pronto, com a hora de cada coisa. Desmarque “No relatório” na parte que não deve ir aos moradores.</p></div>
