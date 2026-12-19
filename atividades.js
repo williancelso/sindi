@@ -135,6 +135,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'A Sindi agora busca na internet o que não está no sistema, como um fornecedor de portão perto do prédio. No pé da resposta aparecem os sites que ela usou.'],
   ['dez/2026', 'A Sindi agora consulta o sistema sozinha, como o Claude: procura, abre os registros e confere antes de responder. A resposta aparece enquanto ela escreve, e você vê o que ela consultou.'],
   ['dez/2026', 'Conversas anteriores com a Sindi: no Painel, logo abaixo das sugestões. Um toque reabre a conversa; a lixeira ao lado exclui (dá para desfazer), e há também Excluir todas.'],
   ['dez/2026', 'O ditado agora mostra o texto enquanto você fala, sem esperar a frase acabar. E a linha do dia no Painel ficou mais limpa: os números levam direto para cada lista.'],

@@ -49,7 +49,7 @@ const doRascunho = x => ({
 const semContato = t => t.replace(/\S+@\S+\.\w+/g, '[e-mail]').replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[documento]').replace(/(\+?55\s?)?\(?\b\d{2}\)?\s?9?\d{4}-?\d{4}\b(?!\/)/g, '[telefone]');
 
 // A resposta da conversa chega aos pedaços: o texto vai aparecendo e, quando ela quer consultar, o app consulta e devolve.
-async function pedirIAFluxo(dados, aoTexto) {
+async function pedirIAFluxo(dados, aoTexto, aoPasso = () => {}) {
   const r = await fetch(`${SUPABASE.url}/functions/v1/sindi-ia`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chave: ESPACO, tarefa: 'conversar', ...dados }), signal: AbortSignal.timeout(120000) });
   if (!r.ok || !/ndjson/.test(r.headers.get('content-type') || '')) {
     const corpo = await r.json().catch(() => ({})); if (corpo.motivo === 'desligada') ia.ligada = false;
@@ -61,7 +61,7 @@ async function pedirIAFluxo(dados, aoTexto) {
     resto += dec.decode(value, { stream: true });
     for (let n; (n = resto.indexOf('\n')) >= 0;) {
       const l = resto.slice(0, n); resto = resto.slice(n + 1); if (!l.trim()) continue;
-      const ev = JSON.parse(l); if (ev.t === 'texto') aoTexto(ev.d); else fim = ev;
+      const ev = JSON.parse(l); if (ev.t === 'texto') aoTexto(ev.d); else if (ev.t === 'passo') aoPasso(ev.d); else fim = ev;
     }
   }
   if (!fim || fim.t === 'erro') throw Object.assign(new Error('ia'), { motivo: fim?.motivo });
@@ -72,6 +72,9 @@ const marcasDe = t => [...new Set([...t.matchAll(/\[\[([a-zA-Z]+\/[^\]\s]+)\]\]/
 const semMarcas = (t, escrevendo) => (escrevendo ? t.replace(/\[\[[^\]]*$/, '') : t).replace(/\s*\[\[[^\]]*\]\]/g, '');
 // o que ela está escrevendo agora, com as consultas que já fez (como os passos do Claude)
 let aoVivo = null, quadroAoVivo = 0;
+// as páginas da internet que ela usou: só o nome do site, pequeno, no pé da resposta
+const siteDe = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; } };
+const fontesWebHtml = L => { const ok = (L || []).filter(f => /^https?:\/\//.test(f.url) && siteDe(f.url)); return ok.length ? `<div class="fontes-web">Na internet: ${ok.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" title="${esc(f.titulo || '')}">${esc(siteDe(f.url))}</a>`).join(' · ')}</div>` : ''; };
 const passosHtml = L => L.length ? `<div class="passos-ia">${L.map(p => `<span>${ic('lupa', 13)}${esc(p)}</span>`).join('')}</div>` : '';
 const htmlAoVivo = () => { const t = semMarcas(aoVivo.texto, true).trim(); return passosHtml(aoVivo.passos) + (t ? textoFormatado(t) : '<span class="digitando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></span>'); };
 const falaAgora = () => !sindiPensando ? '' : aoVivo && (aoVivo.texto || aoVivo.passos.length) ? `<div class="fala ao-vivo"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${htmlAoVivo()}</div></div>` : falaPensando;
@@ -89,11 +92,12 @@ function mostrarAoVivo() {
 async function conversarComIA(conversa, porVoz) {
   const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
   const base = { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: orientacaoIA() };
-  const rodada = [], rascunhos = [], lembrar = [];
+  const rodada = [], rascunhos = [], lembrar = [], fontes = new Map();
   aoVivo = { texto: '', passos: [] };
   for (let vez = 0; vez <= 6; vez++) {
-    const fim = await pedirIAFluxo({ ...base, rodada }, d => { aoVivo.texto += d; mostrarAoVivo(); });
+    const fim = await pedirIAFluxo({ ...base, rodada }, d => { aoVivo.texto += d; mostrarAoVivo(); }, p => { aoVivo.passos.push(p); mostrarAoVivo(); });
     ia.usadas++;
+    for (const f of fim.fontes || []) fontes.set(f.url, f);
     if (fim.t !== 'ferramentas') { if (fim.cortada) aoVivo.texto += '\n(A resposta ficou longa e eu parei aqui. Quer que eu continue?)'; break; }
     const resultados = fim.chamadas.map(c => {
       aoVivo.passos.push(PASSOS_IA[c.nome]?.(c.entrada || {}) || 'Consultei o sistema');
@@ -105,7 +109,7 @@ async function conversarComIA(conversa, porVoz) {
     rodada.push({ role: 'assistant', content: fim.conteudo }, { role: 'user', content: fim.chamadas.map((c, i) => ({ type: 'tool_result', tool_use_id: c.id, content: resultados[i] })) });
     if (aoVivo.texto.trim()) aoVivo.texto += '\n';
   }
-  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos,
+  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos, fontesWeb: [...fontes.values()],
     lembrar: lembrar.filter(l => !db.lembretes.some(x => semAcento(x.texto) === semAcento(l.texto))) };
 }
 
@@ -160,7 +164,7 @@ function falaSindi(m, i) {
   const contatos = achados.filter(a => a.col === 'fornecedores').map(({ x }) => `<div class="contato-sindi"><b>${esc(x.nome)}</b><br>${[x.contato, x.celular, x.email].filter(Boolean).map(esc).join(' · ') || 'Ainda sem contato.'}</div>`).join('');
   const prontas = (m.rascunhos || []).map((r, j) => `<div class="rascunho-sindi"><b>${esc(r.assunto)}</b><div class="small">${[r.predio && nomeCondo(r.predio), r.prioridade, r.prazo && `prazo ${fmt(r.prazo)}`].filter(Boolean).map(esc).join(' · ')}</div>${r.agora ? `<p class="small">${esc(r.agora)}</p>` : ''}
     ${r.ativ ? (ativ(r.ativ) ? `<a href="#/atividade/${r.ativ}">Cadastrada: #${ativ(r.ativ).num}</a>` : '<span class="small">Já foi cadastrada.</span>') : `<button class="btn sm" data-act="conferirRascunho" data-arg="${i}|${j}">Conferir e cadastrar</button>`}</div>`).join('');
-  return `${passosHtml(m.passos || [])}${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${nota}`;
+  return `${passosHtml(m.passos || [])}${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${fontesWebHtml(m.fontesWeb)}${nota}`;
 }
 acoes.conferirRascunho = arg => {
   const [i, j] = arg.split('|').map(Number), r = db.conversaSindi[i]?.rascunhos?.[j]; if (!r) return;
