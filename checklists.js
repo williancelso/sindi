@@ -102,9 +102,10 @@ const naoConformes = a => todasRespostas(a).filter(x => x.sit === 'Não conforme
 // o nome do item com a fase, quando a conferência tem entrada e saída
 const nomeConferido = (a, x) => a.etapas ? `${x.texto}, no ${FASES[x.fase].toLowerCase()}` : x.texto;
 // os itens na ordem, cada grupo junto, com o título antes do primeiro
+const gruposDe = L => [...new Set(L.map(x => x.grupo || ''))];
+// envolve recebe também o grupo e a posição dele, para pôr algo no fim de cada grupo
 function emGrupos(L, linha, envolve = s => s) {
-  const ordem = [...new Set(L.map(x => x.grupo || ''))];
-  return ordem.map(g => `${g ? `<h4 class="ck-grupo">${esc(g)}</h4>` : ''}${envolve(L.filter(x => (x.grupo || '') === g).map(linha).join(''))}`).join('');
+  return gruposDe(L).map((g, gi) => `${g ? `<h4 class="ck-grupo">${esc(g)}</h4>` : ''}${envolve(L.filter(x => (x.grupo || '') === g).map(linha).join(''), g, gi)}`).join('');
 }
 function resultado(a) {
   const r = todasRespostas(a), ruins = naoConformes(a).length, feitos = r.filter(x => x.sit).length;
@@ -191,6 +192,37 @@ const SO_CONFERE = /limpeza|limpo|cheiro|odor|organiza|infiltra|rachadura|estado
 acoes.novoChecklist = condoId => montarChecklist({ condoId: condoId || db.ui.condo || '' });
 acoes.editarChecklist = id => montarChecklist(checklist(id));
 acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarChecklist({ ...ck, condoId: '', responsavel: '', itens: ck.itens.map(i => ({ texto: i.texto, grupo: i.grupo || '', ...(i.foto ? { foto: i.foto } : {}) })) }); };
+// o modelo de vistoria: um checklist só, por áreas, para a visita. Cada prédio apaga as áreas que não tem.
+const MODELO_VISTORIA = [
+  ['Entrada principal', ['Rampa de acesso, jardins, escadas, corrimão e calçadas']],
+  ['Hall de entrada', ['Piso, teto, paredes, vidros, portas, rodapé e iluminação']],
+  ['Hall das torres', ['Piso, paredes, rodapé, teto e iluminação']],
+  ['Elevadores', ['Portas externas e internas, espelhos, trilhos, telas e paredes']],
+  ['Estacionamento', ['Piso sem manchas de óleo, iluminação, paredes e teto']],
+  ['Áreas comuns', ['Plantas e arbustos regados (30 minutos, menos em dia de chuva)', 'Piso, paredes, bancos e iluminação']],
+  ['Lavanderia', ['Máquinas, vidros e placas']],
+  ['Lava-carros', ['Piso, paredes, rodapé, teto e iluminação', 'Pias, torneiras, mangueiras e ralos', 'Aspirador de pó', 'Lavadora de alta pressão']],
+  ['Espaço pet', ['Piso, paredes, rodapé, teto, iluminação, ralos, mangueiras e jardins', 'Itens de madeira, bancos e placas']],
+  ['Playground', ['Grama, flores, jardim e cercas', 'Iluminação', 'Balança, gangorra, casinha, gira-gira e trepa-trepa']],
+  ['Piquenique', ['Bancos, mesas e guarda-sóis', 'Iluminação', 'Churrasqueira']],
+  ['Quadra de beach tênis', ['Iluminação', 'Redes, areia, estacas e grades']],
+  ['Quadra poliesportiva', ['Piso, gradil, iluminação, rede de proteção e placas']],
+  ['Pista de cooper', ['Bancos, jardins e horta', 'Iluminação']],
+  ['Bicicletário', ['Piso, paredes, gradil, ganchos e iluminação']],
+  ['Piscina', ['Piso e revestimento da área da piscina', 'Banheiros', 'Grades, paredes, jardins e ralos', 'Cadeiras, mesas e guarda-sóis', 'Iluminação']],
+  ['Salão de festas', ['Piso, paredes, teto, vidros, janelas, portas e iluminação', 'Ventiladores, TV, geladeira, fogão, forno, freezer, depurador e micro-ondas', 'Banheiros, torneiras e pias', 'Cortinas, estofados, mesas e cadeiras']],
+  ['Churrasqueira', ['Piso, paredes, teto, placas, vidros e janelas', 'Bancos, balcão, cadeiras, mesas, grelhas e espetos', 'TV, geladeira, freezer, cooktop e ventiladores', 'Jardins']],
+  ['Salão de jogos', ['Paredes, teto, rodapé e iluminação', 'Estofados, cadeiras e mesas', 'Pebolim, pingue-pongue, videogame e TV', 'Quadros, livros, prateleiras, vasos e tapetes']],
+  ['Coworking', ['Piso, paredes, rodapé, teto e iluminação', 'Vidros, janelas e divisórias', 'Estofados, cadeiras e mesas', 'TV e controle', 'Estações de trabalho']],
+  ['Brinquedoteca', ['Piso, paredes, rodapé, vidros, janelas, persianas, teto e iluminação', 'Ventiladores, piscina de bolinhas, armários, estofados, pufes, brinquedos e prateleiras', 'TV e controle']],
+  ['Oficina', ['Piso, paredes, rodapé, vidros, janelas, teto e iluminação', 'Pias e torneiras', 'Mesa, banquetas e máquinas de costura']],
+  ['Academia', ['Piso, paredes, rodapé, teto, vidros, janelas e iluminação', 'Banheiro, bebedouros, TV, controles e ventiladores', 'Aparelhos de exercício', 'Esteiras lubrificadas (uma vez por semana)']],
+  ['Espaço beleza', ['Piso, paredes, espelhos, vidros, janelas, portas, rodapé, persianas e iluminação', 'Cadeiras de cabeleireiro e de manicure, lavatório e maca de massagem', 'Sofá, prateleiras, balcão e ventiladores']],
+  ['Spa e sauna', ['Piso, paredes, ralos, janelas, portas e iluminação', 'Janelas abertas para o ar circular (evita fungo e mofo)', 'Espreguiçadeiras e plantas', 'Sauna e banheira do spa']],
+  ['Barrilete', ['Bombas', 'Iluminação', 'Janelas', 'Portas corta-fogo', 'Quadro de energia']],
+  ['Itens do AVCB', ['Extintores: contagem e conferência', 'Mangueiras, esguichos e chaves storz: contagem e conferência']]];
+const itensDoModelo = () => MODELO_VISTORIA.flatMap(([grupo, L]) => L.map(texto => ({ id: uid('t'), texto, grupo })));
+
 // pronto: quem chamou decide o que fazer com o checklist salvo (a visita, por exemplo, já o usa)
 function montarChecklist(ck, pronto) {
   if (ck.recorrencia === 'Semanal' && ck.dias?.length) ck = { ...ck, recorrencia: 'Personalizada' }; // até 17/12/2026 os dias ficavam na semanal
@@ -213,8 +245,8 @@ function montarChecklist(ck, pronto) {
         <label class="chk"><input type="checkbox" id="ckVisita" ${ck.visita ? 'checked' : ''}> É o checklist da visita: entra sozinho em toda visita ao prédio</label></fieldset>
       <h3>O que conferir</h3><div id="ckInv"></div>
       <label class="f"><span>Outros itens, um por linha</span><textarea id="ckOutros" style="min-height:150px" placeholder="Móveis:&#10;Mesas&#10;Cadeiras&#10;Eletros:&#10;Micro-ondas">${esc(textoAntes)}</textarea><small class="muted">Para separar em grupos, escreva o nome do grupo com dois-pontos no fim, como “Móveis:”, e os itens dele embaixo.</small></label>
-      <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button></div>
-      <label class="chk mt" id="ckGuardarL"><input type="checkbox" id="ckGuardar" checked> Guardar os objetos novos no inventário do prédio</label></form>`,
+      <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button><button type="button" class="btn sm" id="ckModelo">Usar o modelo de vistoria</button></div>
+      <label class="chk mt" id="ckGuardarL"><input type="checkbox" id="ckGuardar" ${ck.visita ? '' : 'checked'}> Guardar os objetos novos no inventário do prédio</label></form>`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar</button>',
     aoAbrir: bg => {
       const v = k => $(`[name="${k}"]`, bg).value.trim();
@@ -236,6 +268,12 @@ function montarChecklist(ck, pronto) {
         const ta = $('#ckOutros'), ja = new Set([...ta.value.split('\n'), ...doInventario(v('condoId')).filter(i => marcados.has(i.id)).map(i => i.nome)].map(x => semAcento(x).trim()));
         const mais = gerarChecklist({ assunto: v('nome') + ' ' + v('local'), descricao: '' }).map(x => x.texto).filter(t => !ja.has(semAcento(t)));
         ta.value = [ta.value.trim(), ...mais].filter(Boolean).join('\n');
+      };
+      // o modelo entra no fim, só com as áreas que ainda não estão escritas; o que é para olhar não vai para o inventário
+      $('#ckModelo').onclick = () => {
+        const ta = $('#ckOutros'), ja = new Set(ta.value.split('\n').map(x => semAcento(x.replace(/:\s*$/, '')).trim()));
+        ta.value = [ta.value.trim(), ...MODELO_VISTORIA.filter(([g]) => !ja.has(semAcento(g))).flatMap(([g, L]) => [g + ':', ...L])].filter(Boolean).join('\n');
+        $('#ckGuardar').checked = false;
       };
       $('#btnSalvar').onclick = () => {
         const d = lerCampos(todos, bg);
