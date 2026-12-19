@@ -82,17 +82,14 @@ rotas.home = () => {
 acoes.sindiCarinho = () => sindiHumor(sv.humor === 'tristinha' ? 'tristinha' : 'acenando', 2400);
 const _homeAntes = rotas.home;
 rotas.home = () => { const h = _homeAntes(); if (!sv.acenou) { sv.acenou = true; depois(() => sindiHumor('acenando', 2600)); } return h; };
-// as conversas recentes, como no Claude: a primeira pergunta é o título; tocar reabre a conversa ali mesmo
+// a conversa reaberta não volta para o arquivo logo em seguida
 let conversaReaberta = 0;
 function haQuanto(d) {
   const min = (Date.now() - new Date(d)) / 6e4;
   return min < 60 ? 'agora há pouco' : min < 1440 ? `há ${Math.round(min / 60)} h` : min < 2880 ? 'ontem' : new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
 }
-function recentes() {
-  const L = db.historicoSindi.slice(0, 5); if (!L.length) return '';
-  return `<section class="ps-recentes"><div class="row"><span class="etiqueta" style="margin:0">Conversas recentes</span><span class="spacer"></span>${db.historicoSindi.length > 5 ? `<button class="link small" data-act="sindiHist">Ver todas (${db.historicoSindi.length})</button>` : ''}</div>
-    ${L.map((c, i) => `<button class="ps-conversa" data-act="sindiRetomar" data-arg="${i}">${ic('balao', 18)}<span class="t">${esc(c.msgs[0]?.texto || 'Conversa')}</span><span class="small muted">${haQuanto(c.quando)}</span></button>`).join('')}</section>`;
-}
+// no Painel, só um acesso discreto; a lista fica numa janela à parte, como no Claude
+const recentes = () => db.historicoSindi.length ? `<button class="ps-hist" data-act="sindiHist">${ic('relogio', 16)} Conversas anteriores</button>` : '';
 acoes.painelEnviar = () => {
   const el = $('#painelTexto'), q = el?.value.trim(); if (!q || sindiPensando) return;
   el.value = ''; return enviarSindi(q);
@@ -139,7 +136,7 @@ function visaoAtividades() {
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
   ['dez/2026', 'A Sindi agora consulta o sistema sozinha, como o Claude: procura, abre os registros e confere antes de responder. A resposta aparece enquanto ela escreve, e você vê o que ela consultou.'],
-  ['dez/2026', 'Conversas recentes no Painel, como no Claude: as últimas conversas com a Sindi ficam logo abaixo da caixa, e um toque reabre a conversa ali mesmo. Na conversa, o botão Conversas mostra todas.'],
+  ['dez/2026', 'Conversas anteriores com a Sindi: no Painel, logo abaixo das sugestões. Um toque reabre a conversa; a lixeira ao lado exclui (dá para desfazer), e há também Excluir todas.'],
   ['dez/2026', 'O ditado agora mostra o texto enquanto você fala, sem esperar a frase acabar. E a linha do dia no Painel ficou mais limpa: os números levam direto para cada lista.'],
   ['dez/2026', 'A Sindi agora tem rosto no Painel e na conversa: respira, pisca, acena, pensa, comemora com coração e fica tristinha se alguém for grosso. E o ditado voltou a guardar o que você fala em todos os campos.'],
   ['dez/2026', 'Painel novo, limpo: a saudação, uma caixa para conversar com a Sindi e uma linha do dia. Ao perguntar, a conversa ocupa a tela. Os números e as listas da equipe foram para o topo de Atividades, e as novidades vieram para a Ajuda.'],

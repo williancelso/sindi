@@ -278,7 +278,20 @@ acoes.sindi = () => $('#sindiPainel').classList.contains('show') ? acoes.sindiFe
 acoes.sindiFechar = () => { vozEncerrar(); $('#sindiPainel').classList.remove('show'); document.body.classList.remove('sindi-aberta'); };
 acoes.sindiLimpar = () => { if (db.conversaSindi.length) db.historicoSindi.unshift({ quando: new Date().toISOString(), condoId: db.ui.condo, msgs: db.conversaSindi }); db.historicoSindi = db.historicoSindi.slice(0, 30); db.conversaSindi = []; salvar(); desenharSindi(); };
 acoes.sindiCondo = (_, el) => { db.ui.condo = el.value; salvar(); render(); desenharSindi(); };
-acoes.sindiHist = () => abrirModal({ titulo: 'Conversas anteriores com a Sindi', corpo: db.historicoSindi.length ? db.historicoSindi.map((h, i) => `<div class="card mb row"><div style="flex:1"><b>${esc(h.msgs[0]?.texto || '')}</b><div class="small muted">${new Date(h.quando).toLocaleString('pt-BR')} · ${esc(h.condoId ? nomeCondo(h.condoId) : 'Todos os condomínios')} · ${h.msgs.length} mensagens</div></div><button class="btn sm" data-act="sindiRetomar" data-arg="${i}">Abrir</button></div>`).join('') : '<p class="muted">Ainda não há conversas guardadas. Ao começar uma nova conversa, a anterior fica aqui.</p>' });
+// as conversas anteriores: tocar reabre; a lixeira apaga (com desfazer). Ficam só neste aparelho.
+const listaConversas = () => db.historicoSindi.length ? `<div class="hist-lista">${db.historicoSindi.map((h, i) => `<div class="hist-item">
+    <button class="hist-abre" data-act="sindiRetomar" data-arg="${i}"><span class="t">${esc(h.msgs[0]?.texto || 'Conversa')}</span><span class="small muted">${haQuanto(h.quando)}${h.condoId ? ` · ${esc(nomeCondo(h.condoId))}` : ''}</span></button>
+    <button class="btn icone" data-act="sindiApagarConversa" data-arg="${i}" aria-label="Excluir esta conversa" title="Excluir">${ic('lixo', 18)}</button></div>`).join('')}</div>
+  <div class="row mt"><span class="small muted">Ficam só neste aparelho.</span><span class="spacer"></span><button class="link small" data-act="sindiApagarTodas">Excluir todas</button></div>`
+  : '<p class="muted">Nenhuma conversa guardada. Ao começar uma nova, a anterior fica aqui.</p>';
+const redesenharConversas = () => { const c = $('#modal.show #modalTitulo')?.textContent === 'Conversas anteriores' && $('#modal .body'); if (c) c.innerHTML = listaConversas(); };
+acoes.sindiHist = () => abrirModal({ titulo: 'Conversas anteriores', corpo: listaConversas() });
+acoes.sindiApagarConversa = i => {
+  const [h] = db.historicoSindi.splice(Number(i), 1); if (!h) return;
+  salvar(); render(); redesenharConversas();
+  toast('Conversa excluída.', { desfazer: () => { db.historicoSindi.splice(Number(i), 0, h); setTimeout(redesenharConversas); } });
+};
+acoes.sindiApagarTodas = () => confirmar(`Excluir as ${db.historicoSindi.length} conversas anteriores? Não dá para desfazer.`, () => { db.historicoSindi = []; toast('Pronto. Excluí as conversas anteriores.'); }, 'Excluir todas');
 acoes.sindiRetomar = i => { const h = db.historicoSindi.splice(Number(i), 1)[0]; if (db.conversaSindi.length) db.historicoSindi.unshift({ quando: new Date().toISOString(), condoId: db.ui.condo, msgs: db.conversaSindi }); db.conversaSindi = h.msgs; db.ui.condo = h.condoId || ''; conversaReaberta = Date.now(); salvar(); fecharModal(); render(); if (document.body.dataset.rota !== 'home') abrirSindi(); };
 acoes.sindiSug = t => { $('#sindiTexto').value = t; acoes.sindiEnviar(); };
 function desenharSindi() {
