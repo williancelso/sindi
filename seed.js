@@ -167,7 +167,10 @@ function criarDadosIniciais() {
     },
     series: {}, historicoSindi: [],
     condominios, usuarios, fornecedores, atividades, checklists, orcamentos, pagamentos, documentos, inventario,
-    notificacoes, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], eventos: [], conselheiros: [], consultas: [], terceiros: [],
+    notificacoes, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], eventos: [
+      { id: 'g1', tipo: 'Reunião de conselho', condoId: 'c1', titulo: 'Reunião de conselho', data: d(0), hora: '19:00', fim: '20:30', local: 'Salão de festas', obs: '' },
+      { id: 'g2', tipo: 'Vistoria', condoId: 'c2', titulo: 'Vistoria', data: d(1), hora: '09:00', fim: '', local: '', obs: '' },
+    ], conselheiros: [], consultas: [], terceiros: [],
     config: {
       iaLigada: true, iaSoCadastrados: false, avisoEmergencia: true, horarioAtivo: true, horario: '08:00–18:00, seg a sex',
       foraHorario: 'Oi! Nossa equipe atende de segunda a sexta, das 8h às 18h. Sua mensagem foi registrada e respondemos assim que possível.',

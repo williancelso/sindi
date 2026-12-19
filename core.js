@@ -285,7 +285,7 @@ const MENU = [
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
   ['grp', 'Conta'], ['historico', 'historico', 'Histórico', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
-const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };
+const ROTA_MENU = { dia: 'agenda', atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };
 
 function render() {
   const partes = (location.hash || '#/home').slice(2).split('/');

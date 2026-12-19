@@ -282,7 +282,7 @@ acoes.sindiRetomar = i => { const h = db.historicoSindi.splice(Number(i), 1)[0];
 acoes.sindiSug = t => { $('#sindiTexto').value = t; acoes.sindiEnviar(); };
 function desenharSindi() {
   $('#sindiCondo').innerHTML = `<option value="">Todos os condomínios</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}`;
-  const sug = ['O que eu devo fazer hoje?', 'O que está atrasado?', 'Quem está esperando resposta?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Quantos extintores tem?', 'Quais áreas comuns tem?', 'Qual o horário da piscina?', 'Contratos que vencem'];
+  const sug = ['Minha agenda de hoje', 'O que eu devo fazer hoje?', 'O que está atrasado?', 'Quem está esperando resposta?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Quantos extintores tem?', 'Quais áreas comuns tem?', 'Qual o horário da piscina?', 'Contratos que vencem'];
   $('#sindiMsgs').innerHTML = db.conversaSindi.length ? db.conversaSindi.map((m, i) => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${falaSindi(m, i)}</div></div>`).join('') + (sindiPensando ? falaPensando : '')
     : `<div style="text-align:center"><img src="img/sindi-acenando.png" alt="Sindi acenando" style="height:110px"></div><div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">Oi, ${esc(nomeUser(db.ui.userId).split(' ')[0])}! Eu sou a Sindi. Como está o prédio hoje? Pode perguntar do prédio, de atividades, orçamentos, contatos e documentos. Eu mostro de onde tirei cada resposta.</div></div><div class="sug">${sug.map(s => `<button class="btn" data-act="sindiSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
   $('#sindiMsgs').scrollTop = 1e6;
@@ -290,7 +290,7 @@ function desenharSindi() {
 // resposta pelas regras: vale sem a IA, e quando ela falha (ia.js)
 function responderSindi(q) {
   const ficha = responderFicha(q); if (ficha) return ficha;
-  const t = semAcento(q); const A = doCondo(db.atividades).filter(aberta);
+  const t = semAcento(q), agenda = agendaNaConversa(t); if (agenda) return agenda; const A = doCondo(db.atividades).filter(aberta);
   const lista = (L, vazio) => L.length ? '<ul style="padding-left:18px;margin:6px 0">' + L.slice(0, 8).map(a => `<li><a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a> <span class="small muted">· ${esc(nomeCondo(a.condoId))} · ${fmt(a.prazo)}</span></li>`).join('') + '</ul>' + (L.length > 8 ? `<span class="small muted">…e mais ${L.length - 8}.</span>` : '') : vazio;
   if (/fazer hoje|meu dia|hoje/.test(t)) { const L = A.filter(a => a.responsavel === db.ui.userId && a.prazo && diasAte(a.prazo) <= 0); return { html: `<b>Para hoje (atrasadas e vencendo):</b>${lista(L, '<p>Nada vencendo hoje para você. Fica tranquilo.</p>')}`, fonte: 'Atividades' }; }
   if (/esperando|sem resposta|responder|falta responder/.test(t)) { const L = semResposta(A); return { html: `<b>${conta(L.length, 'morador esperando', 'moradores esperando')} a primeira resposta:</b>${lista(L, '<p>Ninguém esperando. Todos já tiveram resposta.</p>')}`, fonte: 'Atividades' }; }

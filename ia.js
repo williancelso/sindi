@@ -93,6 +93,7 @@ const soTexto = html => new DOMParser().parseFromString(html.replace(/<(br|li|p)
 async function responder(q, conversa) {
   if (!ia.ligada) return responderSindi(q);
   const pronta = respostaReservada(q); if (pronta) return pronta;
+  const dia = !/pauta/.test(semAcento(q)) && q.split(/\s+/).length <= 14 && agendaNaConversa(semAcento(q)); if (dia) return dia;
   try {
     const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
     const r = await pedirIA('conversar', { falas, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: contextoIA() });

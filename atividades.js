@@ -66,6 +66,8 @@ rotas.home = () => {
   const primeira = espera.find(a => respostaDe(a).passou) || minhasAtr[0] || atr[0] || minhasHoje[0];
   const partes = [espera.length && `${conta(espera.length, 'morador esperando', 'moradores esperando')} resposta`, atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, passou && conta(passou, 'vencimento que passou da data', 'vencimentos que passaram da data'), perto && `${conta(perto, 'vencimento chegando', 'vencimentos chegando')}`].filter(Boolean);
   const resumo = partes.length ? `Já vi aqui: ${partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.at(-1) : partes[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : passos ? 'Este prédio é novo por aqui. Vamos montar juntos? Os primeiros passos estão logo abaixo.' : 'Está tudo em dia por aqui. Aproveita o café com calma.';
+  const hoje = compromissosEntre(hojeIso(), hojeIso()), semP = hoje.filter(semPauta).length;
+  const dia = hoje.length ? `Hoje você tem ${conta(hoje.length, 'compromisso', 'compromissos')}${hoje[0].hora ? `, o primeiro às ${hoje[0].hora}` : ''}${semP ? ` (${semP === 1 ? 'um' : semP} sem pauta)` : ''}. <a href="#/dia">Ver o preparo</a>. ` : '';
   const kpi = (n, txt, icone, ir, atencao) => `<div class="card kpi ${atencao ? 'atencao' : ''}" data-go="${ir}" role="link" tabindex="0">${ic(icone, 42)}<div><div class="n">${n}</div><div class="muted">${txt}</div></div></div>`;
   const lista = (titulo, itens, ir, lado) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
       <div class="it" data-go="#/atividade/${a.id}" role="link" tabindex="0">
@@ -73,7 +75,7 @@ rotas.home = () => {
         ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<div class="vazio"><img src="img/sindi-resolvido.png" alt="Sindi feliz"><span>Tudo resolvido por aqui.</span></div>'}</div>`;
   return `<div class="ola">
     <div><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1><p class="sub" style="margin-bottom:0">Como está o prédio hoje?</p>
-      <div class="fala-sindi"><img class="av" src="img/sindi-icone.png" alt="" style="width:36px;height:36px;border-radius:11px"><div class="msg ia">${resumo}</div></div>
+      <div class="fala-sindi"><img class="av" src="img/sindi-icone.png" alt="" style="width:36px;height:36px;border-radius:11px"><div class="msg ia">${dia}${resumo}</div></div>
       <div class="atalhos-rapidos"><a class="btn pri" href="#/nova">${ic('mais', 18)} Cadastrar atividade</a><button class="btn" data-act="sindi">Fala com a Sindi</button></div></div>
     <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio, com sol e nuvens">
   </div>
@@ -102,6 +104,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Meu dia: cada compromisso com a pauta, os documentos do prédio e o que está pendente lá. Sem pauta, eu já separo o que pode entrar. Na conversa, pergunte “minha agenda de hoje”.'],
   ['dez/2026', 'Visita mais simples: “Começar a visita” mostra as áreas do prédio. Toque numa área e escreva o que viu, ou crie a tarefa na hora.'],
   ['dez/2026', 'Vistoria na visita: você toca nas áreas do prédio e cada uma já vem com o que olhar de forma geral. Na visita, cada área é um cartão com quadradinhos: um toque marca conforme; “Problema” pede o que está errado e abre a câmera. Dá para corrigir uma marcação (o relatório mostra o que era antes) e editar ou tirar uma área.'],
   ['dez/2026', 'Toda visita tem checklist: o checklist marcado como “da visita” entra sozinho quando você chega no prédio.'],

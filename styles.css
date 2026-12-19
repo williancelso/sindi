@@ -501,8 +501,8 @@ body.sindi-aberta .fab{display:none}
 .ola{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:center;margin-bottom:30px}
 .ola .cena{width:100%;border-radius:var(--raio);display:block}
 .ola h1{font-size:38px}
-.ola .fala-sindi{display:flex;gap:10px;align-items:flex-end;margin:18px 0 22px}
-.ola .fala-sindi .msg{max-width:100%;margin:0;font-size:15.5px}
+.fala-sindi{display:flex;gap:10px;align-items:flex-end}.fala-sindi .msg{max-width:100%;margin:0;font-size:15.5px}
+.ola .fala-sindi{margin:18px 0 22px}
 .atalhos-rapidos{display:flex;gap:10px;flex-wrap:wrap}
 .secao{margin-top:40px}
 .secao>.etiqueta{margin-bottom:12px}
@@ -657,3 +657,9 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 .orc-na-ativ .cotacoes{margin-top:8px;max-width:220px}
 .parte .entra{font-size:13px;margin:0;color:var(--suave)}.parte.fora>:not(.row){opacity:.45}
 @media print{.parte.fora{display:none!important}.ficha-ativ{display:block}.doc-notif{border:0;padding:0}.side,.top,.fab,.no-print,.toast,#soCondo,#faixa,#versaoNova{display:none!important}html,body,.main,.app{height:auto;display:block}.content{overflow:visible;padding:0}.card,.fileira,tr{break-inside:avoid}.resumo{max-width:none!important;margin:0 3px}.resumo .parte{break-inside:auto}.resumo .numeros{grid-template-columns:repeat(4,1fr)}.resumo .ck-item{break-inside:avoid}body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* meu dia: o preparo de cada compromisso */
+.preparo{border-left:5px solid var(--ceu)}.preparo.cor-calendula{border-left-color:var(--calendula)}.preparo.cor-camomila{border-left-color:var(--camomila)}.preparo.cor-salvia{border-left-color:var(--salvia)}
+.preparo h4{margin:16px 0 6px;font-size:14px}.preparo-lista,.docs-preparo{margin:0;padding-left:18px}.preparo-lista ul{padding-left:18px;margin:2px 0 6px}.preparo-lista li,.docs-preparo li{margin:3px 0}
+.aviso-pauta{background:var(--pessego-t);border-radius:16px;padding:12px 14px;margin-top:12px}.aviso-pauta p{margin:0 0 8px}
+.pauta-texto{white-space:pre-wrap;margin:4px 0}
