@@ -74,15 +74,19 @@ rotas.home = () => {
   const passos = primeirosPassos(db.ui.condo);
   // a linha do dia: primeiro o que ela viu, depois por onde começar
   const primeira = espera.find(a => respostaDe(a).passou) || minhasAtr[0] || atr[0] || minhasHoje[0];
-  const partes = [espera.length && `${conta(espera.length, 'morador esperando', 'moradores esperando')} resposta`, atr.length && conta(atr.length, 'atividade atrasada', 'atividades atrasadas'), minhasHoje.length && `${conta(minhasHoje.length, 'atividade', 'atividades')} sua${minhasHoje.length > 1 ? 's' : ''} para hoje`].filter(Boolean);
   const hoje = compromissosEntre(hojeIso(), hojeIso()), semP = hoje.filter(semPauta).length;
-  const dia = hoje.length ? `${conta(hoje.length, 'compromisso', 'compromissos')} hoje${hoje[0].hora ? `, o primeiro às ${hoje[0].hora}` : ''}${semP ? ` (${semP === 1 ? 'um' : semP} sem pauta)` : ''}` : '';
-  const vistos = [dia, ...partes].filter(Boolean);
-  const linha = vistos.length ? `Já vi aqui: ${vistos.length > 1 ? vistos.slice(0, -1).join(', ') + ' e ' + vistos.at(-1) : vistos[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : 'Tudo em dia por aqui. Fica tranquilo.';
+  const item = (ir, n, txt, extra = '') => `<a class="ps-item" href="${ir}"><b>${n}</b> ${txt}${extra}</a>`;
+  const vistos = [
+    hoje.length && item('#/dia', hoje.length, hoje.length > 1 ? 'compromissos hoje' : 'compromisso hoje', (hoje[0].hora ? ` · ${hoje[0].hora}` : '') + (semP ? ` · ${semP > 1 ? semP + ' ' : ''}sem pauta` : '')),
+    espera.length && item('#/atividades/esperando', espera.length, espera.length > 1 ? 'moradores esperando' : 'morador esperando'),
+    atr.length && item('#/atividades/atrasadas', atr.length, atr.length > 1 ? 'atrasadas' : 'atrasada'),
+    minhasHoje.length && item('#/atividades/avencer', minhasHoje.length, 'suas para hoje'),
+  ].filter(Boolean);
+  const linha = vistos.length ? `<div class="ps-itens">${vistos.join('')}</div>${primeira ? `<p class="ps-comeco">Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?</p>` : ''}` : '<p class="ps-comeco">Tudo em dia por aqui. Fica tranquilo.</p>';
   return `<div class="painel-sindi">
     <div class="ps-ola"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(128)}</button><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1></div>
     ${compositor('painelTexto', 'painelEnviar', 'Como posso ajudar hoje?')}
-    <p class="ps-linha"><img src="img/sindi-icone.png" alt=""><span>${linha}</span></p>
+    <div class="ps-linha">${linha}</div>
     <div class="sug ps-sug">${hoje.length ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(hoje.length && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
     ${passos ? `<div class="ps-passos">${passos}</div>` : ''}
   </div>`;
@@ -136,6 +140,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'O ditado agora mostra o texto enquanto você fala, sem esperar a frase acabar. E a linha do dia no Painel ficou mais limpa: os números levam direto para cada lista.'],
   ['dez/2026', 'A Sindi agora tem rosto no Painel e na conversa: respira, pisca, acena, pensa, comemora com coração e fica tristinha se alguém for grosso. E o ditado voltou a guardar o que você fala em todos os campos.'],
   ['dez/2026', 'Painel novo, limpo: a saudação, uma caixa para conversar com a Sindi e uma linha do dia. Ao perguntar, a conversa ocupa a tela. Os números e as listas da equipe foram para o topo de Atividades, e as novidades vieram para a Ajuda.'],
   ['dez/2026', 'Conversa por voz: com a caixa da conversa vazia, toque nas ondinhas ao lado do microfone, fale, e a Sindi responde em voz alta e volta a ouvir. E, ao ditar em qualquer campo, aparecem as ondas da voz e o tempo, com ✓ para terminar e ✕ para descartar.'],

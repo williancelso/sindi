@@ -682,6 +682,9 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 /* gravando: o campo vira as ondas da voz, o tempo, cancelar e pronto */
 .gravando{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 4px 4px 16px;border:1px solid var(--linha-forte);border-radius:999px;background:var(--papel)}
 .gravando.longo{margin-top:8px}
+.grav-texto{display:none;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left;color:var(--texto);font-size:15px}
+.gravando.com-texto:not(.longo) .grav-texto{display:block}
+.gravando.com-texto:not(.longo) .grav-ondas{flex:0 0 96px}
 .grav-ondas{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:3px;height:28px;overflow:hidden;min-width:0}
 .grav-ondas i{flex:none;width:3px;height:100%;border-radius:2px;background:var(--telhado);transform:scaleY(.08);transition:transform .07s linear}
 .grav-tempo{font-variant-numeric:tabular-nums;color:var(--suave);font-size:13px;min-width:34px;text-align:right}
@@ -695,8 +698,11 @@ body[data-rota=home] .fab{display:none}
 .ps-compor .btn.icone{width:44px;min-height:44px;border-radius:999px}
 .ps-compor .gravando{border:0;padding-left:0;min-height:44px}
 .painel-sindi .voz-faixa{margin:0 0 10px}
-.ps-linha{display:flex;gap:10px;align-items:flex-start;margin:22px 4px 0;color:var(--suave);font-size:15.5px;line-height:1.5}
-.ps-linha img{width:26px;height:26px;border-radius:8px;flex:none;margin-top:1px}
+.ps-linha{margin:26px auto 0;text-align:center;color:var(--suave);font-size:15px;line-height:1.5}
+.ps-itens{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px}
+.ps-item{color:var(--suave);text-decoration:none;white-space:nowrap}.ps-item b{color:var(--texto);font-weight:700;font-size:16px}
+.ps-item:hover,.ps-item:focus-visible{color:var(--texto)}
+.ps-comeco{margin:10px 0 0}.ps-comeco.small{margin-top:4px}
 .ps-sug{justify-content:center;margin-top:18px}.ps-sug .btn{border-radius:999px;font-weight:600;font-size:13.5px}
 .ps-passos{margin-top:40px}
 .painel-sindi.conversando{display:flex;flex-direction:column;min-height:calc(100vh - 150px)}

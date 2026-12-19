@@ -418,6 +418,7 @@ function marcarDitado(id, sim) {
 function pararDitado(cancelar) {
   const o = ouvindo; if (!o) return; ouvindo = null; marcarDitado(o.id, false); fecharGravando(o);
   if (cancelar) { o.cancelado = true; const el = $('#' + o.id); if (el) { el.value = o.antes; el.dispatchEvent(new Event('input', { bubbles: true })); } }
+  else if (o.base != null) { const el = $('#' + o.id); if (el) ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); } // o rascunho que estava na tela fica guardado
   try { cancelar ? o.r.abort() : o.r.stop(); } catch (e) { /* já tinha parado */ }
 }
 // enquanto ouve, o campo dá lugar a uma faixa de gravação, como no Claude: as ondas da voz, o tempo, cancelar e pronto.
@@ -427,7 +428,7 @@ function abrirGravando(o) {
   const el = $('#' + o.id); if (!el) return;
   const f = document.createElement('div'), N = 44;
   f.className = `gravando ${el.tagName === 'TEXTAREA' ? 'longo' : ''}`; f.setAttribute('role', 'status'); f.setAttribute('aria-label', 'Gravando');
-  f.innerHTML = `<span class="grav-ondas" aria-hidden="true">${'<i></i>'.repeat(N)}</span><span class="grav-tempo">0:00</span><button type="button" class="btn icone" data-act="ditadoCancelar" aria-label="Cancelar" title="Cancelar">${ic('fechar', 17)}</button><button type="button" class="btn icone pri" data-act="ditadoPronto" aria-label="Pronto" title="Pronto">${ic('check', 17)}</button>`;
+  f.innerHTML = `<span class="grav-texto" aria-live="polite"></span><span class="grav-ondas" aria-hidden="true">${'<i></i>'.repeat(N)}</span><span class="grav-tempo">0:00</span><button type="button" class="btn icone" data-act="ditadoCancelar" aria-label="Cancelar" title="Cancelar">${ic('fechar', 17)}</button><button type="button" class="btn icone pri" data-act="ditadoPronto" aria-label="Pronto" title="Pronto">${ic('check', 17)}</button>`;
   o.antes = el.value; o.inicio = Date.now(); o.faixa = f; el.hidden = el.tagName !== 'TEXTAREA'; el.after(f); // no texto longo, o que já foi escrito continua à vista
   const barras = [...f.querySelectorAll('.grav-ondas i')], niveis = Array(N).fill(0.08), tempo = f.querySelector('.grav-tempo');
   o.energia = 0;
@@ -454,7 +455,11 @@ acoes.ditar = id => {
   if (ouvindo) { const este = ouvindo.id === id; pararDitado(); if (este) return; }
   const campo = () => $('#' + id);
   let atual = null; // o ditado desta vez: se a pessoa cancelar, o que chegar depois não entra
-  const escrever = t => { if (atual?.cancelado) return; const el = campo(); if (!el) return pararDitado(); el.value = (el.value.trim() ? el.value.trimEnd() + ' ' : '') + t.trim(); ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); };
+  const juntar = (a, b) => (a.trim() && b.trim() ? a.trimEnd() + ' ' : a) + b.trim();
+  // o texto aparece enquanto a pessoa fala (como no Claude); a frase pronta substitui o rascunho e fica guardada
+  const parcial = t => { const el = campo(); if (!el || atual?.cancelado) return; if (atual.base == null) atual.base = el.value; el.value = juntar(atual.base, t); mostrarNaFaixa(el); };
+  const mostrarNaFaixa = el => { const s = atual?.faixa?.querySelector('.grav-texto'); if (s) { s.textContent = el.value.slice(-140); atual.faixa.classList.toggle('com-texto', !!el.value.trim()); } };
+  const escrever = t => { if (atual?.cancelado) return; const el = campo(); if (!el) return pararDitado(); if (atual && atual.base != null) { el.value = atual.base; atual.base = null; } el.value = juntar(el.value, t); ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); mostrarNaFaixa(el); };
   if (typeof capDitado !== 'undefined' && capDitado) { // hospedada no Claude: o ditado vem do próprio Claude
     if (!capDitado.ligado) { capDitado.ligado = true; capDitado.onFinal(({ text }) => capDitado.escrever(text)); }
     capDitado.escrever = escrever;
@@ -464,8 +469,10 @@ acoes.ditar = id => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('Este navegador não deixa ditar. No Chrome funciona, ou escreve aqui mesmo.');
   const r = new SR(), longo = campo().tagName === 'TEXTAREA', o = atual = ouvindo = { id, r }; let silencio = 0;
-  r.lang = 'pt-BR'; r.interimResults = true; // o parcial só mexe as ondas; no campo entra só a frase pronta
-  r.onresult = e => { silencio = 0; o.energia = 1; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) escrever(e.results[i][0].transcript); };
+  r.lang = 'pt-BR'; r.interimResults = true;
+  r.onresult = e => { silencio = 0; o.energia = 1; let rascunho = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) escrever(e.results[i][0].transcript); else rascunho += e.results[i][0].transcript; }
+    if (rascunho.trim()) parcial(rascunho); };
   r.onspeechstart = () => { o.falando = true; }; r.onspeechend = () => { o.falando = false; };
   r.onerror = e => {
     if (ouvindo !== o) return;
