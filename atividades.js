@@ -102,6 +102,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Em Vencimentos, os contratos têm a parte deles e aviso 90 dias antes. As manutenções do inventário agora se chamam obrigações legais.'],
   ['dez/2026', 'No salão de festas, cada item é marcado no check-in e no checkout, e o termo da chave é assinado na hora, no tablet. A portaria faz isso pelo link dela, em Terceiros.'],
   ['dez/2026', 'Os checklists têm grupos, como Móveis e Eletros, e a foto de como cada item é. A vistoria também puxa um checklist, e cada parte do relatório pode ficar de fora.'],
   ['dez/2026', 'O orçamento fica dentro da atividade e pode ter partes, como brinquedo, piso e serralheria, com uma proposta aprovada em cada.'],

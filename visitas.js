@@ -21,7 +21,7 @@ function montarRoteiro(cid) {
   const ab = db.atividades.filter(a => a.condoId === cid && aberta(a) && !reservado(a));
   const motivo = a => a.checklist?.length ? 'checklist para fazer' : atrasada(a) ? 'atrasada ' + faltam(a.prazo) : ehPedido(a) && !respostaDe(a).em ? 'morador esperando resposta' : a.prazo && diasAte(a.prazo) <= 7 ? 'vence ' + faltam(a.prazo) : '';
   return [...ab.filter(a => motivo(a) && (!a.checklist?.length || a.prazo <= hojeIso())).sort((a, b) => (a.prazo || '9').localeCompare(b.prazo || '9')).map(a => ({ id: a.id, ativ: a.id, t: a.assunto, d: `#${a.num} · ${motivo(a)}` })),
-    ...vencimentos(cid).filter(v => v.tipo === 'Manutenção' && v.perto && !v.ativ).map((v, i) => ({ id: 'v' + i, t: v.titulo, d: `${v.detalhe ? v.detalhe + ' · ' : ''}${v.falta < 0 ? 'venceu' : 'vence'} ${faltam(v.data)}` }))].slice(0, 15);
+    ...vencimentos(cid).filter(v => v.tipo === 'Obrigação legal' && v.perto && !v.ativ).map((v, i) => ({ id: 'v' + i, t: v.titulo, d: `${v.detalhe ? v.detalhe + ' · ' : ''}${v.falta < 0 ? 'venceu' : 'vence'} ${faltam(v.data)}` }))].slice(0, 15);
 }
 acoes.chegar = cid => {
   const atual = minhaVisita(); if (atual) { location.hash = '#/visita/' + atual.id; return toast(`Você já está em visita no ${nomeCondo(atual.condoId)}.`); }
