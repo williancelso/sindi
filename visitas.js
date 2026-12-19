@@ -61,7 +61,7 @@ function visitaAberta(v) {
   <div class="row mb acoes-visita"><button class="btn pri" data-act="visitaFoto" data-arg="${v.id}">Tirar foto</button><button class="btn" data-act="visitaNota" data-arg="${v.id}">Anotar</button><button class="btn" data-act="visitaLista" data-arg="${v.id}">+ Checklist</button><span class="spacer"></span><button class="btn ok" data-act="visitaSair" data-arg="${v.id}">${ic('check', 17)} Terminar a visita</button></div>
   <section class="card mb"><h3>Para olhar hoje · ${L.filter(x => x.sit).length} de ${L.length}</h3>${L.length ? L.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div>${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}</div>
       <div class="ck-botoes">${lista(x) ? `<button class="btn sm" data-go="#/atividade/${x.ativ}">Fazer o checklist</button>` : ''}${bt(x, 'Certo', 'Está certo')}${bt(x, 'Atenção', 'Precisa de atenção')}<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${x.k}">+ Foto</button></div>${fotosHtml(v, x.k)}</div>`).join('') : '<p class="muted" style="margin:0">Nada pendente por aqui. Dê uma volta e me conte o que viu.</p>'}</section>
-  ${listasDa(v).length ? '' : `<section class="card chama mb"><h3>Esta visita ainda não tem checklist</h3><p class="small muted" style="margin-top:0">${db.checklists.some(k => k.itens?.length && (!k.condoId || k.condoId === v.condoId)) ? 'Puxe um checklist do prédio. Para ele entrar sozinho nas próximas visitas, marque “É o checklist da visita” ao editar.' : 'Eu começo com um modelo de vistoria por áreas. Apague o que o prédio não tem e salve. Depois ele entra sozinho toda vez que alguém chegar no prédio.'}</p>
+  ${listasDa(v).length ? '' : `<section class="card chama mb"><h3>Esta visita ainda não tem checklist</h3><p class="small muted" style="margin-top:0">${db.checklists.some(k => k.itens?.length && (!k.condoId || k.condoId === v.condoId)) ? 'Puxe um checklist do prédio. Para ele entrar sozinho nas próximas visitas, marque “É o checklist da visita” ao editar.' : 'Escolha as áreas do prédio e eu já trago o que olhar em cada uma. Depois ele entra sozinho toda vez que alguém chegar no prédio.'}</p>
     <div class="row">${db.checklists.some(k => k.itens?.length && (!k.condoId || k.condoId === v.condoId)) ? `<button class="btn pri" data-act="visitaLista" data-arg="${v.id}">Puxar um checklist</button>` : ''}<button class="btn" data-act="checklistDaVisita" data-arg="${v.id}">Criar o checklist da visita</button></div></section>`}
   ${listasDa(v).map(l => { const I = itensDaLista(v, l), falta = I.some(x => !x.sit);
     return `<section class="card mb"><div class="row"><h3 style="flex:1">${esc(l.nome)} · ${I.filter(x => x.sit).length} de ${I.length}</h3>${listaMexida(v, l) ? '' : `<button class="link" data-act="visitaTirarLista" data-arg="${v.id}|${l.k}">Tirar da visita</button>`}</div>
@@ -77,8 +77,10 @@ function itensConferidos(v, l, mexe) {
   const foto = (k, t) => `<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${k}">${t}</button>`;
   const local = gi => { const k = fotoDoLocal(l, gi), tem = fotosDe(v, k).length; if (!mexe && !tem) return '';
     return `<div class="ck-item foto-local"><div class="ck-texto"><b>Foto do local</b>${tem ? '' : '<div class="small muted">Ainda sem foto</div>'}</div>${mexe ? `<div class="ck-botoes">${foto(k, tem ? '+ Foto' : 'Tirar a foto')}</div>` : ''}${fotosHtml(v, k)}</div>`; };
+  // na área com itens por marcar, um toque marca todos como conforme
+  const topo = (g, gi) => mexe && itensDaLista(v, l).some(x => (x.grupo || '') === g && !x.sit) ? `<div class="row area-acoes"><button class="btn sm" data-act="visitaAreaConforme" data-arg="${v.id}|${l.id}|${gi}">${ic('check', 15)} Tudo conforme nesta área</button></div>` : '';
   return emGrupos(itensDaLista(v, l), x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${mexe && x.sit ? `<div>${marca(x)}</div>` : ''}${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}${x.ativ && ativ(x.ativ) ? `<div class="small muted"><a href="#/atividade/${x.ativ}">#${ativ(x.ativ).num} ${esc(ativ(x.ativ).status)}</a></div>` : ''}</div>
-    ${mexe ? `<div class="ck-botoes">${x.sit ? '' : bt(x, 'Conforme') + bt(x, 'Não conforme')}${foto(x.k, '+ Foto')}</div>` : marca(x)}${fotosHtml(v, x.k)}</div>`, (s, g, gi) => s + local(gi));
+    ${mexe ? `<div class="ck-botoes">${x.sit ? '' : bt(x, 'Conforme') + bt(x, 'Não conforme')}${x.sit === 'Não conforme' && !fotosDe(v, x.k).length ? `<button class="btn sm pri" data-act="ckFoto" data-arg="${v.id}|${x.k}">Foto do problema</button>` : foto(x.k, '+ Foto')}</div>` : marca(x)}${fotosHtml(v, x.k)}</div>`, (s, g, gi) => topo(g, gi) + s + local(gi));
 }
 acoes.visitaLista = id => {
   const v = visita(id), L = db.checklists.filter(k => (!k.condoId || k.condoId === v.condoId) && k.itens?.length && !v['lista_' + k.id]);
@@ -87,13 +89,15 @@ acoes.visitaLista = id => {
     aoSalvar: d => porNaVisita(v, checklist(d.ck)) });
 };
 // monta o checklist da visita e já põe nesta visita
-acoes.checklistDaVisita = id => { const v = visita(id); montarChecklist({ condoId: v.condoId, nome: 'Vistoria do prédio', visita: true, itens: itensDoModelo() }, ck => porNaVisita(v, ck)); };
+acoes.checklistDaVisita = id => { const v = visita(id); montarChecklist({ condoId: v.condoId, nome: 'Vistoria do prédio', visita: true }, ck => porNaVisita(v, ck)); };
 // depois de marcado, o item da lista não muda
 acoes.visitaConforme = arg => { const [v, k] = naVisita(arg); if (v[k]?.sit) return; v[k] = { sit: 'Conforme', obs: '', em: new Date().toISOString() }; salvar(); render(); };
 acoes.visitaNaoConforme = arg => { const [v, k] = naVisita(arg), l = listasDa(v).find(x => k.startsWith(`vl_${x.id}-`)), i = itensDaLista(v, l).find(x => x.k === k); if (i.sit) return;
   formulario({ titulo: i.texto, campos: [{ k: 'obs', rotulo: 'O que não está certo?', tipo: 'textarea', obrig: true, dica: 'Ex.: duas cadeiras quebradas' }], textoSalvar: 'Marcar', aoSalvar: d => { v[k] = { sit: 'Não conforme', obs: limpa(d.obs), em: new Date().toISOString() }; } }); };
 acoes.visitaRestoLista = arg => { const [v, lk] = naVisita(arg), F = itensDaLista(v, { id: lk.slice(6), ...v[lk] }).filter(x => !x.sit);
   confirmar(`Marcar como conforme ${F.length === 1 ? 'o item que falta' : `os ${F.length} itens que faltam`}, com a hora de agora? Depois de marcado, não muda.`, () => { const em = new Date().toISOString(); F.forEach(x => { v[x.k] = { sit: 'Conforme', obs: '', em }; }); }, 'Marcar'); };
+acoes.visitaAreaConforme = arg => { const [v, resto] = naVisita(arg), [lid, gi] = resto.split('|'), l = listasDa(v).find(x => x.id === lid), g = gruposDe(l.itens)[gi], F = itensDaLista(v, l).filter(x => (x.grupo || '') === g && !x.sit);
+  confirmar(`Marcar ${F.length === 1 ? 'o item que falta' : `os ${F.length} itens que faltam`} em ${g || l.nome} como conforme, com a hora de agora? Depois de marcado, não muda.`, () => { const em = new Date().toISOString(); F.forEach(x => { v[x.k] = { sit: 'Conforme', obs: '', em }; }); }, 'Marcar'); };
 acoes.visitaTirarLista = arg => { const [v, lk] = naVisita(arg), l = { id: lk.slice(6), ...v[lk] };
   if (listaMexida(v, l)) return toast('Este checklist já foi começado. Ele fica na visita.');
   confirmar(`Tirar o checklist ${l.nome} da visita?`, () => { delete v[lk]; }, 'Tirar'); };

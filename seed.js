@@ -67,9 +67,9 @@ function criarDadosIniciais() {
     itens: ['Mesas', 'Cadeiras', 'Churrasqueira, grelha e utensílios', 'Geladeira', 'Iluminação', 'Banheiros', 'Limpeza geral'].map((texto, i) => ({ id: 't' + i, texto })) };
   const checklists = [salao, { id: 'v1', nome: 'Ronda da portaria', condoId: '', local: 'Portaria', categoria: 'Segurança', comando: '/ronda', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
     itens: ['Interfone funcionando', 'Câmeras gravando', 'Livro de ocorrências em dia', 'Iluminação externa'].map((texto, i) => ({ id: 't' + i, texto })) },
-    { id: 'v2', nome: 'Visita do síndico', condoId: '', local: '', categoria: 'Geral', comando: '', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '', visita: true,
-      itens: [['Portaria', 'Interfone e controle de acesso'], ['Portaria', 'Câmeras gravando'], ['Áreas comuns', 'Limpeza'], ['Áreas comuns', 'Iluminação'], ['Áreas comuns', 'Extintores no lugar e lacrados'], ['Áreas comuns', 'Saídas de emergência livres'],
-        ['Garagem', 'Portões funcionando'], ['Garagem', 'Vagas e faixas visíveis'], ['Casa de máquinas', 'Bombas sem vazamento'], ['Casa de máquinas', 'Quadro elétrico fechado'], ['Lixo', 'Lixeiras limpas e coleta em dia']].map(([grupo, texto], i) => ({ id: 's' + i, texto, grupo })) }];
+    { id: 'v2', nome: 'Vistoria do prédio', condoId: '', local: '', categoria: 'Geral', comando: '', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '', visita: true,
+      itens: [['Portaria', 'Limpeza'], ['Portaria', 'Iluminação'], ['Portaria', 'Interfone e controle de acesso'], ['Portaria', 'Câmeras'], ['Garagem', 'Limpeza'], ['Garagem', 'Iluminação'], ['Garagem', 'Portões'],
+        ['Salão de festas', 'Limpeza'], ['Salão de festas', 'Iluminação'], ['Salão de festas', 'Mobiliário'], ['Playground', 'Brinquedos'], ['Playground', 'Piso e cercas'], ['Depósito de lixo', 'Lixeiras e coleta']].map(([grupo, texto], i) => ({ id: 's' + i, texto, grupo })) }];
   const fimDeSemana = dataDoChecklist(salao, d(0));
   atividades.push(at({ id: 'k1-' + fimDeSemana, checklistId: 'k1', condoId: 'c1', tipo: 'Vistoria', categoria: salao.categoria, assunto: salao.nome, prioridade: 'Normal', status: 'Pendente', origem: 'Interno', responsavel: 'u2', abertura: fimDeSemana, prazo: fimDeSemana, checklist: salao.itens.map(i => ({ ...i })) }));
   atividades[0].acompanhamentos.push({ data: d(-1), autor: 'u3', texto: 'Fornecedor acionado, visita marcada.', publico: true });

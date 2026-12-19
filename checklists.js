@@ -192,36 +192,39 @@ const SO_CONFERE = /limpeza|limpo|cheiro|odor|organiza|infiltra|rachadura|estado
 acoes.novoChecklist = condoId => montarChecklist({ condoId: condoId || db.ui.condo || '' });
 acoes.editarChecklist = id => montarChecklist(checklist(id));
 acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarChecklist({ ...ck, condoId: '', responsavel: '', itens: ck.itens.map(i => ({ texto: i.texto, grupo: i.grupo || '', ...(i.foto ? { foto: i.foto } : {}) })) }); };
-// o modelo de vistoria: um checklist só, por áreas, para a visita. Cada prédio apaga as áreas que não tem.
-const MODELO_VISTORIA = [
-  ['Entrada principal', ['Rampa de acesso, jardins, escadas, corrimão e calçadas']],
-  ['Hall de entrada', ['Piso, teto, paredes, vidros, portas, rodapé e iluminação']],
-  ['Hall das torres', ['Piso, paredes, rodapé, teto e iluminação']],
-  ['Elevadores', ['Portas externas e internas, espelhos, trilhos, telas e paredes']],
-  ['Estacionamento', ['Piso sem manchas de óleo, iluminação, paredes e teto']],
-  ['Áreas comuns', ['Plantas e arbustos regados (30 minutos, menos em dia de chuva)', 'Piso, paredes, bancos e iluminação']],
-  ['Lavanderia', ['Máquinas, vidros e placas']],
-  ['Lava-carros', ['Piso, paredes, rodapé, teto e iluminação', 'Pias, torneiras, mangueiras e ralos', 'Aspirador de pó', 'Lavadora de alta pressão']],
-  ['Espaço pet', ['Piso, paredes, rodapé, teto, iluminação, ralos, mangueiras e jardins', 'Itens de madeira, bancos e placas']],
-  ['Playground', ['Grama, flores, jardim e cercas', 'Iluminação', 'Balança, gangorra, casinha, gira-gira e trepa-trepa']],
-  ['Piquenique', ['Bancos, mesas e guarda-sóis', 'Iluminação', 'Churrasqueira']],
-  ['Quadra de beach tênis', ['Iluminação', 'Redes, areia, estacas e grades']],
-  ['Quadra poliesportiva', ['Piso, gradil, iluminação, rede de proteção e placas']],
-  ['Pista de cooper', ['Bancos, jardins e horta', 'Iluminação']],
-  ['Bicicletário', ['Piso, paredes, gradil, ganchos e iluminação']],
-  ['Piscina', ['Piso e revestimento da área da piscina', 'Banheiros', 'Grades, paredes, jardins e ralos', 'Cadeiras, mesas e guarda-sóis', 'Iluminação']],
-  ['Salão de festas', ['Piso, paredes, teto, vidros, janelas, portas e iluminação', 'Ventiladores, TV, geladeira, fogão, forno, freezer, depurador e micro-ondas', 'Banheiros, torneiras e pias', 'Cortinas, estofados, mesas e cadeiras']],
-  ['Churrasqueira', ['Piso, paredes, teto, placas, vidros e janelas', 'Bancos, balcão, cadeiras, mesas, grelhas e espetos', 'TV, geladeira, freezer, cooktop e ventiladores', 'Jardins']],
-  ['Salão de jogos', ['Paredes, teto, rodapé e iluminação', 'Estofados, cadeiras e mesas', 'Pebolim, pingue-pongue, videogame e TV', 'Quadros, livros, prateleiras, vasos e tapetes']],
-  ['Coworking', ['Piso, paredes, rodapé, teto e iluminação', 'Vidros, janelas e divisórias', 'Estofados, cadeiras e mesas', 'TV e controle', 'Estações de trabalho']],
-  ['Brinquedoteca', ['Piso, paredes, rodapé, vidros, janelas, persianas, teto e iluminação', 'Ventiladores, piscina de bolinhas, armários, estofados, pufes, brinquedos e prateleiras', 'TV e controle']],
-  ['Oficina', ['Piso, paredes, rodapé, vidros, janelas, teto e iluminação', 'Pias e torneiras', 'Mesa, banquetas e máquinas de costura']],
-  ['Academia', ['Piso, paredes, rodapé, teto, vidros, janelas e iluminação', 'Banheiro, bebedouros, TV, controles e ventiladores', 'Aparelhos de exercício', 'Esteiras lubrificadas (uma vez por semana)']],
-  ['Espaço beleza', ['Piso, paredes, espelhos, vidros, janelas, portas, rodapé, persianas e iluminação', 'Cadeiras de cabeleireiro e de manicure, lavatório e maca de massagem', 'Sofá, prateleiras, balcão e ventiladores']],
-  ['Spa e sauna', ['Piso, paredes, ralos, janelas, portas e iluminação', 'Janelas abertas para o ar circular (evita fungo e mofo)', 'Espreguiçadeiras e plantas', 'Sauna e banheira do spa']],
-  ['Barrilete', ['Bombas', 'Iluminação', 'Janelas', 'Portas corta-fogo', 'Quadro de energia']],
-  ['Itens do AVCB', ['Extintores: contagem e conferência', 'Mangueiras, esguichos e chaves storz: contagem e conferência']]];
-const itensDoModelo = () => MODELO_VISTORIA.flatMap(([grupo, L]) => L.map(texto => ({ id: uid('t'), texto, grupo })));
+// as áreas que um condomínio pode ter, cada uma com o que olhar de forma geral (sem descer ao detalhe)
+const AREAS_CONDOMINIO = [
+  ['Portaria', ['Limpeza', 'Iluminação', 'Interfone e controle de acesso', 'Câmeras', 'Livro de ocorrências']],
+  ['Entrada e calçadas', ['Limpeza', 'Iluminação', 'Rampa, escadas e corrimão', 'Jardins']],
+  ['Hall de entrada', ['Limpeza', 'Iluminação', 'Piso, paredes e teto', 'Portas e vidros']],
+  ['Hall dos andares', ['Limpeza', 'Iluminação', 'Piso, paredes e teto']],
+  ['Escadas', ['Limpeza', 'Iluminação', 'Corrimão', 'Portas corta-fogo fechadas']],
+  ['Elevadores', ['Limpeza', 'Funcionamento', 'Portas, espelhos e painel']],
+  ['Garagem', ['Limpeza', 'Iluminação', 'Piso e faixas', 'Portões']],
+  ['Jardins', ['Plantas regadas e podadas', 'Limpeza', 'Iluminação', 'Bancos']],
+  ['Piscina', ['Água limpa', 'Limpeza', 'Iluminação', 'Mobiliário', 'Banheiros e vestiários']],
+  ['Salão de festas', ['Limpeza', 'Iluminação', 'Mobiliário', 'Cozinha e eletrodomésticos', 'Banheiros']],
+  ['Churrasqueira', ['Limpeza', 'Iluminação', 'Mobiliário', 'Churrasqueira e utensílios', 'Eletrodomésticos']],
+  ['Playground', ['Limpeza', 'Iluminação', 'Brinquedos', 'Piso e cercas']],
+  ['Brinquedoteca', ['Limpeza', 'Iluminação', 'Brinquedos e mobiliário', 'Ventilação']],
+  ['Academia', ['Limpeza', 'Iluminação', 'Aparelhos', 'Ventilação', 'Bebedouro']],
+  ['Salão de jogos', ['Limpeza', 'Iluminação', 'Mesas e jogos', 'Mobiliário']],
+  ['Quadra', ['Limpeza', 'Iluminação', 'Piso', 'Redes e alambrado']],
+  ['Coworking', ['Limpeza', 'Iluminação', 'Mobiliário', 'Ventilação']],
+  ['Espaço pet', ['Limpeza', 'Iluminação', 'Piso e cercas', 'Mobiliário']],
+  ['Lava-carros', ['Limpeza', 'Iluminação', 'Torneiras e ralos', 'Equipamentos']],
+  ['Lavanderia', ['Limpeza', 'Iluminação', 'Máquinas']],
+  ['Bicicletário', ['Limpeza', 'Iluminação', 'Suportes']],
+  ['Sauna e spa', ['Limpeza', 'Iluminação', 'Equipamentos', 'Ventilação, sem mofo']],
+  ['Espaço beleza', ['Limpeza', 'Iluminação', 'Mobiliário e equipamentos']],
+  ['Pista de cooper', ['Limpeza', 'Iluminação', 'Piso']],
+  ['Oficina', ['Limpeza', 'Iluminação', 'Ferramentas e equipamentos']],
+  ['Depósito de lixo', ['Limpeza', 'Lixeiras e coleta', 'Sem mau cheiro']],
+  ['Casa de máquinas e barrilete', ['Bombas', 'Quadro de energia', 'Limpeza', 'Iluminação']],
+  ['Caixas d’água', ['Tampas fechadas', 'Sem vazamento']],
+  ['Gerador', ['Funcionamento', 'Combustível']],
+  ['Segurança contra incêndio', ['Extintores no lugar e na validade', 'Hidrantes e mangueiras', 'Portas corta-fogo', 'Iluminação de emergência', 'Sinalização de saída']]];
+const areaDoCatalogo = nome => AREAS_CONDOMINIO.find(([a]) => semAcento(a) === semAcento(nome));
 
 // pronto: quem chamou decide o que fazer com o checklist salvo (a visita, por exemplo, já o usa)
 function montarChecklist(ck, pronto) {
@@ -235,17 +238,19 @@ function montarChecklist(ck, pronto) {
     { k: 'inicio', rotulo: 'Início', tipo: 'date', padrao: hojeIso() }, { k: 'fim', rotulo: 'Término (vazio = sem término)', tipo: 'date' }];
   const todos = [...campos1, ...campos2];
   const C = Object.fromEntries(todos.map(f => [f.k, campo(f, ck[f.k] || undefined)]));
-  // os itens escritos à mão: primeiro os sem grupo, depois cada grupo com o título e dois-pontos
-  const escritosAntes = itens.filter(i => !i.itemId || !existe(i.itemId)), gruposAntes = [...new Set(escritosAntes.map(i => i.grupo || ''))].sort((a, b) => (a !== '') - (b !== ''));
-  const textoAntes = gruposAntes.flatMap(g => [...(g ? [g + ':'] : []), ...escritosAntes.filter(i => (i.grupo || '') === g).map(i => i.texto)]).join('\n');
+  // os itens escritos: os de um grupo vão para as áreas (com o que o catálogo sugere, desmarcado se não estava); os soltos, para a caixa de texto
+  const escritosAntes = itens.filter(i => !i.itemId || !existe(i.itemId));
+  const areas = gruposDe(escritosAntes.filter(i => i.grupo)).map(nome => { const tem = escritosAntes.filter(i => i.grupo === nome).map(i => i.texto), cat = areaDoCatalogo(nome)?.[1] || [];
+    return { nome, itens: [...cat.filter(x => !tem.some(y => semAcento(y) === semAcento(x))).map(texto => ({ texto, on: false })), ...tem.map(texto => ({ texto, on: true }))] }; });
+  const textoAntes = escritosAntes.filter(i => !i.grupo).map(i => i.texto).join('\n');
   abrirModal({ titulo: novo ? 'Novo checklist' : 'Editar checklist', largo: true,
     corpo: `<form id="frmCk" onsubmit="return false"><div class="grid g2">${campos1.map(f => `<div>${C[f.k]}</div>`).join('')}</div>${C.recorrencia}<div class="ck-dias">${C.dias}</div><div class="grid g2 ck-prazos"><div>${C.inicio}</div><div>${C.fim}</div></div>
       <fieldset class="f opcoes"><legend>Jeito de conferir</legend><label class="chk"><input type="checkbox" id="ckEtapas" ${ck.etapas ? 'checked' : ''}> Na entrada e na saída (check-in e checkout), como no salão em dia de festa</label>
         <label class="chk"><input type="checkbox" id="ckTermo" ${ck.termo ? 'checked' : ''}> Com o termo de entrega e devolução da chave, assinado na hora</label>
         <label class="chk"><input type="checkbox" id="ckVisita" ${ck.visita ? 'checked' : ''}> É o checklist da visita: entra sozinho em toda visita ao prédio</label></fieldset>
-      <h3>O que conferir</h3><div id="ckInv"></div>
-      <label class="f"><span>Outros itens, um por linha</span><textarea id="ckOutros" style="min-height:150px" placeholder="Móveis:&#10;Mesas&#10;Cadeiras&#10;Eletros:&#10;Micro-ondas">${esc(textoAntes)}</textarea><small class="muted">Para separar em grupos, escreva o nome do grupo com dois-pontos no fim, como “Móveis:”, e os itens dele embaixo.</small></label>
-      <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button><button type="button" class="btn sm" id="ckModelo">Usar o modelo de vistoria</button></div>
+      <h3>O que conferir</h3><div id="ckAreas"></div><div id="ckInv"></div>
+      <label class="f"><span>Outros itens, fora das áreas, um por linha</span><textarea id="ckOutros" style="min-height:150px" placeholder="Móveis:&#10;Mesas&#10;Cadeiras&#10;Eletros:&#10;Micro-ondas">${esc(textoAntes)}</textarea><small class="muted">Para separar por área, escolha as áreas acima.</small></label>
+      <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button></div>
       <label class="chk mt" id="ckGuardarL"><input type="checkbox" id="ckGuardar" ${ck.visita ? '' : 'checked'}> Guardar os objetos novos no inventário do prédio</label></form>`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar</button>',
     aoAbrir: bg => {
@@ -269,12 +274,29 @@ function montarChecklist(ck, pronto) {
         const mais = gerarChecklist({ assunto: v('nome') + ' ' + v('local'), descricao: '' }).map(x => x.texto).filter(t => !ja.has(semAcento(t)));
         ta.value = [ta.value.trim(), ...mais].filter(Boolean).join('\n');
       };
-      // o modelo entra no fim, só com as áreas que ainda não estão escritas; o que é para olhar não vai para o inventário
-      $('#ckModelo').onclick = () => {
-        const ta = $('#ckOutros'), ja = new Set(ta.value.split('\n').map(x => semAcento(x.replace(/:\s*$/, '')).trim()));
-        ta.value = [ta.value.trim(), ...MODELO_VISTORIA.filter(([g]) => !ja.has(semAcento(g))).flatMap(([g, L]) => [g + ':', ...L])].filter(Boolean).join('\n');
-        $('#ckGuardar').checked = false;
+      // as áreas: um toque escolhe a área, que já vem com o checklist geral dela; dá para tirar itens e incluir os específicos
+      const desenharAreas = foco => {
+        const nomes = [...AREAS_CONDOMINIO.map(([a]) => a), ...areas.filter(a => !areaDoCatalogo(a.nome)).map(a => a.nome)], tem = n => areas.some(a => a.nome === n);
+        const chip = (attrs, on, t) => `<label class="opc"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><span>${esc(t)}</span></label>`;
+        $('#ckAreas').innerHTML = `<fieldset class="f opcoes"><legend>Áreas do prédio</legend><p class="small muted" style="margin:0 0 8px">Toque nas áreas que o prédio tem. Cada uma já vem com o que olhar de forma geral.</p>
+          <div class="row">${nomes.map(n => chip(`data-area="${esc(n)}"`, tem(n), n)).join('')}</div>
+          <div class="row mt"><input id="ckNovaArea" placeholder="Outra área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir-area>Incluir área</button></div></fieldset>
+          ${areas.map((a, ai) => `<fieldset class="f opcoes"><legend>${esc(a.nome)}</legend><div class="row">${a.itens.map((x, xi) => chip(`data-a="${ai}" data-i="${xi}"`, x.on, x.texto)).join('')}</div>
+            <div class="row mt"><input data-novo="${ai}" placeholder="Algo específico desta área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir="${ai}">Incluir</button></div></fieldset>`).join('')}`;
+        if (foco) $(foco, bg)?.focus();
       };
+      const incluir = ai => { const c = $(`[data-novo="${ai}"]`, bg), t = limpa(c.value); if (!t) return;
+        const a = areas[ai], ja = a.itens.find(x => semAcento(x.texto) === semAcento(t)); if (ja) ja.on = true; else a.itens.push({ texto: t, on: true }); desenharAreas(`[data-novo="${ai}"]`); };
+      const incluirArea = () => { const t = limpa($('#ckNovaArea').value); if (!t) return; const cat = areaDoCatalogo(t);
+        if (!areas.some(a => semAcento(a.nome) === semAcento(t))) areas.push({ nome: cat?.[0] || t, itens: (cat?.[1] || []).map(texto => ({ texto, on: true })) }); desenharAreas('#ckNovaArea'); };
+      desenharAreas();
+      $('#ckAreas').addEventListener('change', e => { const x = e.target;
+        if (x.dataset.area) { const n = x.dataset.area, i = areas.findIndex(a => a.nome === n);
+          if (x.checked && i < 0) areas.push({ nome: n, itens: (areaDoCatalogo(n)?.[1] || []).map(texto => ({ texto, on: true })) }); else if (!x.checked && i >= 0) areas.splice(i, 1);
+          desenharAreas(); }
+        else if (x.dataset.a) areas[x.dataset.a].itens[x.dataset.i].on = x.checked; });
+      $('#ckAreas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('incluirArea' in b.dataset) incluirArea(); else if (b.dataset.incluir) incluir(b.dataset.incluir); });
+      $('#ckAreas').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (e.target.id === 'ckNovaArea') incluirArea(); else if (e.target.dataset.novo) incluir(e.target.dataset.novo); });
       $('#btnSalvar').onclick = () => {
         const d = lerCampos(todos, bg);
         if (!d.nome) return toast('Falta só o nome.');
@@ -284,7 +306,7 @@ function montarChecklist(ck, pronto) {
         const por = (i, grupo) => { if (vistos.has(i.id)) return; vistos.add(i.id); lista.push({ id: i.id, itemId: i.id, texto: i.nome + (i.local && semAcento(i.local) !== semAcento(d.local) ? ` (${i.local})` : ''), ...resto(antigo(i.id)), ...(grupo !== undefined ? { grupo } : {}) }); };
         inventario.filter(i => marcados.has(i.id)).forEach(i => por(i));
         // uma linha com dois-pontos no fim abre um grupo; as de baixo são dele
-        const escritos = []; let grupoAgora = '';
+        const escritos = areas.flatMap(a => a.itens.filter(x => x.on).map(x => ({ texto: x.texto, grupo: a.nome, area: true }))); let grupoAgora = '';
         for (const linha of $('#ckOutros').value.split('\n').map(x => x.trim()).filter(Boolean)) {
           const m = /^(.+?)\s*:$/.exec(linha); if (m) { grupoAgora = m[1]; continue; }
           if (!escritos.some(e => semAcento(e.texto) === semAcento(linha) && e.grupo === grupoAgora)) escritos.push({ texto: linha, grupo: grupoAgora });
@@ -298,15 +320,15 @@ function montarChecklist(ck, pronto) {
           d.dias = d.recorrencia === 'Personalizada' ? d.dias : [];
         } else Object.assign(d, { dias: [], inicio: '', fim: '' });
         const guardar = d.condoId && $('#ckGuardar').checked;
-        for (const { texto, grupo } of escritos) {
-          const t = semAcento(texto), ja = inventario.find(i => semAcento(i.nome) === t && semAcento(i.local) === semAcento(d.local));
+        for (const { texto, grupo, area } of escritos) {
+          const t = semAcento(texto), ja = !area && inventario.find(i => semAcento(i.nome) === t && semAcento(i.local) === semAcento(d.local));
           if (ja) { por(ja, grupo); continue; }
-          if (guardar && !SO_CONFERE.test(t)) {
+          if (!area && guardar && !SO_CONFERE.test(t)) {
             const I = inv(d.condoId), i = { id: uid('i'), nome: texto, categoria: 'Outro', qtd: 1, local: d.local };
             if (d.local && !I.locais.some(l => semAcento(l) === semAcento(d.local))) I.locais.push(d.local);
             I.itens.push(i); por(i, grupo); continue;
           }
-          const v = itens.find(i => !i.itemId && semAcento(i.texto) === t && !vistos.has(i.id));
+          const v = itens.find(i => !i.itemId && semAcento(i.texto) === t && (i.grupo || '') === grupo && !vistos.has(i.id)) || itens.find(i => !i.itemId && semAcento(i.texto) === t && !vistos.has(i.id));
           if (v) vistos.add(v.id);
           lista.push({ id: v?.id || uid('t'), texto, ...resto(v), grupo });
         }
