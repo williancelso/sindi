@@ -104,10 +104,8 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Visita do síndico mais simples: “Começar a visita” mostra as áreas do prédio. Toque numa área e escreva o que viu, ou crie a tarefa na hora. Os checklists com quadradinhos ficam só em Checklists, para o zelador.'],
   ['dez/2026', 'Meu dia: cada compromisso com a pauta, os documentos do prédio e o que está pendente lá. Sem pauta, eu já separo o que pode entrar. Na conversa, pergunte “minha agenda de hoje”.'],
-  ['dez/2026', 'Visita mais simples: “Começar a visita” mostra as áreas do prédio. Toque numa área e escreva o que viu, ou crie a tarefa na hora.'],
-  ['dez/2026', 'Vistoria na visita: você toca nas áreas do prédio e cada uma já vem com o que olhar de forma geral. Na visita, cada área é um cartão com quadradinhos: um toque marca conforme; “Problema” pede o que está errado e abre a câmera. Dá para corrigir uma marcação (o relatório mostra o que era antes) e editar ou tirar uma área.'],
-  ['dez/2026', 'Toda visita tem checklist: o checklist marcado como “da visita” entra sozinho quando você chega no prédio.'],
   ['dez/2026', 'O Início agora se chama Painel, e Condomínios abre a parte de Organização no menu.'],
   ['dez/2026', 'O menu agora segue a ordem do dia: Organização, Operacional e Comunicação. Em Organização ficam Documentos, Contratos e as Obrigações legais, a lista do que o prédio precisa ter em dia, com a validade e o documento anexado.'],
   ['dez/2026', 'Em Vencimentos, os contratos têm a parte deles e aviso 90 dias antes. As manutenções do inventário agora se chamam obrigações legais.'],

@@ -370,16 +370,8 @@ tr.click:hover td{background:var(--nuvem)}
 .areas-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
 .area-bloco{display:flex;flex-direction:column;gap:4px;text-align:left;min-height:76px;padding:14px;border:1px solid var(--linha-forte);border-radius:16px;background:var(--papel);font:inherit;color:var(--texto);cursor:pointer}
 .area-bloco:hover{border-color:var(--telhado)}.area-bloco span{font-size:13px;color:var(--suave)}
-.area-bloco.pronta{border-color:var(--salvia);box-shadow:inset 4px 0 0 var(--salvia)}.area-bloco.ruim{border-color:var(--pessego);box-shadow:inset 4px 0 0 var(--pessego)}
-.ck-linha{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--linha)}
-.ck-linha .ck-texto{flex:1;min-width:150px;padding-top:3px}.ck-linha .ck-botoes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.ck-linha .ck-fotos{margin-left:42px}
-.caixa{flex:none;width:30px;height:30px;padding:0;display:grid;place-items:center;border:2px solid var(--linha-forte);border-radius:9px;background:var(--papel);color:var(--nuvem);font-weight:800;cursor:pointer}
-.caixa:hover:not([disabled]){border-color:var(--salvia)}.caixa[disabled]{cursor:default}
-.ck-linha.ok .caixa{background:var(--salvia);border-color:var(--salvia)}.ck-linha.ruim .caixa{background:var(--pessego);border-color:var(--pessego);color:var(--texto)}
-.caixa.vazia{border-style:dashed;color:var(--telhado);cursor:default}.ck-linha.foto-local .ck-texto span{color:var(--suave);font-weight:600}
+.area-bloco.outra{border-style:dashed;background:none}.area-bloco.pronta{border-color:var(--salvia);box-shadow:inset 4px 0 0 var(--salvia)}.area-bloco.ruim{border-color:var(--pessego);box-shadow:inset 4px 0 0 var(--pessego)}
 .ck-marca{text-align:right}
-@media (max-width:600px){.ck-linha .ck-texto{min-width:0}.ck-linha .ck-botoes{width:100%;padding-left:42px}}
 .ck-foto-grande{text-align:center}
 .ck-foto-grande img{max-width:100%;max-height:65vh;border-radius:var(--raio-m)}
 .sem-foto::after{content:"Foto indisponível";font-size:11px}

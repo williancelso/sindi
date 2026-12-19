@@ -67,7 +67,7 @@ function criarDadosIniciais() {
     itens: ['Mesas', 'Cadeiras', 'Churrasqueira, grelha e utensílios', 'Geladeira', 'Iluminação', 'Banheiros', 'Limpeza geral'].map((texto, i) => ({ id: 't' + i, texto })) };
   const checklists = [salao, { id: 'v1', nome: 'Ronda da portaria', condoId: '', local: 'Portaria', categoria: 'Segurança', comando: '/ronda', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
     itens: ['Interfone funcionando', 'Câmeras gravando', 'Livro de ocorrências em dia', 'Iluminação externa'].map((texto, i) => ({ id: 't' + i, texto })) },
-    { id: 'v2', nome: 'Vistoria do prédio', condoId: '', local: '', categoria: 'Geral', comando: '', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '', visita: true,
+    { id: 'v2', nome: 'Ronda das áreas comuns', condoId: '', local: '', categoria: 'Geral', comando: '', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
       itens: [['Portaria', 'Limpeza'], ['Portaria', 'Iluminação'], ['Portaria', 'Interfone e controle de acesso'], ['Portaria', 'Câmeras'], ['Garagem', 'Limpeza'], ['Garagem', 'Iluminação'], ['Garagem', 'Portões'],
         ['Salão de festas', 'Limpeza'], ['Salão de festas', 'Iluminação'], ['Salão de festas', 'Mobiliário'], ['Playground', 'Brinquedos'], ['Playground', 'Piso e cercas'], ['Depósito de lixo', 'Lixeiras e coleta']].map(([grupo, texto], i) => ({ id: 's' + i, texto, grupo })) }];
   const fimDeSemana = dataDoChecklist(salao, d(0));
