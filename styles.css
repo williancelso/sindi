@@ -102,6 +102,8 @@ kbd{font-family:inherit;font-size:11.5px;font-weight:700;color:var(--telhado);ba
 .btn.on{background:var(--ceu-t);border-color:var(--ceu)}
 /* "Mais": os botões menos usados, guardados */
 .mais{position:relative}
+/* a animação de entrada põe cada bloco da tela numa camada própria: o bloco com o menu aberto fica por cima dos seguintes */
+.content>*:has(.mais[open]){position:relative;z-index:40}
 .mais summary{list-style:none}
 .mais summary::-webkit-details-marker{display:none}
 .mais[open] summary{background:var(--ceu-t);border-color:var(--ceu)}
