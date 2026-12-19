@@ -31,7 +31,7 @@ function itensBusca(q) {
   const tem = (...xs) => !t || xs.some(x => semAcento(String(x ?? '')).includes(t));
   const L = [];
   const add = (grupo, icone, titulo, detalhe, fazer) => L.push({ grupo, icone, titulo, detalhe, fazer });
-  [['Cadastrar atividade', 'prancheta', () => location.hash = '#/nova'], ['Cheguei no prédio', 'visita', () => acoes.chegar()], ['Cadastrar condomínio', 'predinho', () => acoes.novoCondo()], ['Simular mensagem de morador', 'interfone', () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); }],
+  [['Cadastrar atividade', 'prancheta', () => location.hash = '#/nova'], ['Começar a visita', 'visita', () => acoes.chegar()], ['Cadastrar condomínio', 'predinho', () => acoes.novoCondo()], ['Simular mensagem de morador', 'interfone', () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); }],
     ['Ensinar a Sindi', 'plantinha', () => { abaIA = 'ensinar'; location.hash = '#/ia'; render(); }], ['Novo orçamento', 'orcamento', () => { location.hash = '#/orcamentos'; setTimeout(() => acoes.novoOrc(), 60); }],
     ['Novo fornecedor', 'ferramentas', () => { location.hash = '#/fornecedores'; setTimeout(() => acoes.novoForn(), 60); }], ['Nova notificação', 'correio', () => { location.hash = '#/notificacoes'; setTimeout(() => acoes.novaNotif(), 60); }]]
     .filter(([n]) => tem(n)).forEach(([n, i, f]) => add('Fazer agora', i, n, '', f));
