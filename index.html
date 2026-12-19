@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@1,400;1,500&family=Caveat:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=882ca83876">
+  <link rel="stylesheet" href="styles.css?v=1e5b789e0c">
 </head>
 <body>
   <a class="pular" href="#content">Ir para o conteúdo</a>
@@ -43,8 +43,9 @@
     <div class="sobre"><span class="small muted">Sobre</span><select id="sindiCondo" data-chg="sindiCondo" aria-label="Sobre qual condomínio"></select></div>
     <div class="msgs" id="sindiMsgs" aria-live="polite"></div>
     <div class="voz-faixa" hidden data-act="vozInterromper"><img src="img/sindi-icone.png" alt=""><span class="voz-onda" aria-hidden="true"><i></i><i></i><i></i></span><span class="voz-txt" aria-live="polite"></span><button class="btn sm" data-act="vozConversa">Encerrar</button></div>
+    <div class="anexos-fila" hidden></div>
     <div class="compor">
-      <input id="sindiTexto" placeholder="Fala com a Sindi…" aria-label="Mensagem para a Sindi"><button class="btn icone" data-act="ditar" data-arg="sindiTexto" aria-label="Falar" title="Falar"></button><button class="btn pri icone b-voz" data-act="vozConversa" aria-label="Conversar por voz" title="Conversar por voz"></button><button class="btn pri icone b-enviar" data-act="sindiEnviar" aria-label="Enviar" title="Enviar"></button>
+      <input id="sindiTexto" placeholder="Fala com a Sindi…" aria-label="Mensagem para a Sindi"><button class="btn icone b-clipe" data-act="anexarSindi" aria-label="Anexar foto ou PDF" title="Anexar foto ou PDF"></button><button class="btn icone" data-act="ditar" data-arg="sindiTexto" aria-label="Falar" title="Falar"></button><button class="btn pri icone b-voz" data-act="vozConversa" aria-label="Conversar por voz" title="Conversar por voz"></button><button class="btn pri icone b-enviar" data-act="sindiEnviar" aria-label="Enviar" title="Enviar"></button>
     </div>
     <p class="aviso small muted">A Sindi pode errar. Confira o que for importante.</p>
   </aside>
@@ -53,36 +54,37 @@
   <div class="paleta-bg" id="paleta" role="dialog" aria-modal="true" aria-label="Busca"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="icones.js?v=882ca83876"></script>
-  <script src="seed.js?v=882ca83876"></script>
-  <script src="core.js?v=882ca83876"></script>
-  <script src="atividades.js?v=882ca83876"></script>
-  <script src="nova-atividade.js?v=882ca83876"></script>
-  <script src="whatsapp.js?v=882ca83876"></script>
-  <script src="modulos.js?v=882ca83876"></script>
-  <script src="notificacoes.js?v=882ca83876"></script>
-  <script src="prazos.js?v=882ca83876"></script>
-  <script src="obrigacoes.js?v=882ca83876"></script>
-  <script src="pedidos.js?v=882ca83876"></script>
-  <script src="predios.js?v=882ca83876"></script>
-  <script src="condominio.js?v=882ca83876"></script>
-  <script src="arquivos.js?v=882ca83876"></script>
-  <script src="checklists.js?v=882ca83876"></script>
-  <script src="agenda.js?v=882ca83876"></script>
-  <script src="visitas.js?v=882ca83876"></script>
-  <script src="conselho.js?v=882ca83876"></script>
-  <script src="terceiros.js?v=882ca83876"></script>
-  <script src="historico.js?v=882ca83876"></script>
-  <script src="ia.js?v=882ca83876"></script>
-  <script src="ia-consultas.js?v=882ca83876"></script>
-  <script src="ia-acoes.js?v=882ca83876"></script>
-  <script src="sindi-viva.js?v=882ca83876"></script>
-  <script src="voz.js?v=882ca83876"></script>
-  <script src="experiencia.js?v=882ca83876"></script>
-  <script src="config.js?v=882ca83876"></script>
+  <script src="icones.js?v=1e5b789e0c"></script>
+  <script src="seed.js?v=1e5b789e0c"></script>
+  <script src="core.js?v=1e5b789e0c"></script>
+  <script src="atividades.js?v=1e5b789e0c"></script>
+  <script src="nova-atividade.js?v=1e5b789e0c"></script>
+  <script src="whatsapp.js?v=1e5b789e0c"></script>
+  <script src="modulos.js?v=1e5b789e0c"></script>
+  <script src="notificacoes.js?v=1e5b789e0c"></script>
+  <script src="prazos.js?v=1e5b789e0c"></script>
+  <script src="obrigacoes.js?v=1e5b789e0c"></script>
+  <script src="pedidos.js?v=1e5b789e0c"></script>
+  <script src="predios.js?v=1e5b789e0c"></script>
+  <script src="condominio.js?v=1e5b789e0c"></script>
+  <script src="arquivos.js?v=1e5b789e0c"></script>
+  <script src="checklists.js?v=1e5b789e0c"></script>
+  <script src="agenda.js?v=1e5b789e0c"></script>
+  <script src="visitas.js?v=1e5b789e0c"></script>
+  <script src="conselho.js?v=1e5b789e0c"></script>
+  <script src="terceiros.js?v=1e5b789e0c"></script>
+  <script src="historico.js?v=1e5b789e0c"></script>
+  <script src="ia.js?v=1e5b789e0c"></script>
+  <script src="ia-consultas.js?v=1e5b789e0c"></script>
+  <script src="ia-acoes.js?v=1e5b789e0c"></script>
+  <script src="ia-anexos.js?v=1e5b789e0c"></script>
+  <script src="sindi-viva.js?v=1e5b789e0c"></script>
+  <script src="voz.js?v=1e5b789e0c"></script>
+  <script src="experiencia.js?v=1e5b789e0c"></script>
+  <script src="config.js?v=1e5b789e0c"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js" integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u" crossorigin="anonymous"></script>
-  <script src="nuvem.js?v=882ca83876"></script>
-  <script src="atualizacao.js?v=882ca83876"></script>
+  <script src="nuvem.js?v=1e5b789e0c"></script>
+  <script src="atualizacao.js?v=1e5b789e0c"></script>
   <script>
     carregar();
     comecarHistorico();

@@ -55,8 +55,9 @@ const SUGESTOES_PAINEL = ['Minha agenda de hoje', 'O que está atrasado?', 'Quem
 const PARADA = 3 * 3600e3; // conversa parada há mais de 3 horas vai para as conversas anteriores, e o Painel volta limpo
 function compositor(id, envia, dica) {
   return `<div class="voz-faixa ${voz.estado}" ${voz.ativa ? '' : 'hidden'} data-act="vozInterromper"><img src="img/sindi-icone.png" alt=""><span class="voz-onda" aria-hidden="true"><i></i><i></i><i></i></span><span class="voz-txt" aria-live="polite">${VOZ_ESTADOS[voz.estado] || ''}</span><button class="btn sm" data-act="vozConversa">Encerrar</button></div>
+  <div class="anexos-fila" ${anexosSindi.length ? '' : 'hidden'}>${anexosSindi.map((a, i) => chipAnexo(a, i)).join('')}</div>
   <div class="compor ps-compor"><textarea id="${id}" rows="1" placeholder="${dica}" aria-label="Mensagem para a Sindi"></textarea>
-    <button class="btn icone" data-act="ditar" data-arg="${id}" aria-label="Falar" title="Falar">${ic('microfone', 20)}</button><button class="btn pri icone b-voz" data-act="vozConversa" aria-label="Conversar por voz" title="Conversar por voz">${ic('voz', 20)}</button><button class="btn pri icone b-enviar" data-act="${envia}" aria-label="Enviar" title="Enviar">${ic('enviar', 18)}</button></div>`;
+    <button class="btn icone" data-act="anexarSindi" aria-label="Anexar foto ou PDF" title="Anexar foto ou PDF">${ic('clipe', 20)}</button><button class="btn icone" data-act="ditar" data-arg="${id}" aria-label="Falar" title="Falar">${ic('microfone', 20)}</button><button class="btn pri icone b-voz" data-act="vozConversa" aria-label="Conversar por voz" title="Conversar por voz">${ic('voz', 20)}</button><button class="btn pri icone b-enviar" data-act="${envia}" aria-label="Enviar" title="Enviar">${ic('enviar', 18)}</button></div>`;
 }
 rotas.home = () => {
   const ultima = db.conversaSindi.at(-1);
@@ -91,7 +92,7 @@ function haQuanto(d) {
 // no Painel, só um acesso discreto; a lista fica numa janela à parte, como no Claude
 const recentes = () => db.historicoSindi.length ? `<button class="ps-hist" data-act="sindiHist">${ic('relogio', 16)} Conversas anteriores</button>` : '';
 acoes.painelEnviar = () => {
-  const el = $('#painelTexto'), q = el?.value.trim(); if (!q || sindiPensando) return;
+  const el = $('#painelTexto'), q = el?.value.trim() || (anexosSindi.length ? 'O que tem neste arquivo?' : ''); if (!q || sindiPensando) return;
   el.value = ''; return enviarSindi(q);
 };
 acoes.painelSug = t => { $('#painelTexto').value = t; return acoes.painelEnviar(); };
@@ -135,6 +136,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Agora dá para mandar foto ou PDF na conversa com a Sindi, pelo clipe ao lado do microfone (ou colando e arrastando). Ela lê boleto, contrato, orçamento ou foto de problema e responde. O arquivo não fica guardado no sistema.'],
   ['dez/2026', 'A Sindi agora age por você, com confirmação: muda situação, prazo ou quem cuida, anota andamento, conclui, responde o morador, marca e remarca compromissos, abre orçamento e pede proposta. Cada ação vem num cartão com o antes e o depois; só muda quando você toca em Confirmar, e dá para desfazer.'],
   ['dez/2026', 'A Sindi agora busca na internet o que não está no sistema. Fornecedor achado vem num cartão com Ligar, WhatsApp, Site e Cadastrar. O que ela consultou fica recolhido numa linha só, e as respostas ficaram mais curtas.'],
   ['dez/2026', 'A Sindi agora consulta o sistema sozinha, como o Claude: procura, abre os registros e confere antes de responder. A resposta aparece enquanto ela escreve, e você vê o que ela consultou.'],

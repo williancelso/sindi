@@ -114,7 +114,8 @@ function mostrarAoVivo() {
 }
 // uma pergunta: ela consulta quantas vezes precisar (até seis rodadas) e responde
 async function conversarComIA(conversa, porVoz) {
-  const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: ((m.texto ?? soTexto(m.html || '')) + resumoAcoes(m)).slice(0, 4000) }));
+  const recentes = conversa.slice(-12), arquivos = anexosParaIA(recentes);
+  const falas = recentes.map(m => ({ de: m.de, texto: ((m.texto ?? soTexto(m.html || '')) + resumoAcoes(m)).slice(0, 4000), ...(arquivos.has(m.em) ? { anexos: arquivos.get(m.em) } : {}) }));
   const base = { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: orientacaoIA() };
   const rodada = [], rascunhos = [], lembrar = [], indicados = [], propostas = [], fontes = new Map();
   aoVivo = { texto: '', passos: [] };
@@ -147,7 +148,7 @@ function respostaReservada(q) {
 }
 const soTexto = html => new DOMParser().parseFromString(html.replace(/<(br|li|p)\b/g, '\n<$1'), 'text/html').body.textContent.trim();
 async function responder(q, conversa, porVoz) {
-  if (!ia.ligada) return responderSindi(q);
+  if (!ia.ligada) return { ...responderSindi(q), ...(conversa.at(-1)?.arquivos ? { nota: 'Para ler arquivos, a IA precisa estar ligada.' } : {}) };
   const pronta = respostaReservada(q); if (pronta) return pronta;
   const lembrar = pedidoDeLembrar(q); if (lembrar) return lembrar;
   const dia = !/pauta/.test(semAcento(q)) && q.split(/\s+/).length <= 14 && agendaNaConversa(semAcento(q)); if (dia) return dia;
@@ -159,14 +160,14 @@ let sindiPensando = false;
 async function enviarSindi(q, porVoz) {
   if (!q || sindiPensando) return null;
   const conversa = db.conversaSindi; // se a pessoa começar outra conversa enquanto espera, a resposta fica nesta
-  conversa.push({ de: 'eu', texto: q, em: new Date().toISOString() }); salvar();
+  const minha = { de: 'eu', texto: q, em: new Date().toISOString() }; pegarAnexos(minha); conversa.push(minha); salvar();
   if (document.body.dataset.rota === 'home' && !$('#painelMsgs')) render(); // no Painel, a primeira pergunta abre a conversa em tela cheia
   sindiPensando = true; desenharSindi(); sindiHumor(sindiSente(q) === 'tristinha' ? 'tristinha' : 'pensando');
   const [r] = await Promise.all([responder(q, conversa, porVoz), new Promise(ok => setTimeout(ok, 650))]);
   const m = { de: 'ia', ...r, em: new Date().toISOString() }; sindiPensando = false; aoVivo = null; conversa.push(m); salvar(); desenharSindi(); if (!voz.ativa) sindiReage(q, m);
   return m;
 }
-acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q || sindiPensando) return; $('#sindiTexto').value = ''; return enviarSindi(q); };
+acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim() || (anexosSindi.length ? 'O que tem neste arquivo?' : ''); if (!q || sindiPensando) return; $('#sindiTexto').value = ''; return enviarSindi(q); };
 const falaPensando = '<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia pensando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></div></div>';
 
 // de onde saiu a resposta: cada registro citado vira um link, e o fornecedor traz o contato junto

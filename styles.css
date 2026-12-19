@@ -787,3 +787,8 @@ details.visao .secao{margin-top:16px}
 .acao-sindi s{opacity:.6}.acao-texto{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--ceu);font-size:13.5px;white-space:pre-wrap}
 .acao-sindi.recusado{opacity:.7}.acao-feita{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--texto)}
 :is(.sindi-painel,.painel-sindi) .msg.ia .acao-sindi :is(b,li,p,.small,.etiqueta,s){color:var(--texto)}
+/* arquivos na conversa com a Sindi */
+.anexos-fila{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.anexos-fila[hidden]{display:none}
+.anexo-chip{display:inline-flex;align-items:center;gap:6px;max-width:240px;padding:4px 6px 4px 10px;border-radius:999px;background:var(--ceu-t);color:var(--texto);font-size:13px}
+.anexo-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.anexo-chip .btn.icone{width:24px;height:24px;min-height:0;padding:0}
+.anexos-msg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.anexos-msg .anexo-chip{background:rgba(255,255,255,.55);padding-right:10px}

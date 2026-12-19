@@ -52,6 +52,7 @@ const LINHAS = {
   busca: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
   fechar: '<path d="M6 6l12 12M18 6L6 18"/>',
+  clipe: '<path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8"/>',
   voltar: '<path d="M15 5l-7 7 7 7"/>',
   avancar: '<path d="M9 5l7 7-7 7"/>',
   abaixo: '<path d="M6 9l6 6 6-6"/>',

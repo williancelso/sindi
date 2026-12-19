@@ -9,6 +9,7 @@ function iconesFixos() {
   por('#sindiPainel [data-act="sindiHist"]', 'relogio');
   por('#sindiPainel [data-act="sindiLimpar"]', 'mais');
   por('#sindiPainel [data-act="sindiFechar"]', 'fechar');
+  por('#sindiPainel .b-clipe', 'clipe');
   por('#sindiPainel [data-act="ditar"]', 'microfone');
   por('#sindiPainel [data-act="sindiEnviar"]', 'enviar');
   const k = $('.busca-gatilho kbd'); if (k && !/Mac|iPhone|iPad/.test(navigator.platform)) k.textContent = 'Ctrl K';
