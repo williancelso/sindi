@@ -336,6 +336,7 @@ document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' ||
 
 // ================= CENTRAL DE AJUDA =================
 rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e o que ainda é simulado neste protótipo.</p>
+  <section class="mb"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>
   <div class="grid g2">
     <div class="card"><h3>${ic('predinho', 30)} Condomínio novo</h3><p>Em Condomínios, toque em Cadastrar condomínio. Só o nome é obrigatório. Depois eu abro a ficha: estrutura, áreas comuns, garagem, conta, corpo diretivo e prestadores. O que você preencher, eu respondo quando perguntar.</p><button class="link" data-act="novoCondo">Cadastrar condomínio</button></div>
     <div class="card"><h3>${ic('prancheta', 30)} Atividades</h3><p>Chamados, manutenções, obras e vistorias num lugar só, com lista, prioridade, calendário e kanban. ${ia.ligada ? 'Escreva, fale ou fotografe: eu preparo e você confere. Se forem dois problemas, separo em duas.' : 'Escreva ou fale, e junte a foto: eu preparo e você confere.'}</p></div>

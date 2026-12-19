@@ -48,7 +48,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `atualizacao.js` | Aviso de versão nova no ar, com botão para atualizar |
 | `seed.js` | Dados de exemplo (fictícios) |
 | `core.js` | Dados, formulários, rotas, ditado, o e-mail pronto (Gmail ou programa de e-mail) e as regras de quando a IA está desligada |
-| `atividades.js` | Painel (a tela de abertura) e Atividades |
+| `atividades.js` | Painel (a tela de abertura: a conversa com a Sindi no centro, como no Claude, com uma linha do dia e sugestões) e Atividades (com os números e as listas da equipe no topo) |
 | `nova-atividade.js` | Nova atividade: texto, voz ou foto, rascunhos e conferência |
 | `ia.js` | Conversa com a função `sindi-ia`: o que vai, o que volta e o que a Sindi mostra. Também os lembretes da equipe (`db.lembretes`): o que a Sindi propõe lembrar, ou a pessoa pede com “lembra que…”, guardado com um toque. Entram só na conversa com a equipe, nunca nas respostas aos moradores |
 | `whatsapp.js` | WhatsApp, o que a Sindi sabe, gatilhos e a assistente |

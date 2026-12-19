@@ -472,7 +472,7 @@ body.sindi-aberta .fab{display:none}
 .msg.ia>p{margin:0 0 8px}.msg.ia>ul{margin:0 0 8px;padding-left:18px}.msg.ia>:last-child{margin-bottom:0}
 .contato-sindi,.rascunho-sindi{margin:8px 0;padding:10px 12px;border-radius:var(--raio-m);background:var(--nuvem);color:var(--texto)}
 .rascunho-sindi p{margin:6px 0 0}.rascunho-sindi .btn{margin-top:8px}
-.sindi-painel .msg.ia :is(.contato-sindi,.rascunho-sindi) :is(b,p,a,button,.small){color:var(--texto)}
+:is(.sindi-painel,.painel-sindi) .msg.ia :is(.contato-sindi,.rascunho-sindi) :is(b,p,a,button,.small){color:var(--texto)}
 .sindi-painel .compor{display:flex;gap:6px;padding:12px;border-top:1px solid var(--linha);background:var(--papel)}
 .sindi-painel .compor input{border-radius:999px}
 .sindi-painel .aviso{padding:0 16px 12px;margin:0;background:var(--papel)}
@@ -670,7 +670,7 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .rel-topo{display:flex;margin-bottom:16px}.rel-topo h2{margin:0;font-weight:400;font-size:26px}}
 /* conversa por voz: a faixa em cima da caixa de escrever */
 .voz-faixa{display:flex;align-items:center;gap:10px;margin:0 12px 10px;padding:10px 12px;border-radius:var(--raio-m);background:var(--salvia);color:var(--nuvem);cursor:pointer}
-.voz-faixa[hidden]{display:none}.voz-faixa img{width:32px;height:32px;border-radius:10px}#vozTexto{flex:1;font-weight:600;font-size:14px}
+.voz-faixa[hidden]{display:none}.voz-faixa img{width:32px;height:32px;border-radius:10px}.voz-txt{flex:1;font-weight:600;font-size:14px}
 .voz-faixa .btn{background:var(--nuvem);color:var(--texto);border-color:transparent}
 .voz-onda{display:flex;gap:3px;align-items:center;height:18px}.voz-onda i{width:3px;height:6px;border-radius:2px;background:var(--nuvem)}
 .voz-faixa:is(.ouvindo,.falando) .voz-onda i{animation:onda 1s ease-in-out infinite}.voz-onda i:nth-child(2){animation-delay:.15s}.voz-onda i:nth-child(3){animation-delay:.3s}
@@ -678,10 +678,33 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 @keyframes onda{50%{height:18px}}
 @media (prefers-reduced-motion:reduce){.voz-onda i{animation:none!important}}
 /* na conversa, como no Claude: sem texto, o botão verde abre a conversa por voz; com texto, ele envia */
-.sindi-painel .compor:has(#sindiTexto:placeholder-shown) .b-enviar,.sindi-painel .compor:not(:has(#sindiTexto:placeholder-shown)) .b-voz,.sindi-painel .compor:has(.gravando) .btn:not(.gravando .btn){display:none}
+.compor:has(:is(input,textarea):placeholder-shown) .b-enviar,.compor:not(:has(:is(input,textarea):placeholder-shown)) .b-voz,.compor:has(.gravando) .btn:not(.gravando .btn){display:none}
 /* gravando: o campo vira as ondas da voz, o tempo, cancelar e pronto */
 .gravando{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 4px 4px 16px;border:1px solid var(--linha-forte);border-radius:999px;background:var(--papel)}
 .gravando.longo{margin-top:8px}
 .grav-ondas{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:3px;height:28px;overflow:hidden;min-width:0}
 .grav-ondas i{flex:none;width:3px;height:100%;border-radius:2px;background:var(--telhado);transform:scaleY(.08);transition:transform .07s linear}
 .grav-tempo{font-variant-numeric:tabular-nums;color:var(--suave);font-size:13px;min-width:34px;text-align:right}
+/* o Painel: a conversa com a Sindi no centro, como no Claude */
+body[data-rota=home] .fab{display:none}
+.painel-sindi{max-width:760px;margin:0 auto}
+.painel-sindi:not(.conversando){padding-top:9vh}
+.ps-ola{text-align:center;margin-bottom:22px}.ps-ola h1{font-size:40px;margin:0}
+.ps-compor{display:flex;align-items:flex-end;gap:6px;padding:10px 10px 10px 18px;border:1px solid var(--linha-forte);border-radius:26px;background:var(--papel);box-shadow:0 10px 30px rgba(46,58,79,.07)}
+.ps-compor textarea{flex:1;border:0;box-shadow:none;background:transparent;resize:none;padding:10px 0;min-height:44px;max-height:220px;font-size:17px;line-height:1.45;outline:0}
+.ps-compor .btn.icone{width:44px;min-height:44px;border-radius:999px}
+.ps-compor .gravando{border:0;padding-left:0;min-height:44px}
+.painel-sindi .voz-faixa{margin:0 0 10px}
+.ps-linha{display:flex;gap:10px;align-items:flex-start;margin:22px 4px 0;color:var(--suave);font-size:15.5px;line-height:1.5}
+.ps-linha img{width:26px;height:26px;border-radius:8px;flex:none;margin-top:1px}
+.ps-sug{justify-content:center;margin-top:18px}.ps-sug .btn{border-radius:999px;font-weight:600;font-size:13.5px}
+.ps-passos{margin-top:40px}
+.painel-sindi.conversando{display:flex;flex-direction:column;min-height:calc(100vh - 150px)}
+.ps-topo{margin-bottom:6px}
+.painel-sindi .msgs{flex:1}.painel-sindi .msg{max-width:84%;font-size:15.5px}
+.ps-baixo{position:sticky;bottom:0;padding:14px 0 6px;background:linear-gradient(transparent,var(--nuvem) 22%)}
+.ps-aviso{text-align:center;margin:8px 0 0}
+details.visao>summary{cursor:pointer;font-weight:700;color:var(--telhado);padding:6px 0;list-style:none}
+details.visao>summary::before{content:'▸ ';}details.visao[open]>summary::before{content:'▾ '}
+details.visao .secao{margin-top:16px}
+@media (max-width:760px){.painel-sindi:not(.conversando){padding-top:2vh}.ps-ola h1{font-size:30px}.ps-compor textarea{font-size:16px}}

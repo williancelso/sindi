@@ -48,39 +48,68 @@ const CAMPOS_SERIE = ['condoId', 'tipo', 'categoria', 'assunto', 'prioridade', '
 const modeloSerie = a => ({ ...Object.fromEntries(CAMPOS_SERIE.map(k => [k, a[k]])), checklist: (a.checklist || []).map(c => ({ texto: c.texto, ok: false })), itens: a.itens || [] });
 
 // ================= INÍCIO =================
+// O Painel é a conversa com a Sindi, como no Claude: limpo, para perguntar e começar o dia.
+// Sem conversa, a saudação, a caixa grande, uma linha do dia e sugestões. Depois da primeira pergunta, a conversa ocupa a tela.
+// É a mesma conversa do botão da Sindi nas outras telas. Os números e as listas que moravam aqui estão no topo de Atividades.
+const SUGESTOES_PAINEL = ['Minha agenda de hoje', 'O que está atrasado?', 'Quem está esperando resposta?'];
+const PARADA = 3 * 3600e3; // conversa parada há mais de 3 horas vai para as conversas anteriores, e o Painel volta limpo
+function compositor(id, envia, dica) {
+  return `<div class="voz-faixa ${voz.estado}" ${voz.ativa ? '' : 'hidden'} data-act="vozInterromper"><img src="img/sindi-icone.png" alt=""><span class="voz-onda" aria-hidden="true"><i></i><i></i><i></i></span><span class="voz-txt" aria-live="polite">${VOZ_ESTADOS[voz.estado] || ''}</span><button class="btn sm" data-act="vozConversa">Encerrar</button></div>
+  <div class="compor ps-compor"><textarea id="${id}" rows="1" placeholder="${dica}" aria-label="Mensagem para a Sindi"></textarea>
+    <button class="btn icone" data-act="ditar" data-arg="${id}" aria-label="Falar" title="Falar">${ic('microfone', 20)}</button><button class="btn pri icone b-voz" data-act="vozConversa" aria-label="Conversar por voz" title="Conversar por voz">${ic('voz', 20)}</button><button class="btn pri icone b-enviar" data-act="${envia}" aria-label="Enviar" title="Enviar">${ic('enviar', 18)}</button></div>`;
+}
 rotas.home = () => {
-  const L = doCondo(db.atividades);
-  const ab = L.filter(aberta);
-  const sete = ab.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7);
-  const minhas = ab.filter(a => a.responsavel === db.ui.userId);
-  const venc = vencimentos().filter(v => v.perto), passou = venc.filter(v => v.falta < 0 && !v.ativ).length, perto = venc.filter(v => v.falta >= 0 && !v.ativ).length; // o que já é atividade conta lá
-  const espera = semResposta(ab), esperaPassou = espera.filter(a => respostaDe(a).passou).length;
-  const orcPend = doCondo(db.orcamentos).filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length;
-  const atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
-  const naoLidas = doCondo(db.conversas).filter(c => !c.lida && c.status !== 'Encerrada').length;
-  const h = new Date().getHours(); const nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
+  const ultima = db.conversaSindi.at(-1);
+  if (ultima && !sindiPensando && !voz.ativa && !(Date.now() - new Date(ultima.em || 0) < PARADA)) acoes.sindiLimpar();
+  if (db.conversaSindi.length) {
+    depois(desenharSindi);
+    return `<div class="painel-sindi conversando"><div class="row ps-topo"><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
+      <div class="msgs" id="painelMsgs" aria-live="polite"></div><div class="ps-baixo">${compositor('painelTexto', 'painelEnviar', 'Responder à Sindi…')}<p class="small muted ps-aviso">A Sindi pode errar. Confira sempre a fonte.</p></div></div>`;
+  }
+  const ab = doCondo(db.atividades).filter(aberta), minhas = ab.filter(a => a.responsavel === db.ui.userId);
+  const espera = semResposta(ab), atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
+  const h = new Date().getHours(), nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   const passos = primeirosPassos(db.ui.condo);
-  // o resumo da Sindi: primeiro o que ela viu, depois o próximo passo
+  // a linha do dia: primeiro o que ela viu, depois por onde começar
   const primeira = espera.find(a => respostaDe(a).passou) || minhasAtr[0] || atr[0] || minhasHoje[0];
-  const partes = [espera.length && `${conta(espera.length, 'morador esperando', 'moradores esperando')} resposta`, atr.length && `${atr.length} atividade${atr.length > 1 ? 's' : ''} atrasada${atr.length > 1 ? 's' : ''}`, minhasHoje.length && `${minhasHoje.length} vencendo hoje com você`, naoLidas && `${naoLidas} conversa${naoLidas > 1 ? 's' : ''} sem ler`, passou && conta(passou, 'vencimento que passou da data', 'vencimentos que passaram da data'), perto && `${conta(perto, 'vencimento chegando', 'vencimentos chegando')}`].filter(Boolean);
-  const resumo = partes.length ? `Já vi aqui: ${partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes.at(-1) : partes[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : passos ? 'Este prédio é novo por aqui. Vamos montar juntos? Os primeiros passos estão logo abaixo.' : 'Está tudo em dia por aqui. Aproveita o café com calma.';
+  const partes = [espera.length && `${conta(espera.length, 'morador esperando', 'moradores esperando')} resposta`, atr.length && conta(atr.length, 'atividade atrasada', 'atividades atrasadas'), minhasHoje.length && `${conta(minhasHoje.length, 'atividade', 'atividades')} sua${minhasHoje.length > 1 ? 's' : ''} para hoje`].filter(Boolean);
   const hoje = compromissosEntre(hojeIso(), hojeIso()), semP = hoje.filter(semPauta).length;
-  const dia = hoje.length ? `Hoje você tem ${conta(hoje.length, 'compromisso', 'compromissos')}${hoje[0].hora ? `, o primeiro às ${hoje[0].hora}` : ''}${semP ? ` (${semP === 1 ? 'um' : semP} sem pauta)` : ''}. <a href="#/dia">Ver o preparo</a>. ` : '';
+  const dia = hoje.length ? `${conta(hoje.length, 'compromisso', 'compromissos')} hoje${hoje[0].hora ? `, o primeiro às ${hoje[0].hora}` : ''}${semP ? ` (${semP === 1 ? 'um' : semP} sem pauta)` : ''}` : '';
+  const vistos = [dia, ...partes].filter(Boolean);
+  const linha = vistos.length ? `Já vi aqui: ${vistos.length > 1 ? vistos.slice(0, -1).join(', ') + ' e ' + vistos.at(-1) : vistos[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : 'Tudo em dia por aqui. Fica tranquilo.';
+  return `<div class="painel-sindi">
+    <div class="ps-ola"><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1></div>
+    ${compositor('painelTexto', 'painelEnviar', 'Como posso ajudar hoje?')}
+    <p class="ps-linha"><img src="img/sindi-icone.png" alt=""><span>${linha}</span></p>
+    <div class="sug ps-sug">${hoje.length ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(hoje.length && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
+    ${passos ? `<div class="ps-passos">${passos}</div>` : ''}
+  </div>`;
+};
+acoes.painelEnviar = () => {
+  const el = $('#painelTexto'), q = el?.value.trim(); if (!q || sindiPensando) return;
+  el.value = ''; return enviarSindi(q);
+};
+acoes.painelSug = t => { $('#painelTexto').value = t; return acoes.painelEnviar(); };
+acoes.painelNova = () => { acoes.sindiLimpar(); render(); setTimeout(() => $('#painelTexto')?.focus(), 50); };
+// Enter envia, Shift+Enter pula linha; a caixa cresce com o texto
+document.addEventListener('keydown', e => { if (e.target.id === 'painelTexto' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); acoes.painelEnviar(); } });
+document.addEventListener('input', e => { if (e.target.id === 'painelTexto') { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 220) + 'px'; } });
+
+// ---------- o resumo que saiu do Painel: agora no topo de Atividades ----------
+function visaoAtividades() {
+  const L = doCondo(db.atividades), ab = L.filter(aberta), minhas = ab.filter(a => a.responsavel === db.ui.userId);
+  const sete = ab.filter(a => a.prazo && diasAte(a.prazo) >= 0 && diasAte(a.prazo) <= 7);
+  const venc = vencimentos().filter(v => v.perto), espera = semResposta(ab), esperaPassou = espera.filter(a => respostaDe(a).passou).length;
+  const orcPend = doCondo(db.orcamentos).filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length;
+  const atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
   const kpi = (n, txt, icone, ir, atencao) => `<div class="card kpi ${atencao ? 'atencao' : ''}" data-go="${ir}" role="link" tabindex="0">${ic(icone, 42)}<div><div class="n">${n}</div><div class="muted">${txt}</div></div></div>`;
   const lista = (titulo, itens, ir, lado) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
       <div class="it" data-go="#/atividade/${a.id}" role="link" tabindex="0">
         <div style="flex:1;min-width:0"><b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(a.tipo)}</div></div>
-        ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<div class="vazio"><img src="img/sindi-resolvido.png" alt="Sindi feliz"><span>Tudo resolvido por aqui.</span></div>'}</div>`;
-  return `<div class="ola">
-    <div><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1><p class="sub" style="margin-bottom:0">Como está o prédio hoje?</p>
-      <div class="fala-sindi"><img class="av" src="img/sindi-icone.png" alt="" style="width:36px;height:36px;border-radius:11px"><div class="msg ia">${dia}${resumo}</div></div>
-      <div class="atalhos-rapidos"><a class="btn pri" href="#/nova">${ic('mais', 18)} Cadastrar atividade</a><button class="btn" data-act="sindi">Fala com a Sindi</button></div></div>
-    <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio, com sol e nuvens">
-  </div>
-  ${passos}
-  <div class="grid g4 kpis">
+        ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<p class="muted small" style="margin:8px 0 0">Nada por aqui.</p>'}</div>`;
+  return `<div class="grid g4 kpis mb">
     ${kpi(atr.length, 'Atrasadas', 'guarda-chuva', '#/atividades/atrasadas', atr.length > 0)}
     ${kpi(sete.length, 'Vencem em 7 dias', 'calendario', '#/atividades/avencer')}
     ${kpi(ab.filter(a => a.status === 'Em andamento').length, 'Em andamento', 'regador', '#/atividades/andamento')}
@@ -90,20 +119,20 @@ rotas.home = () => {
     ${kpi(orcPend, 'Orçamentos em aberto', 'orcamento', '#/orcamentos')}
     ${kpi(venc.length, 'Vencidos ou perto de vencer', 'pasta', '#/vencimentos', venc.some(v => v.falta < 0))}
   </div>
-  <section class="secao"><div class="etiqueta">Com você</div><div class="grid g3">
-    ${lista('Atrasadas', minhasAtr, '#/atividades/atrasadas')}
-    ${lista('Vencem hoje', minhasHoje)}
-    ${lista('Nos próximos dias', minhas.filter(a => a.prazo && diasAte(a.prazo) > 0 && diasAte(a.prazo) <= 7), '#/atividades/avencer')}
-  </div></section>
-  <section class="secao"><div class="etiqueta">Moradores e equipe</div><div class="grid g2">
-    ${lista('Esperando a primeira resposta', espera, '#/atividades/esperando', tagResposta)}
-    ${lista('Equipe: atrasadas', ab.filter(a => atrasada(a) && a.responsavel !== db.ui.userId))}
-    ${lista('Equipe: vencem hoje', ab.filter(a => a.responsavel !== db.ui.userId && a.prazo && diasAte(a.prazo) === 0))}
-    ${lista('Equipe: próximos dias', ab.filter(a => a.responsavel !== db.ui.userId && a.prazo && diasAte(a.prazo) > 0 && diasAte(a.prazo) <= 7))}
-  </div></section>
-  <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
-};
+  <details class="visao mb" ${db.ui.visaoAberta ? 'open' : ''}><summary>Com você e com a equipe</summary>
+    <section class="secao"><div class="etiqueta">Com você</div><div class="grid g3">
+      ${lista('Atrasadas', minhasAtr, '#/atividades/atrasadas')}${lista('Vencem hoje', minhasHoje)}${lista('Nos próximos dias', minhas.filter(a => a.prazo && diasAte(a.prazo) > 0 && diasAte(a.prazo) <= 7), '#/atividades/avencer')}
+    </div></section>
+    <section class="secao"><div class="etiqueta">Moradores e equipe</div><div class="grid g2">
+      ${lista('Esperando a primeira resposta', espera, '#/atividades/esperando', tagResposta)}
+      ${lista('Equipe: atrasadas', ab.filter(a => atrasada(a) && a.responsavel !== db.ui.userId))}
+      ${lista('Equipe: vencem hoje', ab.filter(a => a.responsavel !== db.ui.userId && a.prazo && diasAte(a.prazo) === 0))}
+      ${lista('Equipe: próximos dias', ab.filter(a => a.responsavel !== db.ui.userId && a.prazo && diasAte(a.prazo) > 0 && diasAte(a.prazo) <= 7))}
+    </div></section></details>`;
+}
+document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Painel novo, limpo: a saudação, uma caixa para conversar com a Sindi e uma linha do dia. Ao perguntar, a conversa ocupa a tela. Os números e as listas da equipe foram para o topo de Atividades, e as novidades vieram para a Ajuda.'],
   ['dez/2026', 'Conversa por voz: com a caixa da conversa vazia, toque nas ondinhas ao lado do microfone, fale, e a Sindi responde em voz alta e volta a ouvir. E, ao ditar em qualquer campo, aparecem as ondas da voz e o tempo, com ✓ para terminar e ✕ para descartar.'],
   ['dez/2026', 'Relatório da visita com capa: no PDF, a primeira página traz a logo, o nome e o endereço do prédio, pronta para mandar aos moradores.'],
   ['dez/2026', 'A Sindi agora lembra: diga “lembra que…” na conversa, ou deixe que ela proponha, e guarde com um toque. Os lembretes ficam em O que a Sindi sabe e são só da equipe.'],
@@ -183,6 +212,7 @@ rotas.atividades = (preset) => {
   if (v === 'calendario') corpo = calendario(L);
   return `<div class="row mb"><div><h1>Atividades</h1><p class="sub">Chamados, manutenções, obras e vistorias num lugar só.</p></div><span class="spacer"></span>
     <button class="btn pri" data-go="#/nova">+ Cadastrar</button>${menuMais([`<button data-act="relatorioAtiv">Relatórios</button>`, `<button data-go="#/estatisticas">Estatísticas</button>`, `<button data-act="lixeira">Lixeira (${db.lixeira.length})</button>`, `<button data-act="manualAtiv">Ver manual</button>`])}</div>
+  ${visaoAtividades()}
   <div class="card mb filtros ${fa.mais ? 'aberto' : ''}">
     <div class="row"><input id="busca" type="search" placeholder="Assunto, nº ou categoria" aria-label="Pesquisar atividades" value="${esc(fa.busca)}">
       <select class="extra-cel" data-chg="faStatus" aria-label="Status">${['Abertas', 'Todas', ...STATUS].map(s => `<option ${s === fa.status ? 'selected' : ''}>${s}</option>`).join('')}</select>

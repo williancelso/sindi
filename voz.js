@@ -16,9 +16,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices(); // o Chrome carreg
 
 function vozMostrar(estado) {
   voz.estado = estado;
-  const f = $('#vozFaixa'); if (!f) return;
-  f.hidden = !voz.ativa; f.className = `voz-faixa ${estado}`;
-  $('#vozTexto').textContent = VOZ_ESTADOS[estado] || '';
+  for (const f of $$('.voz-faixa')) { f.hidden = !voz.ativa; f.className = `voz-faixa ${estado}`; f.querySelector('.voz-txt').textContent = VOZ_ESTADOS[estado] || ''; }
 }
 
 // o que a Sindi escreveu, do jeito de ser lido em voz alta
