@@ -163,10 +163,11 @@ rotas.ia = () => {
   if (abaIA === 'docs') corpo = `<p class="muted">Documentos que a Sindi pode usar e enviar quando o morador pede. Para liberar, marque "Usar com a Sindi" em <a href="#/documentos">Documentos</a>.</p>` +
     tabela([{ t: 'Documento', f: d => esc(d.titulo) }, { t: 'Condomínio', f: d => esc(nomeCondo(d.condoId)) }, { t: 'Texto para a Sindi', f: d => d.texto ? tag('Sim', 'verde') : tag('Só o arquivo') }], db.documentos.filter(d => d.assistente));
   if (abaIA === 'revisar') corpo = db.paraRevisar.length ? db.paraRevisar.map(r => `<div class="card mb row"><div style="flex:1"><b>“${esc(r.pergunta)}”</b><div class="small muted">${esc(nomeCondo(r.condoId))} · ${fmt(r.quando)}</div></div><button class="btn ia sm" data-act="responderRevisao" data-arg="${r.id}">Ensinar a resposta</button><button class="btn sm" data-act="descartarRevisao" data-arg="${r.id}">Descartar</button></div>`).join('') : '<div class="card empty">Nada para revisar. Quando a IA não souber responder, a pergunta aparece aqui.</div>';
+  if (abaIA === 'lembretes') corpo = lembretesHtml();
   if (abaIA === 'testar') corpo = `<div class="card" style="max-width:720px"><h3>Perguntar à Sindi</h3><div class="row"><input id="testeIA" placeholder="Ex.: Quero reclamar de barulho"><button class="btn ia" data-act="testarIA">Perguntar</button></div><div id="respIA" class="mt"></div></div>`;
   return `<h1>O que a Sindi sabe</h1><p class="sub">Tudo o que ela usa para responder os moradores pelo WhatsApp.</p>
   <div class="grid g3 mb"><div class="card"><b style="font-size:22px">${db.baseIA.length}</b><div class="muted">itens em uso</div></div><div class="card"><b style="font-size:22px">${antigos.length}</b><div class="muted">sem revisão há mais de 6 meses</div></div><div class="card"><b style="font-size:22px">${db.paraRevisar.length}</b><div class="muted">para revisar</div></div></div>
-  ${abas([['sabe', 'O que ela sabe'], ['saude', 'Saúde da base'], ['ensinar', 'Ensinar a Sindi'], ['docs', 'Documentos'], ['revisar', `Para revisar (${db.paraRevisar.length})`], ['testar', 'Perguntar à Sindi']], abaIA, 'abaIA')}${corpo}`;
+  ${abas([['sabe', 'O que ela sabe'], ['saude', 'Saúde da base'], ['ensinar', 'Ensinar a Sindi'], ['docs', 'Documentos'], ['revisar', `Para revisar (${db.paraRevisar.length})`], ['lembretes', `Lembretes da equipe (${db.lembretes.length})`], ['testar', 'Perguntar à Sindi']], abaIA, 'abaIA')}${corpo}`;
 };
 acoes.abaIA = a => { abaIA = a; if (a === 'ensinar') ens.passo = 1; render(); };
 // saúde da base: o que está velho, repetido, curto demais ou sem palavras para ser encontrado
@@ -289,6 +290,7 @@ function desenharSindi() {
 }
 // resposta pelas regras: vale sem a IA, e quando ela falha (ia.js)
 function responderSindi(q) {
+  const lembrar = pedidoDeLembrar(q); if (lembrar) return lembrar;
   const ficha = responderFicha(q); if (ficha) return ficha;
   const t = semAcento(q), agenda = agendaNaConversa(t); if (agenda) return agenda; const A = doCondo(db.atividades).filter(aberta);
   const lista = (L, vazio) => L.length ? '<ul style="padding-left:18px;margin:6px 0">' + L.slice(0, 8).map(a => `<li><a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a> <span class="small muted">· ${esc(nomeCondo(a.condoId))} · ${fmt(a.prazo)}</span></li>`).join('') + '</ul>' + (L.length > 8 ? `<span class="small muted">…e mais ${L.length - 8}.</span>` : '') : vazio;

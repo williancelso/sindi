@@ -104,6 +104,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'A Sindi agora lembra: diga “lembra que…” na conversa, ou deixe que ela proponha, e guarde com um toque. Os lembretes ficam em O que a Sindi sabe e são só da equipe.'],
   ['dez/2026', 'Visita do síndico mais simples: “Começar a visita” mostra as áreas do prédio. Toque numa área e escreva o que viu, ou crie a tarefa na hora. Os checklists com quadradinhos ficam só em Checklists, para o zelador.'],
   ['dez/2026', 'Meu dia: cada compromisso com a pauta, os documentos do prédio e o que está pendente lá. Sem pauta, eu já separo o que pode entrar. Na conversa, pergunte “minha agenda de hoje”.'],
   ['dez/2026', 'O Início agora se chama Painel, e Condomínios abre a parte de Organização no menu.'],

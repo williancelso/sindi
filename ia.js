@@ -60,6 +60,7 @@ function contextoIA() {
     ...['corpo', 'prestadores', 'setores'].flatMap(k => (c[k] || []).filter(x => x.nome).map(x => `${x[LISTAS_FICHA[k].chave]}${k === 'setores' ? ' da administradora' : ''}: ${x.nome}`))].join('; ');
   const partes = [
     ['Prédios', db.condominios.filter(c => !db.ui.condo || c.id === db.ui.condo).map(predio)],
+    ['O que a equipe pediu para eu lembrar (vale para as próximas conversas)', db.lembretes.filter(l => !l.condoId || !db.ui.condo || l.condoId === db.ui.condo).map(l => `- ${onde(l)}: ${corta(l.texto, 400)}`)],
     ['Equipe', db.usuarios.filter(u => u.status !== 'Inativo').map(u => `- ${u.nome}, ${u.papel}${u.id === db.ui.userId ? ' (é quem está falando com você)' : ''}`)],
     ['Atividades abertas', meus('atividades').filter(aberta).sort((a, b) => (a.prazo || '9').localeCompare(b.prazo || '9')).map(ativLinha)],
     ['Agenda do síndico, dos últimos 30 dias em diante', meus('eventos').filter(e => e.data >= desde(30)).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)).map(e => `- ${[e.titulo, e.titulo !== e.tipo && e.tipo, onde(e), data(e.data), horarioDe(e), e.local, e.obs && nomeDaObs(e.tipo).toLowerCase() + ': ' + corta(e.obs, 200)].filter(Boolean).join(' | ')}`)],
@@ -93,12 +94,13 @@ const soTexto = html => new DOMParser().parseFromString(html.replace(/<(br|li|p)
 async function responder(q, conversa) {
   if (!ia.ligada) return responderSindi(q);
   const pronta = respostaReservada(q); if (pronta) return pronta;
+  const lembrar = pedidoDeLembrar(q); if (lembrar) return lembrar;
   const dia = !/pauta/.test(semAcento(q)) && q.split(/\s+/).length <= 14 && agendaNaConversa(semAcento(q)); if (dia) return dia;
   try {
     const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
     const r = await pedirIA('conversar', { falas, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: contextoIA() });
     ia.usadas++;
-    return { texto: r.resposta, citados: r.citados, rascunhos: r.atividades };
+    return { texto: r.resposta, citados: r.citados, rascunhos: r.atividades, lembrar: (r.lembrar || []).filter(t => !db.lembretes.some(l => semAcento(l.texto) === semAcento(t))).map(texto => ({ texto })) };
   } catch (e) { return { ...responderSindi(q), nota: motivoIA(e) + ' Respondi do jeito simples.' }; }
 }
 let sindiPensando = false;
@@ -128,19 +130,48 @@ function textoFormatado(t) {
 }
 function falaSindi(m, i) {
   const nota = m.nota ? `<div class="q">${esc(m.nota)}</div>` : '';
-  if (m.texto === undefined) return `${m.html}${m.fonte ? `<div class="q">Fonte: ${esc(m.fonte)}</div>` : ''}${nota}`;
+  if (m.texto === undefined) return `${m.html}${lembretesDaFala(m, i)}${m.fonte ? `<div class="q">Fonte: ${esc(m.fonte)}</div>` : ''}${nota}`;
   const achados = (m.citados || []).map(c => { const cod = c.replace(/[[\]]/g, ''), [col, id] = cod.includes('/') ? cod.split('/') : [forn(cod) ? 'fornecedores' : 'condominios', cod], x = CITADOS[col] && db[col]?.find?.(y => y.id === id); return x && { col, x, link: CITADOS[col](x) }; }).filter(Boolean);
   const contatos = achados.filter(a => a.col === 'fornecedores').map(({ x }) => `<div class="contato-sindi"><b>${esc(x.nome)}</b><br>${[x.contato, x.celular, x.email].filter(Boolean).map(esc).join(' · ') || 'Ainda sem contato.'}</div>`).join('');
   const prontas = (m.rascunhos || []).map((r, j) => `<div class="rascunho-sindi"><b>${esc(r.assunto)}</b><div class="small">${[r.predio && nomeCondo(r.predio), r.prioridade, r.prazo && `prazo ${fmt(r.prazo)}`].filter(Boolean).map(esc).join(' · ')}</div>${r.agora ? `<p class="small">${esc(r.agora)}</p>` : ''}
     ${r.ativ ? (ativ(r.ativ) ? `<a href="#/atividade/${r.ativ}">Cadastrada: #${ativ(r.ativ).num}</a>` : '<span class="small">Já foi cadastrada.</span>') : `<button class="btn sm" data-act="conferirRascunho" data-arg="${i}|${j}">Conferir e cadastrar</button>`}</div>`).join('');
   const links = achados.filter(a => a.col !== 'fornecedores').map(a => `<a href="${esc(a.link[0])}">${esc(a.link[1])}</a>`).join(' · ');
-  return `${textoFormatado(m.texto)}${contatos}${prontas}${links ? `<div class="q">Fonte: ${links}</div>` : ''}${nota}`;
+  return `${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${links ? `<div class="q">Fonte: ${links}</div>` : ''}${nota}`;
 }
 acoes.conferirRascunho = arg => {
   const [i, j] = arg.split('|').map(Number), r = db.conversaSindi[i]?.rascunhos?.[j]; if (!r) return;
   conferirNova([{ ...doRascunho(r), aoCadastrar: a => { r.ativ = a.id; } }]);
   if (innerWidth < 1100) acoes.sindiFechar();
 };
+
+// ---------- o que a equipe pede para eu lembrar ----------
+// db.lembretes: { id, texto, condoId, autor, em }. É só da equipe: entra na conversa com a IA, nunca nas respostas aos moradores.
+// Eu proponho (a IA, ou a pessoa pedindo "lembra que...") e a pessoa guarda com um toque. Dá para mexer em O que a Sindi sabe.
+const lembrete = id => db.lembretes.find(l => l.id === id);
+function pedidoDeLembrar(q) {
+  const m = q.trim().match(/^(?:sindi,?\s*)?(?:(?:lembr[ae]|lembre-se|guard[ae]|grav[ae]|aprend[ae])\s+(?:que|isso|isto)|(?:pra|para) (?:voc[eê] )?lembrar)\s*[:,-]?\s*(.{6,})$/i);
+  if (!m) return null;
+  const texto = m[1].trim().replace(/^./, c => c.toUpperCase()).replace(/([^.!?])$/, '$1.');
+  return { html: 'Quer que eu guarde isso para as próximas conversas?', lembrar: [{ texto }] };
+}
+const lembretesDaFala = (m, i) => (m.lembrar || []).map((l, j) => `<div class="lembrar-sindi"><div class="small">Para eu lembrar nas próximas conversas</div><b>${esc(l.texto)}</b><div class="row">${
+  l.id ? (lembrete(l.id) ? `<span class="small">Guardado.</span> <button class="link" data-act="verLembretes">Ver os lembretes</button>` : '<span class="small">Esse já foi tirado.</span>')
+  : l.nao ? '<span class="small">Não guardei.</span>' : `<button class="btn sm" data-act="lembrarGuardar" data-arg="${i}|${j}">Guardar</button><button class="btn sm" data-act="lembrarNao" data-arg="${i}|${j}">Agora não</button>`}</div></div>`).join('');
+const lembrarDaFala = arg => { const [i, j] = arg.split('|').map(Number); return db.conversaSindi[i]?.lembrar?.[j]; };
+acoes.lembrarGuardar = arg => { const l = lembrarDaFala(arg); if (!l || l.id) return;
+  const n = { id: uid('l'), texto: l.texto, condoId: db.ui.condo || '', autor: db.ui.userId, em: new Date().toISOString() };
+  db.lembretes.unshift(n); l.id = n.id; salvar(); desenharSindi(); render(); toast('Pode deixar. Vou lembrar disso.'); };
+acoes.lembrarNao = arg => { const l = lembrarDaFala(arg); if (!l) return; l.nao = true; salvar(); desenharSindi(); };
+acoes.verLembretes = () => { abaIA = 'lembretes'; location.hash = '#/ia'; render(); if (innerWidth < 1100) acoes.sindiFechar(); };
+const CAMPOS_LEMBRETE = [{ k: 'texto', rotulo: 'O que eu devo lembrar', tipo: 'textarea', obrig: true, dica: 'Ex.: O síndico prefere três orçamentos antes de aprovar.' }, { k: 'condoId', rotulo: 'Vale para', tipo: 'select', opcoes: () => [{ v: '', t: 'Todos os prédios' }, ...optCondos()], semVazio: true }];
+acoes.novoLembrete = () => formulario({ titulo: 'Novo lembrete', campos: CAMPOS_LEMBRETE, valores: { condoId: db.ui.condo }, textoSalvar: 'Guardar', aoSalvar: d => { db.lembretes.unshift({ id: uid('l'), ...d, texto: limpa(d.texto), autor: db.ui.userId, em: new Date().toISOString() }); } });
+acoes.editarLembrete = id => { const l = lembrete(id); formulario({ titulo: 'Lembrete', campos: CAMPOS_LEMBRETE, valores: l, aoSalvar: d => Object.assign(l, d, { texto: limpa(d.texto) }) }); };
+acoes.tirarLembrete = id => { const l = lembrete(id); db.lembretes = db.lembretes.filter(x => x !== l); salvar(); render(); toast('Tirei o lembrete.', { desfazer: () => { db.lembretes.unshift(l); } }); };
+function lembretesHtml() {
+  return `<div class="row mb"><p class="muted" style="flex:1;margin:0">O que a equipe me pediu para lembrar. Uso só na conversa com a equipe; nada daqui vai para os moradores. Para incluir, diga na conversa “lembra que…”.</p><button class="btn" data-act="novoLembrete">+ Lembrete</button></div>`
+    + tabela([{ t: 'Lembrete', f: l => esc(l.texto) }, { t: 'Vale para', f: l => esc(l.condoId ? nomeCondo(l.condoId) : 'Todos os prédios') }, { t: 'Guardado', f: l => `<span class="small">${fmt(iso(l.em))} · ${esc(nomeUser(l.autor))}</span>` }, { t: '', f: l => `<button class="btn sm" data-act="tirarLembrete" data-arg="${l.id}">Tirar</button>` }],
+      db.lembretes, { attrs: l => `data-act="editarLembrete" data-arg="${l.id}"`, vazio: 'Nenhum lembrete ainda. Na conversa, diga “lembra que…” e eu guardo.' });
+}
 
 // ---------- preferências ----------
 const PRIVACIDADE_IA = 'Com a IA ligada, o que você escreve, as fotos e os dados dos prédios passam pela Anthropic, a empresa da IA. Isso inclui nomes da ficha, como os do conselho, e números de unidade. Telefone, e-mail, CPF e conta de banco das fichas não vão.';

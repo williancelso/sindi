@@ -657,3 +657,4 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 .preparo h4{margin:16px 0 6px;font-size:14px}.preparo-lista,.docs-preparo{margin:0;padding-left:18px}.preparo-lista ul{padding-left:18px;margin:2px 0 6px}.preparo-lista li,.docs-preparo li{margin:3px 0}
 .aviso-pauta{background:var(--pessego-t);border-radius:16px;padding:12px 14px;margin-top:12px}.aviso-pauta p{margin:0 0 8px}
 .pauta-texto{white-space:pre-wrap;margin:4px 0}
+.lembrar-sindi{margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(245,248,251,.16);border:1px solid rgba(245,248,251,.4)}.lembrar-sindi b{display:block;margin:2px 0 8px}.lembrar-sindi .row{gap:6px}
