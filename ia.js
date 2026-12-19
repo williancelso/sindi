@@ -91,27 +91,30 @@ function respostaReservada(q) {
   const r = responderSindi(q); return ['Ficha do condomínio', 'Fornecedores', 'Documentos'].includes(r.fonte) ? r : null;
 }
 const soTexto = html => new DOMParser().parseFromString(html.replace(/<(br|li|p)\b/g, '\n<$1'), 'text/html').body.textContent.trim();
-async function responder(q, conversa) {
+async function responder(q, conversa, porVoz) {
   if (!ia.ligada) return responderSindi(q);
   const pronta = respostaReservada(q); if (pronta) return pronta;
   const lembrar = pedidoDeLembrar(q); if (lembrar) return lembrar;
   const dia = !/pauta/.test(semAcento(q)) && q.split(/\s+/).length <= 14 && agendaNaConversa(semAcento(q)); if (dia) return dia;
   try {
     const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
-    const r = await pedirIA('conversar', { falas, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: contextoIA() });
+    const r = await pedirIA('conversar', { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: contextoIA() });
     ia.usadas++;
     return { texto: r.resposta, citados: r.citados, rascunhos: r.atividades, lembrar: (r.lembrar || []).filter(t => !db.lembretes.some(l => semAcento(l.texto) === semAcento(t))).map(texto => ({ texto })) };
   } catch (e) { return { ...responderSindi(q), nota: motivoIA(e) + ' Respondi do jeito simples.' }; }
 }
 let sindiPensando = false;
-acoes.sindiEnviar = async () => {
-  const q = $('#sindiTexto').value.trim(); if (!q || sindiPensando) return;
+// manda a pergunta e devolve a resposta, que também vai para a conversa (a voz, em voz.js, lê essa resposta)
+async function enviarSindi(q, porVoz) {
+  if (!q || sindiPensando) return null;
   const conversa = db.conversaSindi; // se a pessoa começar outra conversa enquanto espera, a resposta fica nesta
-  conversa.push({ de: 'eu', texto: q }); salvar(); $('#sindiTexto').value = '';
+  conversa.push({ de: 'eu', texto: q }); salvar();
   sindiPensando = true; desenharSindi();
-  const [r] = await Promise.all([responder(q, conversa), new Promise(ok => setTimeout(ok, 650))]);
-  sindiPensando = false; conversa.push({ de: 'ia', ...r }); salvar(); desenharSindi();
-};
+  const [r] = await Promise.all([responder(q, conversa, porVoz), new Promise(ok => setTimeout(ok, 650))]);
+  const m = { de: 'ia', ...r }; sindiPensando = false; conversa.push(m); salvar(); desenharSindi();
+  return m;
+}
+acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q || sindiPensando) return; $('#sindiTexto').value = ''; return enviarSindi(q); };
 const falaPensando = '<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia pensando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></div></div>';
 
 // de onde saiu a resposta: cada registro citado vira um link, e o fornecedor traz o contato junto

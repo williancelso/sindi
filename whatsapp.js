@@ -275,7 +275,7 @@ acoes.delTriagem = a => { db.triagem = db.triagem.filter(x => x.assunto !== a); 
 // ================= SINDI (assistente do síndico; quem envia a pergunta é o ia.js) =================
 function abrirSindi() { $('#sindiPainel').classList.add('show'); document.body.classList.add('sindi-aberta'); desenharSindi(); setTimeout(() => $('#sindiTexto').focus(), 60); }
 acoes.sindi = () => $('#sindiPainel').classList.contains('show') ? acoes.sindiFechar() : abrirSindi();
-acoes.sindiFechar = () => { $('#sindiPainel').classList.remove('show'); document.body.classList.remove('sindi-aberta'); };
+acoes.sindiFechar = () => { vozEncerrar(); $('#sindiPainel').classList.remove('show'); document.body.classList.remove('sindi-aberta'); };
 acoes.sindiLimpar = () => { if (db.conversaSindi.length) db.historicoSindi.unshift({ quando: new Date().toISOString(), condoId: db.ui.condo, msgs: db.conversaSindi }); db.historicoSindi = db.historicoSindi.slice(0, 30); db.conversaSindi = []; salvar(); desenharSindi(); };
 acoes.sindiCondo = (_, el) => { db.ui.condo = el.value; salvar(); render(); desenharSindi(); };
 acoes.sindiHist = () => abrirModal({ titulo: 'Conversas anteriores com a Sindi', corpo: db.historicoSindi.length ? db.historicoSindi.map((h, i) => `<div class="card mb row"><div style="flex:1"><b>${esc(h.msgs[0]?.texto || '')}</b><div class="small muted">${new Date(h.quando).toLocaleString('pt-BR')} · ${esc(h.condoId ? nomeCondo(h.condoId) : 'Todos os condomínios')} · ${h.msgs.length} mensagens</div></div><button class="btn sm" data-act="sindiRetomar" data-arg="${i}">Abrir</button></div>`).join('') : '<p class="muted">Ainda não há conversas guardadas. Ao começar uma nova conversa, a anterior fica aqui.</p>' });
