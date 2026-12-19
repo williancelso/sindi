@@ -677,3 +677,11 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
 .voz-faixa.pensando .voz-onda i{opacity:.45}
 @keyframes onda{50%{height:18px}}
 @media (prefers-reduced-motion:reduce){.voz-onda i{animation:none!important}}
+/* na conversa, como no Claude: sem texto, o botão verde abre a conversa por voz; com texto, ele envia */
+.sindi-painel .compor:has(#sindiTexto:placeholder-shown) .b-enviar,.sindi-painel .compor:not(:has(#sindiTexto:placeholder-shown)) .b-voz,.sindi-painel .compor:has(.gravando) .btn:not(.gravando .btn){display:none}
+/* gravando: o campo vira as ondas da voz, o tempo, cancelar e pronto */
+.gravando{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 4px 4px 16px;border:1px solid var(--linha-forte);border-radius:999px;background:var(--papel)}
+.gravando.longo{margin-top:8px}
+.grav-ondas{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:3px;height:28px;overflow:hidden;min-width:0}
+.grav-ondas i{flex:none;width:3px;height:100%;border-radius:2px;background:var(--telhado);transform:scaleY(.08);transition:transform .07s linear}
+.grav-tempo{font-variant-numeric:tabular-nums;color:var(--suave);font-size:13px;min-width:34px;text-align:right}

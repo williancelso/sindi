@@ -5,7 +5,7 @@ function iconesFixos() {
   const por = (sel, nome, tam = 18) => { const b = $(sel); if (b && !b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(nome, tam)); };
   por('[data-act="abrirMenu"]', 'menu', 20);
   por('.busca-gatilho .ic-busca', 'busca', 18);
-  por('#sindiPainel header [data-act="vozConversa"]', 'voz');
+  por('#sindiPainel .b-voz', 'voz', 20);
   por('#sindiPainel [data-act="sindiHist"]', 'relogio');
   por('#sindiPainel [data-act="sindiLimpar"]', 'mais');
   por('#sindiPainel [data-act="sindiFechar"]', 'fechar');
