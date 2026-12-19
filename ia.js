@@ -155,13 +155,12 @@ function textoFormatado(t) {
 }
 function falaSindi(m, i) {
   const nota = m.nota ? `<div class="q">${esc(m.nota)}</div>` : '';
-  if (m.texto === undefined) return `${m.html}${lembretesDaFala(m, i)}${m.fonte ? `<div class="q">Fonte: ${esc(m.fonte)}</div>` : ''}${nota}`;
-  const achados = (m.citados || []).map(c => { const cod = c.replace(/[[\]]/g, ''), [col, id] = cod.includes('/') ? cod.split('/') : [forn(cod) ? 'fornecedores' : 'condominios', cod], x = CITADOS[col] && db[col]?.find?.(y => y.id === id); return x && { col, x, link: CITADOS[col](x) }; }).filter(Boolean);
+  if (m.texto === undefined) return `${m.html}${lembretesDaFala(m, i)}${nota}`;
+  const achados = (m.citados || []).map(c => { const cod = c.replace(/[[\]]/g, ''), [col, id] = cod.includes('/') ? cod.split('/') : [forn(cod) ? 'fornecedores' : 'condominios', cod], x = CITADOS[col] && db[col]?.find?.(y => y.id === id); return x && { col, x }; }).filter(Boolean);
   const contatos = achados.filter(a => a.col === 'fornecedores').map(({ x }) => `<div class="contato-sindi"><b>${esc(x.nome)}</b><br>${[x.contato, x.celular, x.email].filter(Boolean).map(esc).join(' · ') || 'Ainda sem contato.'}</div>`).join('');
   const prontas = (m.rascunhos || []).map((r, j) => `<div class="rascunho-sindi"><b>${esc(r.assunto)}</b><div class="small">${[r.predio && nomeCondo(r.predio), r.prioridade, r.prazo && `prazo ${fmt(r.prazo)}`].filter(Boolean).map(esc).join(' · ')}</div>${r.agora ? `<p class="small">${esc(r.agora)}</p>` : ''}
     ${r.ativ ? (ativ(r.ativ) ? `<a href="#/atividade/${r.ativ}">Cadastrada: #${ativ(r.ativ).num}</a>` : '<span class="small">Já foi cadastrada.</span>') : `<button class="btn sm" data-act="conferirRascunho" data-arg="${i}|${j}">Conferir e cadastrar</button>`}</div>`).join('');
-  const links = achados.filter(a => a.col !== 'fornecedores').map(a => `<a href="${esc(a.link[0])}">${esc(a.link[1])}</a>`).join(' · ');
-  return `${passosHtml(m.passos || [])}${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${links ? `<div class="q">Fonte: ${links}</div>` : ''}${nota}`;
+  return `${passosHtml(m.passos || [])}${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${nota}`;
 }
 acoes.conferirRascunho = arg => {
   const [i, j] = arg.split('|').map(Number), r = db.conversaSindi[i]?.rascunhos?.[j]; if (!r) return;

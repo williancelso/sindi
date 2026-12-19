@@ -64,7 +64,7 @@ rotas.home = () => {
   if (db.conversaSindi.length) {
     depois(desenharSindi);
     return `<div class="painel-sindi conversando"><div class="row ps-topo"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(64)}</button><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="sindiHist">${ic('relogio', 15)} Conversas</button><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
-      <div class="msgs" id="painelMsgs" aria-live="polite"></div><div class="ps-baixo">${compositor('painelTexto', 'painelEnviar', 'Responder à Sindi…')}<p class="small muted ps-aviso">A Sindi pode errar. Confira sempre a fonte.</p></div></div>`;
+      <div class="msgs" id="painelMsgs" aria-live="polite"></div><div class="ps-baixo">${compositor('painelTexto', 'painelEnviar', 'Responder à Sindi…')}<p class="small muted ps-aviso">A Sindi pode errar. Confira o que for importante.</p></div></div>`;
   }
   const h = new Date().getHours(), nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
