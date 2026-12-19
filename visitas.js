@@ -184,7 +184,8 @@ function relatorioVisita(v) {
   // cada parte pode ficar de fora do relatório: na tela ela fica apagada, na impressão e no texto copiado some
   const caixa = (s, t, corpo) => corpo ? `<section class="card mb parte ${fora.has(s) ? 'fora' : ''}"><div class="row"><h3 style="flex:1">${t}</h3><label class="chk no-print entra"><input type="checkbox" data-chg="visitaParte" data-arg="${v.id}|${s}" ${fora.has(s) ? '' : 'checked'}> No relatório</label></div>${corpo}</section>` : '';
   return `<div class="row no-print mb"><button class="btn sm" data-go="#/visitas">← Visitas</button><span class="spacer"></span><button class="btn" data-act="copiarVisita" data-arg="${v.id}">Copiar em texto</button><button class="btn pri" data-act="imprimirResumo">Imprimir ou salvar em PDF</button>${menuMais([`<button data-act="excluirVisita" data-arg="${v.id}">Excluir a visita</button>`])}</div>
-  <article class="resumo"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(c.nome)}</div><h1>Visita de ${fmt(iso(v.chegouEm))}</h1></div></div>
+  ${c.logo ? '' : `<p class="no-print aviso-logo">O prédio ainda não tem logo. <a href="#/condominio/${c.id}">Coloque a logo na ficha do prédio</a> e ela sai na capa do relatório.</p>`}
+  <article class="resumo">${capaVisita(v, c)}<div class="row rel-topo">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(c.nome)}</div><h2>Como foi a visita</h2></div></div>
     <div class="info mb quatro">${info('Chegada', horaDe(v.chegouEm))}${info('Saída', horaDe(v.saiuEm))}${info('Tempo no prédio', duracao(v))}${info('Quem foi', esc(nomeUser(v.autor)))}</div>
     ${caixa('recado', 'Recado', v.recado && `<p style="white-space:pre-wrap;margin:0">${esc(v.recado)}</p>`)}
     ${caixa('conferido', 'O que foi conferido', P.feitos.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b> ${tag(x.sit === 'Certo' ? 'Está certo' : 'Precisa de atenção', x.sit === 'Certo' ? 'verde' : 'laranja')}${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}<div class="small muted">${horaDe(x.em)}</div></div>${fotosHtml(v, x.k)}</div>`).join(''))}
@@ -192,8 +193,13 @@ function relatorioVisita(v) {
     ${caixa('anotado', 'O que foi anotado', P.N.map(x => notaVisita(v, x)).join(''))}
     ${caixa('atividades', 'Atividades abertas a partir da visita', P.novas.map(a => `<div class="fileira row"><div><b>${esc(a.assunto)}</b><div class="small muted">#${a.num} · ${esc(a.status)}</div></div><span class="nq">até ${fmt(a.prazo).slice(0, 5)}</span></div>`).join(''))}
     ${caixa('ficou', 'Ficou para a próxima', P.ficou.map(x => `<div class="fileira"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div></div>`).join(''))}
-    <p class="small muted">${rodapeVisita(v)}</p></article>`;
+    <p class="small muted">${rodapeVisita(v)}</p><footer class="rel-pe">${[esc(c.nome), esc(enderecoDe(c))].filter(Boolean).join(' · ')}</footer></article>`;
 }
+// a capa do PDF que vai para os moradores: só a marca do prédio, sem a da Sindi
+const capaVisita = (v, c) => `<header class="capa-rel">${c.logo ? `<img src="${esc(c.logo)}" alt="Logo do ${esc(c.nome)}" class="capa-logo">` : ''}
+  <div class="etiqueta">Relatório da visita</div><h1>${esc(c.nome)}</h1>
+  <p class="capa-data">${esc(new Date(v.chegouEm).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
+  <div class="capa-pe">${[enderecoDe(c) && esc(enderecoDe(c)), `Síndico: ${esc(c.sindico || nomeUser(v.autor))}`].filter(Boolean).join('<br>')}</div></header>`;
 acoes.copiarVisita = id => {
   const v = visita(id), P = partesDaVisita(v), fora = new Set(v.fora || []), bloco = (s, t, L) => !fora.has(s) && L.length && `*${t}*\n${L.map(x => '• ' + x).join('\n')}`;
   copiar([`*Visita · ${nomeCondo(v.condoId)} · ${fmt(iso(v.chegouEm))}*`, `${nomeUser(v.autor)}, das ${horaDe(v.chegouEm)} às ${horaDe(v.saiuEm)} (${duracao(v)})`, !fora.has('recado') && v.recado,
