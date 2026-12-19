@@ -102,6 +102,10 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'No salão de festas, cada item é marcado no check-in e no checkout, e o termo da chave é assinado na hora, no tablet. A portaria faz isso pelo link dela, em Terceiros.'],
+  ['dez/2026', 'Os checklists têm grupos, como Móveis e Eletros, e a foto de como cada item é. A vistoria também puxa um checklist, e cada parte do relatório pode ficar de fora.'],
+  ['dez/2026', 'O orçamento fica dentro da atividade e pode ter partes, como brinquedo, piso e serralheria, com uma proposta aprovada em cada.'],
+  ['dez/2026', 'Eu leio o regimento de cada prédio e anoto as regras de notificação. A notificação vai por e-mail para a administradora, o jurídico e a equipe.'],
   ['dez/2026', 'Marcou na Agenda do síndico? O e-mail para a gerência já abre pronto, com dia, horário e pautas.'],
   ['dez/2026', 'O subsíndico acompanha os checklists do prédio dele pelo próprio link, sem senha: datas, resultado e fotos.'],
   ['dez/2026', 'No Painel, toque numa prioridade, num tipo ou em qualquer linha dos quadros para abrir as atividades dela.'],
@@ -381,6 +385,7 @@ rotas.atividade = id => {
       </div>
       ${cartaoOrigem(a)}${cartaoVisita(a)}
       ${a.tipo === 'Vistoria' || a.checklist?.length ? cartaoChecklist(a) : ''}
+      ${orcs.map(cartaoOrcamento).join('')}
       <div class="card mt"><h3>Acompanhamentos (${a.acompanhamentos.length})</h3>
         <div class="timeline">${a.acompanhamentos.slice().reverse().map(c => `<div class="it ${c.publico ? '' : 'int'}"><div class="small muted">${fmt(c.data)} · ${esc(nomeUser(c.autor))} · ${c.publico ? 'público' : 'interno'}</div>${esc(c.texto)}</div>`).join('') || '<p class="muted">Nenhum acompanhamento ainda.</p>'}</div>
         <textarea id="novoAcomp" aria-label="Novo acompanhamento" placeholder="Escreva um acompanhamento…" class="mt"></textarea>
@@ -391,7 +396,7 @@ rotas.atividade = id => {
       <div class="acao-principal">${a.status === 'Resolvido' ? `<button class="btn" style="width:100%" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok" style="width:100%;padding:11px" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}
       <div class="card mt"><label class="f"><span>Status</span><select data-chg="statusLinha" data-arg="${a.id}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div></div>
       <div class="card mt"><div class="row"><h3 style="flex:1">Orçamentos</h3><button class="btn sm ia" data-act="novoOrcDeAtiv" data-arg="${a.id}">+ Criar orçamento</button></div>
-        ${orcs.map(o => `<div class="row" style="padding:6px 0;cursor:pointer" data-go="#/orcamento/${o.id}"><span style="flex:1">#${o.num} ${esc(o.titulo)}</span>${tag(o.status, o.status === 'Aprovado' ? 'verde' : 'laranja')}</div>`).join('') || '<p class="muted small">Nenhum orçamento.</p>'}</div>
+        <p class="muted small" style="margin:6px 0 0">${orcs.length ? `${conta(orcs.length, 'orçamento', 'orçamentos')} na ficha desta atividade.` : 'Nenhum orçamento. Ao criar, ele fica aqui na atividade.'}</p></div>
       <div class="card mt"><h3>Seguidores</h3><p class="small muted">Quem segue recebe os avisos desta atividade.</p>
         <div class="row">${(a.seguidores || []).map(u => `<span class="tag azul">${esc(nomeUser(u))} <a href="#" data-act="deixarSeguir" data-arg="${a.id}|${u}">×</a></span>`).join('') || '<span class="small muted">Ninguém segue ainda.</span>'}</div>
         <select data-chg="seguir" data-arg="${a.id}" class="mt" aria-label="Adicionar seguidor"><option value="">+ Adicionar seguidor…</option>${db.usuarios.filter(u => !(a.seguidores || []).includes(u.id)).map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select></div>

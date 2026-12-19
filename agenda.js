@@ -51,7 +51,6 @@ acoes.excluirCompromisso = id => { const e = compromisso(id); db.eventos = db.ev
 
 // ---------- mandar para a gerência: o e-mail abre pronto, com o endereço que está na ficha do prédio ----------
 const gerentesDe = c => (c.setores || []).filter(x => /^geren/.test(semAcento(x.cargo || '')));
-const listaDeEmails = t => String(t || '').split(/[,;\s]+/).filter(Boolean);
 function recadoGerencia(e, nome) {
   return [`Olá${nome ? ', ' + nome.split(' ')[0] : ''}!`, 'Segue o compromisso marcado:',
     [`Condomínio: ${nomeCondo(e.condoId)}`, `O que é: ${e.titulo}${e.tipo !== 'Outro' && !semAcento(e.titulo).includes(semAcento(e.tipo)) ? ` (${e.tipo.toLowerCase()})` : ''}`, `Dia: ${dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, `Horário: ${e.hora ? horarioDe(e) : 'a confirmar'}`, e.local && `Onde: ${e.local}`].filter(Boolean).join('\n'),
@@ -59,21 +58,7 @@ function recadoGerencia(e, nome) {
 }
 acoes.mandarGerencia = id => {
   const e = compromisso(id), c = condo(e.condoId), G = gerentesDe(c), com = G.filter(x => x.email), nome = com.length === 1 ? com[0].nome : '';
-  const assunto = `${e.titulo} · ${c.nome} · ${fmt(e.data)}`, texto = recadoGerencia(e, nome);
-  // confere o endereço e, se a ficha ainda não tinha, guarda nela
-  const endereco = () => {
-    const L = listaDeEmails($('#emailGerencia').value);
-    if (!L.length || L.some(x => !/^[^@]+@[^@]+\.[^@]+$/.test(x))) { toast(L.length ? 'Confere o e-mail? Parece que falta um pedaço.' : 'Falta só o e-mail da gerência.'); $('#emailGerencia').focus(); return ''; }
-    if (!com.length) { if (G[0]) G[0].email = L.join(', '); else (c.setores = c.setores || []).push({ id: uid('x'), cargo: 'Gerente', nome: '', email: L.join(', '), telefone: '', acesso: 'Interno' }); salvar(); }
-    return L.map(x => encodeURIComponent(x).replace('%40', '@')).join(',');
-  };
-  abrirModal({ titulo: 'Mandar para a gerência', corpo: `<label class="f"><span>E-mail da gerência</span><input type="text" inputmode="email" autocapitalize="off" id="emailGerencia" value="${esc(com.flatMap(x => listaDeEmails(x.email)).join(', '))}"><small class="muted">${com.length ? `Está na ficha do prédio${nome ? ', com ' + esc(nome) : ''}.` : 'Ainda não tenho. Escreva uma vez e eu guardo na ficha do prédio.'}</small></label>
-    <div class="card mt recado"><b>${esc(assunto)}</b><p>${esc(texto)}</p></div><p class="small muted">O e-mail abre pronto. Falta só você tocar em enviar. <button class="link" id="copiarRecado">Copiar o texto</button></p>`,
-    rodape: '<button class="btn esquerda" data-fechar>Agora não</button><button class="btn" id="noGmail">Abrir no Gmail</button><button class="btn pri" id="noEmail">Abrir no e-mail</button>',
-    aoAbrir: () => {
-      const partes = t => encodeURIComponent(t.replace(/\n/g, '\r\n'));
-      $('#copiarRecado').onclick = () => copiar(texto, 'Texto copiado. Agora é só colar.');
-      $('#noGmail').onclick = () => { const para = endereco(); if (!para) return; window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${para}&su=${partes(assunto)}&body=${partes(texto)}`, '_blank', 'noopener'); fecharModal(); };
-      $('#noEmail').onclick = () => { const para = endereco(); if (!para) return; window.open(`mailto:${para}?subject=${partes(assunto)}&body=${partes(texto)}`, '_self'); fecharModal(); };
-    } });
+  janelaEmail({ titulo: 'Mandar para a gerência', assunto: `${e.titulo} · ${c.nome} · ${fmt(e.data)}`, texto: recadoGerencia(e, nome),
+    para: [{ rotulo: 'E-mail da gerência', valor: com.flatMap(x => listaDeEmails(x.email)).join(', '), nota: com.length ? `Está na ficha do prédio${nome ? ', com ' + nome : ''}.` : 'Ainda não tenho. Escreva uma vez e eu guardo na ficha do prédio.',
+      guardar: L => { if (G[0]) G[0].email = L; else (c.setores = c.setores || []).push({ id: uid('x'), cargo: 'Gerente', nome: '', email: L, telefone: '', acesso: 'Interno' }); } }] });
 };

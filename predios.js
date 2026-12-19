@@ -53,8 +53,8 @@ rotas.predios = () => {
   <p class="small muted">${P.length ? `${conta(P.length, 'prédio', 'prédios')}, ${calmos ? `${calmos} sem nada urgente` : 'todos com algo urgente'}. A ordem conta as atividades urgentes e o que já passou da hora: emergência, morador esperando, atividade, vencimento e conta.` : ''}</p>
   <div class="grid g3 predios">${P.map(p => `<article class="card predio ${p.urgente ? 'chama' : ''}">
     <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2>${esc(p.c.nome)}</h2>${botaoCopiar(p.c, 'nome')}</div>
-    ${topoPedidos(p.pedidos)}
     ${dadosDoPredio(p.c)}
+    ${topoPedidos(p.pedidos)}
     <div>${tag(...p.nivel)} <span class="small muted">${conta(p.abertas, 'atividade aberta', 'atividades abertas')}</span></div>
     ${p.urgentes.length ? ativsDoPredio(p.c, 'Urgentes', p.urgentes, 'urgentes') : ''}
     ${ativsDoPredio(p.c, 'Hoje', p.doDia)}

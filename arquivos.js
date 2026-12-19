@@ -104,7 +104,7 @@ const carregarFotos = (raiz = document) => $$('img[data-foto]', raiz).forEach(as
 acoes.verFoto = arg => {
   const [a, k] = doArg(arg), f = a?.[k]; if (!f) return;
   if ($('#modal').classList.contains('show')) return; // dentro de um formulário, a miniatura não troca a janela
-  const x = respostas(a).find(r => r.k === f.item);
+  const x = todasRespostas(a).find(r => r.k === f.item);
   abrirModal({ titulo: `${x ? x.texto : 'Foto'} · ${fmt(f.arquivoEm)}`, largo: true, corpo: `<div class="ck-foto-grande"><img data-foto="${esc(f.arquivoId)}" alt="Foto de ${esc(x?.texto || 'conferência')}"></div>`,
     rodape: `${fotoLivre(a) ? '<button class="btn" id="ckTirar">Tirar foto da lista</button>' : ''}<button class="btn pri" data-fechar>Fechar</button>`,
     aoAbrir: bg => { carregarFotos(bg); if ($('#ckTirar')) $('#ckTirar').onclick = () => confirmar('Tirar esta foto? Ela é apagada e não dá para desfazer.', () => { delete a[k]; apagarArquivo(f.arquivoId); }, 'Tirar'); } });

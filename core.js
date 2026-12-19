@@ -133,6 +133,36 @@ function abrirModal({ titulo, corpo, rodape, largo, aoAbrir }) {
   setTimeout(() => { const f = $('.modal .body input:not([type=checkbox]):not([type=radio]):not([type=color]), .modal .body select, .modal .body textarea', bg) || $('.modal footer .pri, .modal footer .ok', bg); f && f.focus(); }, 30);
 }
 let modalVoltaFoco = null, modalMexido = false;
+
+// ---------- e-mail pronto: abre no Gmail ou no programa de e-mail, com o texto escrito ----------
+// para: [{ rotulo, de ('do jurídico'), valor, nota, guardar(lista) }]. Com mais de um destino, cada um tem a sua caixa de marcar.
+// O endereço que ainda não estava guardado é guardado por guardar(), na primeira vez.
+const listaDeEmails = t => String(t || '').split(/[,;\s]+/).filter(Boolean);
+function janelaEmail({ titulo, para, assunto, texto, rodapeTexto = 'O e-mail abre pronto. Falta só você tocar em enviar.' }) {
+  const varios = para.length > 1;
+  const destinos = () => {
+    const todos = [];
+    for (const [i, d] of para.entries()) {
+      if (varios && !$('#emailMarca' + i).checked) continue;
+      const L = listaDeEmails($('#emailPara' + i).value);
+      if (!L.length || L.some(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { toast(L.length ? `Confere o e-mail${varios ? ' ' + d.de : ''}? Parece que falta um pedaço.` : `Falta o e-mail${varios ? ` ${d.de}. Escreva ou desmarque.` : ' para mandar.'}`); $('#emailPara' + i).focus(); return ''; }
+      if (!d.valor && d.guardar) { d.guardar(L.join(', ')); salvar(); }
+      todos.push(...L);
+    }
+    if (!todos.length) { toast('Marque para quem vai.'); return ''; }
+    return [...new Set(todos)].map(x => encodeURIComponent(x).replace('%40', '@')).join(',');
+  };
+  abrirModal({ titulo, corpo: `${para.map((d, i) => `<div class="f para-email">${varios ? `<label class="chk"><input type="checkbox" id="emailMarca${i}" ${d.marcado === false ? '' : 'checked'}> ${esc(d.rotulo)}</label>` : `<span>${esc(d.rotulo)}</span>`}
+      <input type="text" inputmode="email" autocapitalize="off" id="emailPara${i}" aria-label="${esc(d.rotulo)}" value="${esc(d.valor || '')}"><small class="muted">${esc(d.nota || (d.valor ? '' : 'Ainda não tenho. Escreva uma vez e eu guardo.'))}</small></div>`).join('')}
+    <div class="card mt recado"><b>${esc(assunto)}</b><p>${esc(texto)}</p></div><p class="small muted">${esc(rodapeTexto)} <button class="link" id="copiarRecado">Copiar o texto</button></p>`,
+    rodape: '<button class="btn esquerda" data-fechar>Agora não</button><button class="btn" id="noGmail">Abrir no Gmail</button><button class="btn pri" id="noEmail">Abrir no e-mail</button>',
+    aoAbrir: () => {
+      const partes = t => encodeURIComponent(t.replace(/\n/g, '\r\n'));
+      $('#copiarRecado').onclick = () => copiar(texto, 'Texto copiado. Agora é só colar.');
+      $('#noGmail').onclick = () => { const to = destinos(); if (!to) return; window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${partes(assunto)}&body=${partes(texto)}`, '_blank', 'noopener'); fecharModal(); };
+      $('#noEmail').onclick = () => { const to = destinos(); if (!to) return; window.open(`mailto:${to}?subject=${partes(assunto)}&body=${partes(texto)}`, '_self'); fecharModal(); };
+    } });
+}
 // tocar fora ou apertar Esc não joga fora o que a pessoa já escreveu
 function fecharSeVazio() { if (modalMexido) return toast('Você já começou a escrever aqui. Salve ou feche no X.'); fecharModal(); }
 function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('show')) return; bg.classList.remove('show'); bg.innerHTML = ''; modalVoltaFoco && modalVoltaFoco.focus && document.contains(modalVoltaFoco) && modalVoltaFoco.focus(); }
@@ -254,7 +284,7 @@ const MENU = [
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
   ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['vencimentos', 'calendario', 'Vencimentos', 'Condomínio'], ['resumo', 'balao', 'Resumo do mês', 'Condomínio'], ['conselho', 'conselho', 'Conselho', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'],
+  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['vencimentos', 'calendario', 'Vencimentos', 'Condomínio'], ['resumo', 'balao', 'Resumo do mês', 'Condomínio'], ['conselho', 'conselho', 'Conselho', 'Condomínio'], ['terceiros', 'chaves', 'Terceiros', 'Condomínio'], ['documentos', 'pasta', 'Documentos', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'],
   ['grp', 'Conta'], ['historico', 'historico', 'Histórico', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
 const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };

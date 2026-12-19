@@ -3,55 +3,95 @@
 // ================= ORÇAMENTOS =================
 const ETAPAS_ORC = ['Levantamento', 'Cotação', 'Análise', 'Aprovação do conselho', 'Contratação'];
 const corOrc = s => ({ Aprovado: 'verde', Cancelado: '', 'Em progresso': 'azul' }[s] || 'laranja');
+// Um orçamento pode ter partes (o parquinho: brinquedo, piso, serralheria). Cada parte recebe as próprias propostas
+// (p.parte) e tem a sua aprovada. Sem partes, dá para aprovar mais de uma proposta, se precisar.
+const partesDo = o => o.partes?.length ? o.partes : [''];
+// as propostas de uma parte; com partes, '' junta as que ficaram sem parte
+const daParte = (o, pt) => o.propostas.map((p, i) => ({ ...p, i })).filter(p => !o.partes?.length || (pt ? p.parte === pt : !o.partes.includes(p.parte)));
+const cotacoes = o => Math.min(...partesDo(o).map(pt => daParte(o, pt).filter(p => p.valor > 0).length));
+const valorAprovado = o => o.propostas.filter(p => p.status === 'Aprovada').reduce((s, p) => s + Number(p.valor || 0), 0);
+const orcFechado = o => o.status === 'Cancelado' || (o.status === 'Aprovado' && o.propostas.every(p => ['Aprovada', 'Recusada'].includes(p.status)));
 rotas.orcamentos = () => {
   const L = doCondo(db.orcamentos);
-  return `<div class="row"><div><h1>Orçamentos</h1><p class="sub">Todo orçamento nasce de uma atividade. Mínimo de 3 cotações.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoOrc">+ Cadastrar</button></div>
-  <div class="grid g3 mb numeros"><div class="card"><b style="font-size:22px">${L.filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length}</b><div class="muted">em aberto</div></div><div class="card"><b style="font-size:22px">${L.filter(o => o.status === 'Aprovado').length}</b><div class="muted">aprovados</div></div><div class="card"><b style="font-size:22px">${brl(L.filter(o => o.status === 'Aprovado').reduce((s, o) => s + Math.max(0, ...o.propostas.filter(p => p.status === 'Aprovada').map(p => p.valor)), 0))}</b><div class="muted">valor aprovado</div></div></div>
-  ${tabela([{ t: 'Nº', f: o => '#' + o.num }, { t: 'Título', f: o => `<b>${esc(o.titulo)}</b><div class="small muted">${esc(nomeCondo(o.condoId))}</div>` }, { t: 'Cotações', f: o => { const n = o.propostas.filter(p => p.valor > 0).length; return `<div class="bar" style="width:90px"><i style="width:${Math.min(100, n / 3 * 100)}%"></i></div><span class="small muted">${n}/3</span>`; } }, { t: 'Etapa', f: o => esc(o.etapa || 'Cotação') }, { t: 'Responsável', f: o => esc(nomeUser(o.responsavel)) }, { t: 'Status', f: o => tag(o.status, corOrc(o.status)) + (!['Aprovado', 'Cancelado'].includes(o.status) && diasAte(o.prazo) < 0 ? ' ' + tag('Vencido', 'vermelho') : '') }, { t: 'Prazo', f: o => fmt(o.prazo) }],
-    L, { busca: 'orçamento', attrs: o => `data-go="#/orcamento/${o.id}"` })}`;
+  return `<div class="row"><div><h1>Orçamentos</h1><p class="sub">Todo orçamento nasce de uma atividade e é trabalhado dentro dela. Mínimo de 3 cotações.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoOrc">+ Cadastrar</button></div>
+  <div class="grid g3 mb numeros"><div class="card"><b style="font-size:22px">${L.filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length}</b><div class="muted">em aberto</div></div><div class="card"><b style="font-size:22px">${L.filter(o => o.status === 'Aprovado').length}</b><div class="muted">aprovados</div></div><div class="card"><b style="font-size:22px">${brl(L.filter(o => o.status === 'Aprovado').reduce((s, o) => s + valorAprovado(o), 0))}</b><div class="muted">valor aprovado</div></div></div>
+  ${tabela([{ t: 'Nº', f: o => '#' + o.num }, { t: 'Título', f: o => `<b>${esc(o.titulo)}</b><div class="small muted">${[esc(nomeCondo(o.condoId)), o.partes?.length && conta(o.partes.length, 'parte', 'partes')].filter(Boolean).join(' · ')}</div>` },
+    { t: 'Atividade', f: o => { const a = ativ(o.atividadeId); return a ? `#${a.num}<div class="small muted">${esc(a.assunto)}</div>` : '—'; } },
+    { t: 'Cotações', f: o => { const n = cotacoes(o); return `<div class="bar" style="width:90px"><i style="width:${Math.min(100, n / 3 * 100)}%"></i></div><span class="small muted">${n}/3${o.partes?.length ? ' por parte' : ''}</span>`; } }, { t: 'Etapa', f: o => esc(o.etapa || 'Cotação') }, { t: 'Responsável', f: o => esc(nomeUser(o.responsavel)) }, { t: 'Status', f: o => tag(o.status, corOrc(o.status)) + (!['Aprovado', 'Cancelado'].includes(o.status) && diasAte(o.prazo) < 0 ? ' ' + tag('Vencido', 'vermelho') : '') }, { t: 'Prazo', f: o => fmt(o.prazo) }],
+    L, { busca: 'orçamento', attrs: o => `data-go="${o.atividadeId && ativ(o.atividadeId) ? `#/atividade/${o.atividadeId}` : `#/orcamento/${o.id}`}"` })}`;
 };
 function criarOrcamento(a, titulo) {
   const o = { id: uid('o'), num: Math.max(300, ...db.orcamentos.map(x => x.num)) + 1, condoId: a.condoId, atividadeId: a.id, titulo: titulo || a.assunto, status: 'Pendente', etapa: 'Levantamento', prazo: somaDias(hojeIso(), 7), responsavel: db.ui.userId,
     propostas: a.fornecedorId ? [{ fornecedorId: a.fornecedorId, valor: 0, status: 'Pendente' }] : [] };
   db.orcamentos.unshift(o); return o;
 }
-acoes.novoOrcDeAtiv = id => { const o = criarOrcamento(ativ(id)); salvar(); location.hash = '#/orcamento/' + o.id; };
+acoes.novoOrcDeAtiv = id => { const o = criarOrcamento(ativ(id)); salvar(); render(); toast(`Orçamento #${o.num} criado. Ele fica aqui na atividade.`); };
 acoes.novoOrc = () => formulario({ titulo: 'Novo orçamento', campos: [{ k: 'atividadeId', rotulo: 'Atividade de origem', tipo: 'select', obrig: true, opcoes: () => doCondo(db.atividades).filter(aberta).map(a => ({ v: a.id, t: `#${a.num} ${a.assunto} · ${nomeCondo(a.condoId)}` })) }, { k: 'titulo', rotulo: 'Título (vazio = assunto da atividade)' }],
   aoSalvar: d => { const o = criarOrcamento(ativ(d.atividadeId), d.titulo); setTimeout(() => location.hash = '#/orcamento/' + o.id); } });
 rotas.orcamento = id => {
   const o = db.orcamentos.find(x => x.id === id); if (!o) return '<p>Orçamento não encontrado.</p>';
-  const a = ativ(o.atividadeId); const cot = o.propostas.filter(p => p.valor > 0).length; const fechado = ['Aprovado', 'Cancelado'].includes(o.status);
-  const props = o.propostas.map((p, i) => ({ ...p, i })).sort((x, y) => (x.valor || 1e12) - (y.valor || 1e12));
+  const fechado = orcFechado(o);
   return `<div class="row"><button class="btn sm" data-go="#/orcamentos">← Orçamentos</button><span class="spacer"></span>${!fechado ? `<button class="btn sm" data-act="editarOrc" data-arg="${o.id}">Editar</button>${menuMais([botaoHistorico('orcamentos', o.id), `<button data-act="cancelarOrc" data-arg="${o.id}">Cancelar orçamento</button>`], 'sm')}` : `<button class="btn sm" data-act="historicoDe" data-arg="orcamentos|${o.id}">Histórico</button>`}</div>
   <div class="mt"><div class="etiqueta">Orçamento #${o.num} · ${esc(nomeCondo(o.condoId))}</div><h1>${esc(o.titulo)}</h1><div class="row">${tag(o.status, corOrc(o.status))}${!fechado && diasAte(o.prazo) < 0 ? tag('Vencido', 'vermelho') : ''}</div></div>
-  <div class="card mt row"><div style="flex:1">Etapa: <b>${esc(o.etapa || 'Cotação')}</b> · Responsável: <b>${esc(nomeUser(o.responsavel))}</b> · Prazo: ${fmt(o.prazo)}${a ? ` · Atividade: <a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a>` : ''}</div>
-    <div class="cotacoes"><div class="small muted">${cot}/3 cotações</div><div class="bar"><i style="width:${Math.min(100, cot / 3 * 100)}%"></i></div></div></div>
-  ${!fechado ? `<div class="row mt"><select id="addForn" aria-label="Adicionar fornecedor" style="max-width:340px"><option value="">+ Adicionar fornecedor…</option>${db.fornecedores.filter(f => !o.propostas.some(p => p.fornecedorId === f.id)).map(f => `<option value="${f.id}">${esc(f.nome)} · ${esc(f.servicos)}</option>`).join('')}</select><button class="btn" data-act="addFornOrc" data-arg="${o.id}">Adicionar</button><span class="spacer"></span>
-    <button class="btn ia" data-act="solicitarTodos" data-arg="${o.id}">Enviar solicitação aos fornecedores</button>${cot ? `<button class="btn" data-act="insightsOrc" data-arg="${o.id}">O que a Sindi viu</button><button class="btn" data-act="mandarOrcamento" data-arg="${o.id}">${consulta('o_' + o.id) ? 'Perguntar de novo ao conselho' : 'Pedir a opinião do conselho'}</button>` : ''}</div>` : ''}
-  ${cartaoConselho(o)}
-  <h3 class="mt">Propostas (do menor para o maior valor)</h3>
-  <div class="grid g3">${props.map(p => `<div class="card"><div class="row"><b style="flex:1">${esc(nomeForn(p.fornecedorId))}</b>${tag(p.status, p.status === 'Aprovada' ? 'verde' : p.status === 'Recusada' ? '' : 'laranja')}</div>
-    <div style="font-size:22px;font-weight:700;margin:10px 0">${p.valor ? brl(p.valor) : '—'}</div>${p.obs ? `<p class="small">${esc(p.obs)}</p>` : ''}
-    ${!fechado ? `<div class="row"><button class="btn sm" data-act="solicitarUm" data-arg="${o.id}|${p.i}">Solicitar</button><button class="btn sm" data-act="preencherProp" data-arg="${o.id}|${p.i}">Preencher</button>${p.valor ? `<button class="btn sm ok" data-act="aprovarProp" data-arg="${o.id}|${p.i}">Aprovar</button>` : ''}<button class="btn sm danger" data-act="removerProp" data-arg="${o.id}|${p.i}" aria-label="Tirar ${esc(nomeForn(p.fornecedorId))}">×</button></div>` : ''}</div>`).join('') || '<div class="card empty">Adicione fornecedores para pedir cotações.</div>'}</div>`;
+  ${corpoOrcamento(o)}`;
 };
+// dentro da atividade: o mesmo orçamento, num cartão
+function cartaoOrcamento(o) {
+  return `<div class="card mt orc-na-ativ"><div class="row"><h3 style="flex:1;margin:0">Orçamento #${o.num} · ${esc(o.titulo)}</h3>${tag(o.status, corOrc(o.status))}${!orcFechado(o) ? `<button class="btn sm" data-act="editarOrc" data-arg="${o.id}">Editar</button>` : ''}<button class="btn sm" data-go="#/orcamento/${o.id}">Abrir</button></div>${corpoOrcamento(o, true)}</div>`;
+}
+function corpoOrcamento(o, naAtividade) {
+  const a = ativ(o.atividadeId), cot = cotacoes(o), fechado = orcFechado(o), P = o.partes || [], F = db.fornecedores.filter(f => P.length || !o.propostas.some(p => p.fornecedorId === f.id));
+  const cartao = p => `<div class="card"><div class="row"><b style="flex:1">${esc(nomeForn(p.fornecedorId))}</b>${tag(p.status, p.status === 'Aprovada' ? 'verde' : p.status === 'Recusada' ? '' : 'laranja')}</div>
+    <div style="font-size:22px;font-weight:700;margin:10px 0">${p.valor ? brl(p.valor) : '—'}</div>${p.obs ? `<p class="small">${esc(p.obs)}</p>` : ''}
+    ${!fechado && !['Aprovada', 'Recusada'].includes(p.status) ? `<div class="row"><button class="btn sm" data-act="solicitarUm" data-arg="${o.id}|${p.i}">Solicitar</button><button class="btn sm" data-act="preencherProp" data-arg="${o.id}|${p.i}">Preencher</button>${p.valor ? `<button class="btn sm ok" data-act="aprovarProp" data-arg="${o.id}|${p.i}">Aprovar</button>` : ''}<button class="btn sm danger" data-act="removerProp" data-arg="${o.id}|${p.i}" aria-label="Tirar ${esc(nomeForn(p.fornecedorId))}">×</button></div>` : ''}</div>`;
+  const grupo = pt => { const L = daParte(o, pt).sort((x, y) => (x.valor || 1e12) - (y.valor || 1e12)), n = L.filter(p => p.valor > 0).length;
+    if (P.length && !pt && !L.length) return '';
+    return `<h3 class="mt">${P.length ? `${pt ? esc(pt) : 'Sem parte'} <span class="small muted">· ${n}/3 cotações${L.some(p => p.status === 'Aprovada') ? ' · aprovada' : ''}</span>` : 'Propostas (do menor para o maior valor)'}</h3>
+      <div class="grid ${naAtividade ? 'g2' : 'g3'}">${L.map(cartao).join('') || `<div class="card empty">${P.length ? 'Nenhum fornecedor nesta parte ainda.' : 'Adicione fornecedores para pedir cotações.'}</div>`}</div>`; };
+  return `<div class="${naAtividade ? 'mt small' : 'card mt row'}"><div style="flex:1">Etapa: <b>${esc(o.etapa || 'Cotação')}</b> · Responsável: <b>${esc(nomeUser(o.responsavel))}</b> · Prazo: ${fmt(o.prazo)}${a && !naAtividade ? ` · Atividade: <a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a>` : ''}${valorAprovado(o) ? ` · Aprovado: <b>${brl(valorAprovado(o))}</b>` : ''}</div>
+    <div class="cotacoes"><div class="small muted">${cot}/3 cotações${P.length ? ' por parte' : ''}</div><div class="bar"><i style="width:${Math.min(100, cot / 3 * 100)}%"></i></div></div></div>
+  ${!fechado ? `<div class="row mt"><select id="addForn_${o.id}" aria-label="Adicionar fornecedor" style="max-width:340px"><option value="">+ Adicionar fornecedor…</option>${F.map(f => `<option value="${f.id}">${esc(f.nome)} · ${esc(f.servicos)}</option>`).join('')}</select>${P.length ? `<select id="addParte_${o.id}" aria-label="Parte" style="width:auto"><option value="">Em qual parte?</option>${P.map(pt => `<option>${esc(pt)}</option>`).join('')}</select>` : ''}<button class="btn" data-act="addFornOrc" data-arg="${o.id}">Adicionar</button><span class="spacer"></span>
+    <button class="btn ia" data-act="solicitarTodos" data-arg="${o.id}">Enviar solicitação aos fornecedores</button>${o.propostas.some(p => p.valor > 0) ? `<button class="btn" data-act="insightsOrc" data-arg="${o.id}">O que a Sindi viu</button><button class="btn" data-act="mandarOrcamento" data-arg="${o.id}">${consulta('o_' + o.id) ? 'Perguntar de novo ao conselho' : 'Pedir a opinião do conselho'}</button>` : ''}</div>` : ''}
+  ${cartaoConselho(o)}
+  ${[...P, ''].filter((pt, i, X) => P.length || i === X.length - 1).map(grupo).join('')}`;
+}
 const orc = id => db.orcamentos.find(x => x.id === id);
-acoes.addFornOrc = id => { const v = $('#addForn').value; if (!v) return; orc(id).propostas.push({ fornecedorId: v, valor: 0, status: 'Pendente' }); salvar(); render(); };
+acoes.addFornOrc = id => {
+  const o = orc(id), v = $('#addForn_' + id).value, parte = o.partes?.length ? $('#addParte_' + id).value : ''; if (!v) return toast('Escolha o fornecedor.');
+  if (o.partes?.length && !parte) return toast('Escolha em qual parte ele entra.');
+  if (o.propostas.some(p => p.fornecedorId === v && (p.parte || '') === parte)) return toast(`${nomeForn(v)} já está ${parte ? 'nesta parte' : 'no orçamento'}.`);
+  o.propostas.push({ fornecedorId: v, valor: 0, status: 'Pendente', ...(parte ? { parte } : {}) }); salvar(); render();
+};
 function solicitar(o, p) { p.status = 'Solicitada'; if (o.status === 'Pendente') o.status = 'Em progresso'; disparar('Orçamento solicitado', { resumo: `${nomeForn(p.fornecedorId)}: orçamento "${o.titulo}" no ${nomeCondo(o.condoId)}, envio até ${fmt(o.prazo)}`, condoId: o.condoId }); }
 acoes.solicitarTodos = id => { const o = orc(id); const L = o.propostas.filter(p => p.status === 'Pendente'); if (!L.length) return toast('Todos já foram solicitados.'); L.forEach(p => solicitar(o, p)); salvar(); render(); toast(`Solicitação enviada a ${L.length} fornecedor(es)`); };
 acoes.solicitarUm = arg => { const [id, i] = arg.split('|'); const o = orc(id); solicitar(o, o.propostas[i]); salvar(); render(); };
 acoes.removerProp = arg => { const [id, i] = arg.split('|'); orc(id).propostas.splice(Number(i), 1); salvar(); render(); };
 acoes.preencherProp = arg => { const [id, i] = arg.split('|'); const o = orc(id); const p = o.propostas[i]; formulario({ titulo: 'Proposta de ' + nomeForn(p.fornecedorId), campos: [{ k: 'valor', rotulo: 'Valor (R$)', tipo: 'number', obrig: true }, { k: 'obs', rotulo: 'Observações', tipo: 'textarea' }], valores: p,
   aoSalvar: d => { Object.assign(p, d, { status: 'Recebida' }); if (o.status === 'Pendente') o.status = 'Em progresso'; } }); };
-acoes.aprovarProp = arg => { const [id, i] = arg.split('|'); const o = orc(id); const p = o.propostas[i];
-  confirmar(`Aprovar a proposta de ${nomeForn(p.fornecedorId)} por ${brl(p.valor)}?${avisoDoConselho(o, p)} As outras serão recusadas e um pagamento pendente será criado.`, () => {
-    const conselho = aprovadaPeloConselho(o, p);
-    o.propostas.forEach(x => x.status = x === p ? 'Aprovada' : 'Recusada'); o.status = 'Aprovado'; o.etapa = 'Contratação';
-    encerrarConsulta(consulta('o_' + o.id), `Aprovada a proposta de ${nomeForn(p.fornecedorId)}, ${brl(p.valor)}`);
-    db.pagamentos.unshift({ id: uid('p'), condoId: o.condoId, titulo: o.titulo, categoria: 'Orçamento aprovado', tipo: 'Boleto', valor: p.valor, vencimento: somaDias(hojeIso(), 30), fornecedorId: p.fornecedorId, status: 'Pendente', nf: '', registradoPor: db.ui.userId, orcamentoId: o.id, ...(conselho ? { conselhoAprovou: p.valor } : {}) });
-    const a = ativ(o.atividadeId); if (a) { a.fornecedorId = p.fornecedorId; a.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: `Orçamento #${o.num} aprovado: ${nomeForn(p.fornecedorId)}, ${brl(p.valor)}.`, publico: false }); }
-    disparar('Orçamento aprovado', { resumo: `${nomeForn(p.fornecedorId)}: orçamento "${o.titulo}" aprovado (${brl(p.valor)})`, condoId: o.condoId });
-  }, 'Aprovar'); };
-acoes.editarOrc = id => { const o = orc(id); formulario({ titulo: 'Editar orçamento #' + o.num, campos: [{ k: 'titulo', rotulo: 'Título', obrig: true }, { k: 'etapa', rotulo: 'Etapa', tipo: 'select', opcoes: ETAPAS_ORC, semVazio: true }, { k: 'responsavel', rotulo: 'Responsável', tipo: 'select', opcoes: optUsers, semVazio: true }, { k: 'prazo', rotulo: 'Prazo', tipo: 'date' }], valores: { ...o, etapa: o.etapa || 'Cotação' }, aoSalvar: d => Object.assign(o, d) }); };
+acoes.aprovarProp = arg => {
+  const [id, i] = arg.split('|'), o = orc(id), p = o.propostas[i], pt = o.partes?.includes(p.parte) ? p.parte : '';
+  const outras = daParte(o, pt).filter(x => x.i !== Number(i) && !['Aprovada', 'Recusada'].includes(x.status));
+  abrirModal({ titulo: 'Aprovar a proposta', corpo: `<p>Aprovar a proposta de <b>${esc(nomeForn(p.fornecedorId))}</b> por <b>${brl(p.valor)}</b>${pt ? ` para ${esc(pt)}` : ''}?${esc(avisoDoConselho(o, p))} Um pagamento pendente será criado.</p>
+    ${outras.length ? `<label class="chk"><input type="checkbox" id="recusarOutras" checked> Recusar as outras propostas${pt ? ' desta parte' : ''}</label><p class="small muted">Deixe sem marcar para aprovar mais de uma${pt ? ' nesta parte' : ''}.</p>` : ''}`,
+    rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn ok" id="btnAprovar">Aprovar</button>',
+    aoAbrir: () => { $('#btnAprovar').onclick = () => { aprovarProposta(o, p, pt, $('#recusarOutras')?.checked ? outras : []); salvar(); fecharModal(); render(); toast(o.status === 'Aprovado' ? 'Aprovado. O pagamento pendente está criado.' : `Aprovada${pt ? ` a parte ${pt}` : ''}. O pagamento pendente está criado.`); }; } });
+};
+function aprovarProposta(o, p, pt, recusar) {
+  const conselho = aprovadaPeloConselho(o, p), nome = nomeForn(p.fornecedorId), de = `${nome}, ${brl(p.valor)}${pt ? ` (${pt})` : ''}`;
+  p.status = 'Aprovada'; for (const x of recusar) o.propostas[x.i].status = 'Recusada';
+  // aprovado quando toda parte tem a sua proposta aprovada
+  if (partesDo(o).every(x => daParte(o, x).some(y => y.status === 'Aprovada'))) {
+    const A = o.propostas.filter(x => x.status === 'Aprovada');
+    o.status = 'Aprovado'; o.etapa = 'Contratação';
+    encerrarConsulta(consulta('o_' + o.id), A.length === 1 ? `Aprovada a proposta de ${nome}, ${brl(p.valor)}` : `Aprovadas ${A.length} propostas, ${brl(valorAprovado(o))}`);
+  } else if (o.status === 'Pendente') o.status = 'Em progresso';
+  db.pagamentos.unshift({ id: uid('p'), condoId: o.condoId, titulo: o.titulo + (pt ? ' · ' + pt : ''), categoria: 'Orçamento aprovado', tipo: 'Boleto', valor: p.valor, vencimento: somaDias(hojeIso(), 30), fornecedorId: p.fornecedorId, status: 'Pendente', nf: '', registradoPor: db.ui.userId, orcamentoId: o.id, ...(conselho ? { conselhoAprovou: p.valor } : {}) });
+  const a = ativ(o.atividadeId); if (a) { a.fornecedorId = p.fornecedorId; a.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: `Orçamento #${o.num} aprovado: ${de}.`, publico: false }); }
+  disparar('Orçamento aprovado', { resumo: `${nome}: orçamento "${o.titulo}"${pt ? `, parte ${pt},` : ''} aprovado (${brl(p.valor)})`, condoId: o.condoId });
+}
+acoes.editarOrc = id => { const o = orc(id); formulario({ titulo: 'Editar orçamento #' + o.num, campos: [{ k: 'titulo', rotulo: 'Título', obrig: true }, { k: 'etapa', rotulo: 'Etapa', tipo: 'select', opcoes: ETAPAS_ORC, semVazio: true }, { k: 'responsavel', rotulo: 'Responsável', tipo: 'select', opcoes: optUsers, semVazio: true }, { k: 'prazo', rotulo: 'Prazo', tipo: 'date' },
+    { k: 'partes', rotulo: 'Partes (opcional)', dica: 'Ex.: brinquedo, piso, serralheria', nota: 'Separe por vírgula. Cada parte recebe as próprias propostas, e você aprova uma em cada.' }], valores: { ...o, etapa: o.etapa || 'Cotação', partes: (o.partes || []).join(', ') },
+  aoSalvar: d => { const partes = [...new Set(String(d.partes || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean))]; Object.assign(o, d, { partes }); if (!partes.length) delete o.partes; } }); };
 acoes.cancelarOrc = id => confirmar('Cancelar este orçamento?', () => { orc(id).status = 'Cancelado'; encerrarConsulta(consulta('o_' + id), 'Orçamento cancelado'); }, 'Cancelar orçamento');
 acoes.insightsOrc = id => { const o = orc(id); const v = o.propostas.filter(p => p.valor > 0).sort((a, b) => a.valor - b.valor); const media = v.reduce((s, p) => s + p.valor, 0) / v.length; const menor = v[0];
   abrirModal({ titulo: 'O que a Sindi viu no orçamento', corpo: `<ul><li>Menor proposta: <b>${esc(nomeForn(menor.fornecedorId))}</b>, ${brl(menor.valor)} (${media ? Math.round((1 - menor.valor / media) * 100) : 0}% abaixo da média de ${brl(media)}).</li>
@@ -289,16 +329,17 @@ rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e
     <div class="card"><h3>${ic('agenda', 30)} Agenda do síndico</h3><p>Reunião de conselho, assembleia, café e vistoria de todos os prédios no mesmo calendário. Toque num dia para marcar. Depois, mande para a gerência: o e-mail abre pronto.</p></div>
     <div class="card"><h3>${ic('calendario', 30)} Vencimentos</h3><p>AVCB, seguro, mandato, contratos e manutenções na mesma lista, com o comprovante junto. Eu aviso antes de vencer.</p></div>
     <div class="card"><h3>${ic('nuvem', 30)} Resumo do mês</h3><p>Uma página por prédio com o que foi feito, o que está aberto, o que foi pago e o que vence. Dá para imprimir, salvar em PDF ou copiar em texto.</p></div>
-    <div class="card"><h3>${ic('visita', 30)} Visitas</h3><p>Ao chegar no prédio, toque em “Cheguei”. Eu mostro o que vale olhar, você fotografa e anota, e o relatório sai pronto, com a hora de cada coisa.</p></div>
+    <div class="card"><h3>${ic('visita', 30)} Visitas</h3><p>Ao chegar no prédio, toque em “Cheguei”. Eu mostro o que vale olhar, você puxa um checklist se quiser, fotografa e anota, e o relatório sai pronto, com a hora de cada coisa. Desmarque “No relatório” na parte que não deve ir aos moradores.</p></div>
     <div class="card"><h3>${ic('conselho', 30)} Conselho</h3><p>Cada conselheiro recebe um link só dele. Você manda o resumo do mês ou pede a opinião sobre um orçamento, e a resposta aparece aqui. O subsíndico também acompanha os checklists do prédio.</p></div>
     <div class="card"><h3>${ic('historico', 30)} Histórico</h3><p>Quem mudou o quê, quando, e como era antes. Vale para tudo, e ninguém edita nem apaga. Em cada registro, procure por Histórico.</p></div>
     <div class="card"><h3>${ic('carteira', 30)} Segunda aprovação</h3><p>Conta de valor alto só é paga com o ok de outra pessoa da equipe ou do conselho. O valor você escolhe em Pagamentos, em Mais.</p></div>
-    <div class="card"><h3>${ic('lupa', 30)} Checklists</h3><p>Monte a lista do que conferir em cada lugar, escolha os dias e eu ponho na agenda. O que não estiver conforme vira atividade, ligada àquele dia e às fotos.</p></div>
+    <div class="card"><h3>${ic('lupa', 30)} Checklists</h3><p>Monte a lista do que conferir em cada lugar, em grupos, com a foto de como cada item é. Escolha os dias e eu ponho na agenda. No salão de festas, marque o check-in e o checkout e colha o termo da chave assinado. O que não estiver conforme vira atividade, ligada àquele dia e às fotos.</p></div>
+    <div class="card"><h3>${ic('chaves', 30)} Terceiros</h3><p>Dê à portaria um link só do prédio dela. Por ele, ela faz o check-in e o checkout do salão e colhe as assinaturas do termo da chave, sem ver mais nada.</p><button class="link" data-go="#/terceiros">Abrir Terceiros</button></div>
     <div class="card"><h3>${ic('interfone', 30)} WhatsApp</h3><p>Em Conversas, toque em Mais e em “Simular mensagem de morador” para ver a triagem e a Sindi respondendo pela base de conhecimento. Emergências avisam o grupo da empresa.</p></div>
     <div class="card"><h3>${ic('regador', 30)} Mensagens automáticas</h3><p>Ligue os gatilhos e eles registram a mensagem que sairia pelo WhatsApp quando algo acontece (atividade criada, finalizada, orçamento aprovado…).</p></div>
-    <div class="card"><h3>${ic('orcamento', 30)} Orçamentos → Pagamentos</h3><p>Todo orçamento nasce de uma atividade. Ao aprovar uma proposta, o pagamento pendente é criado sozinho.</p></div>
+    <div class="card"><h3>${ic('orcamento', 30)} Orçamentos → Pagamentos</h3><p>Todo orçamento nasce de uma atividade e fica dentro dela. Em Editar, divida em partes, como brinquedo, piso e serralheria, e aprove uma proposta em cada. Ao aprovar, o pagamento pendente é criado sozinho.</p></div>
     <div class="card"><h3>${ic('caixa', 30)} Inventário</h3><p>Seis passos: locais, itens, sugestões da Sindi, distribuição, manutenções obrigatórias (que viram atividades recorrentes) e etiquetas.</p></div>
-    <div class="card"><h3>${ic('correio', 30)} Notificações</h3><p>A notificação sai com a regra do regimento, as fotos e o prazo para corrigir. Eu mostro como as outras unidades foram tratadas, para ser igual para todos.</p></div>
+    <div class="card"><h3>${ic('correio', 30)} Notificações</h3><p>A notificação sai com a regra do regimento, as fotos e o prazo para corrigir. Em Regras de notificação, eu leio o regimento de cada prédio e anoto os prazos, as etapas e o que não pode. Depois, mande por e-mail à administradora, ao jurídico e à equipe.</p></div>
     <div class="card"><h3>${ic('lupa', 30)} Busca rápida</h3><p>Aperte <kbd>⌘K</kbd> ou <kbd>/</kbd> em qualquer tela para achar atividade, conversa, fornecedor ou documento. Se não achar, a Sindi responde.</p><button class="link" data-act="atalhos">Ver todos os atalhos</button></div>
     <div class="card"><h3>${ic('sol', 30)} Primeira vez aqui?</h3><p>Reveja as boas-vindas: em um minuto a Sindi mostra por onde começar o dia.</p><button class="link" data-act="boasVindas">Rever as boas-vindas</button></div>
   </div>

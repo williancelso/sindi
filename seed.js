@@ -87,7 +87,7 @@ function criarDadosIniciais() {
   const documentos = [
     { id: 'd1', condoId: 'c2', tipo: 'Contrato', titulo: 'Contrato de manutenção de elevadores', fornecedorId: 'f1', vigencia: d(40), valor: 2300, renovacao: 'Automática', moradores: false, assistente: true },
     { id: 'd2', condoId: 'c1', tipo: 'Apólice de seguro', titulo: 'Seguro predial 2026', fornecedorId: '', vigencia: d(25), valor: 9800, renovacao: 'Manual', moradores: true, assistente: true },
-    { id: 'd3', condoId: 'c1', tipo: 'Regimento interno', titulo: 'Regimento interno', fornecedorId: '', vigencia: '', valor: 0, renovacao: '', moradores: true, assistente: true, texto: 'Piscina: das 8h às 22h. Silêncio: das 22h às 8h. Mudanças: dias úteis das 8h às 18h, com agendamento.' },
+    { id: 'd3', condoId: 'c1', tipo: 'Regimento interno', titulo: 'Regimento interno', fornecedorId: '', vigencia: '', valor: 0, renovacao: '', moradores: true, assistente: true, texto: 'Piscina: das 8h às 22h. Silêncio: das 22h às 8h. Mudanças: dias úteis das 8h às 18h, com agendamento.\nArt. 10. É proibido fazer barulho que perturbe os vizinhos entre 22h e 8h.\nArt. 11. É proibido deixar animais soltos nas áreas comuns; nelas, o animal anda sempre com guia.\nArt. 12. Não é permitido estacionar fora da vaga demarcada da unidade.\nArt. 13. É vedado deixar lixo fora do horário e do local de coleta.\nArt. 20. A infração gera advertência por escrito. Na reincidência dentro de 12 meses, multa de uma taxa condominial.\nArt. 21. O morador pode apresentar defesa em até 10 dias úteis, julgada pelo conselho.\nArt. 22. O morador deve regularizar a situação em até 5 dias úteis.' },
     { id: 'd4', condoId: 'c3', tipo: 'AVCB', titulo: 'AVCB - Auto de Vistoria do Corpo de Bombeiros', fornecedorId: '', vigencia: d(300), valor: 0, renovacao: 'Manual', moradores: false, assistente: false },
   ];
   const inventario = {
@@ -162,7 +162,7 @@ function criarDadosIniciais() {
     },
     series: {}, historicoSindi: [],
     condominios, usuarios, fornecedores, atividades, checklists, orcamentos, pagamentos, documentos, inventario,
-    notificacoes, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], eventos: [], conselheiros: [], consultas: [],
+    notificacoes, conversas, baseIA, paraRevisar: [], triagem, gatilhos: gatilhoModelos, envios: [], lixeira: [], resumos: [], visitas: [], eventos: [], conselheiros: [], consultas: [], terceiros: [],
     config: {
       iaLigada: true, iaSoCadastrados: false, avisoEmergencia: true, horarioAtivo: true, horario: '08:00–18:00, seg a sex',
       foraHorario: 'Oi! Nossa equipe atende de segunda a sexta, das 8h às 18h. Sua mensagem foi registrada e respondemos assim que possível.',

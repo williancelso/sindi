@@ -5,6 +5,9 @@
 // aparece também em Atividades, no calendário e nos atrasos. Existe uma por vez: ao finalizar, nasce a próxima.
 // As respostas ficam em campos próprios da atividade, um por item (ck_<item>) e um por foto (foto_<arquivo>),
 // para duas pessoas conferirem ao mesmo tempo sem uma apagar a marcação da outra (nuvem.js junta por campo).
+// Lugar de festa confere duas vezes: na entrada (check-in, ck_) e na saída (checkout, co_). Com o termo,
+// a entrega e a devolução da chave ficam em termo_entrega e termo_devolucao, com as assinaturas.
+// Cada item pode ter um grupo (Móveis, Eletros...) e uma foto de como ele é, para quem confere tirar a dúvida.
 const REPETE = ['Não se repete', 'Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Trimestral', 'Semestral', 'Anual', 'Personalizada']; // Personalizada: a pessoa escolhe os dias da semana
 const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const checklist = id => db.checklists.find(c => c.id === id);
@@ -42,14 +45,15 @@ function quandoRepete(ck) {
 
 // ---------- ocorrências ----------
 const ocorrencias = ck => db.atividades.filter(a => a.checklistId === ck.id);
-const comecou = a => Object.keys(a).some(k => /^(ck|foto)_/.test(k));
+const comecou = a => Object.keys(a).some(k => /^(ck|co|foto|termo)_/.test(k));
 const ultimaAberta = ck => ocorrencias(ck).filter(aberta).sort((a, b) => a.prazo < b.prazo ? 1 : -1)[0];
 const itensCopia = ck => ck.itens.map(i => ({ ...i }));
+const jeitoDe = ck => ({ etapas: !!ck.etapas, termo: !!ck.termo });
 function criarOcorrencia(ck, data, condoId = ck.condoId) {
   const fixo = `${ck.id}-${data}`; // o mesmo dia tem sempre o mesmo id: duas pessoas finalizando juntas não criam duas
   const livre = ck.condoId && !ativ(fixo) && !db.lixeira.some(l => l.item.id === fixo);
   return criarAtividade({ id: livre ? fixo : uid('a'), checklistId: ck.id, condoId, tipo: 'Vistoria', categoria: ck.categoria || 'Áreas comuns', assunto: ck.nome, prioridade: 'Normal', origem: 'Interno', solicitante: 'Equipe',
-    responsavel: ck.responsavel || db.ui.userId, abertura: data, prazo: data, descricao: '', checklist: itensCopia(ck) });
+    responsavel: ck.responsavel || db.ui.userId, abertura: data, prazo: data, descricao: '', checklist: itensCopia(ck), ...jeitoDe(ck) });
 }
 // o próximo dia livre do checklist; dia já feito ou tirado da agenda não volta
 function diaLivre(ck, depoisDe, menos) {
@@ -80,15 +84,30 @@ function acertarAberta(ck) {
     if (serve) Object.assign(a, { assunto: ck.nome, categoria: ck.categoria || a.categoria, responsavel: ck.responsavel || a.responsavel, checklist: itensCopia(ck) });
     else db.atividades = db.atividades.filter(x => x !== a);
   }
+  // a que já começou ganha o jeito novo de conferir e a foto de referência, sem perder as marcações
+  for (const a of ocorrencias(ck).filter(aberta)) {
+    Object.assign(a, jeitoDe(ck));
+    (a.checklist || []).forEach(c => { const m = ck.itens.find(i => i.id === c.id); if (m) { if (m.foto) c.foto = m.foto; else delete c.foto; c.grupo = m.grupo || ''; } });
+  }
   proximaOcorrencia(ck);
 }
 
 // ---------- respostas ----------
-const chaveItem = (c, i) => 'ck_' + (c.id ?? 'n' + i); // itens de antes não tinham id: vale a posição
-const respostas = a => (a.checklist || []).map((c, i) => ({ ...c, k: chaveItem(c, i), ...(a[chaveItem(c, i)] || { sit: c.ok ? 'Conforme' : '' }) }));
-const naoConformes = a => respostas(a).filter(x => x.sit === 'Não conforme');
+const chaveItem = (c, i, fase = 'ck') => fase + '_' + (c.id ?? 'n' + i); // itens de antes não tinham id: vale a posição
+const FASES = { ck: 'Check-in', co: 'Checkout' };
+const fasesDe = a => a.etapas ? ['ck', 'co'] : ['ck'];
+const respostas = (a, fase = 'ck') => (a.checklist || []).map((c, i) => ({ ...c, k: chaveItem(c, i, fase), fase, ...(a[chaveItem(c, i, fase)] || { sit: fase === 'ck' && c.ok ? 'Conforme' : '' }) }));
+const todasRespostas = a => fasesDe(a).flatMap(f => respostas(a, f));
+const naoConformes = a => todasRespostas(a).filter(x => x.sit === 'Não conforme');
+// o nome do item com a fase, quando a conferência tem entrada e saída
+const nomeConferido = (a, x) => a.etapas ? `${x.texto}, no ${FASES[x.fase].toLowerCase()}` : x.texto;
+// os itens na ordem, cada grupo junto, com o título antes do primeiro
+function emGrupos(L, linha, envolve = s => s) {
+  const ordem = [...new Set(L.map(x => x.grupo || ''))];
+  return ordem.map(g => `${g ? `<h4 class="ck-grupo">${esc(g)}</h4>` : ''}${envolve(L.filter(x => (x.grupo || '') === g).map(linha).join(''))}`).join('');
+}
 function resultado(a) {
-  const r = respostas(a), ruins = naoConformes(a).length, feitos = r.filter(x => x.sit).length;
+  const r = todasRespostas(a), ruins = naoConformes(a).length, feitos = r.filter(x => x.sit).length;
   if (a.status !== 'Resolvido') return feitos ? tag(`${feitos} de ${r.length}`, 'azul') : '—';
   return ruins ? tag(`${ruins} não conforme${ruins > 1 ? 's' : ''}`, 'laranja') : tag('Tudo conforme', 'verde');
 }
@@ -128,8 +147,11 @@ rotas.checklist = id => {
     .filter(l => (fck.status === 'Todas' || (fck.status === 'Próximas' ? l.st !== 'Concluída' : l.st === { Pendentes: 'Pendente', Agendadas: 'Agendada', Concluídas: 'Concluída' }[fck.status])) && (!fck.de || l.dia >= fck.de) && (!fck.ate || l.dia <= fck.ate))
     .sort((x, y) => (x.dia < y.dia ? -1 : x.dia > y.dia ? 1 : 0) * (fck.status === 'Concluídas' ? -1 : 1));
   const info = (t, v) => `<div><b>${t}</b>${v}</div>`;
+  const agora = ab.filter(a => a.prazo <= hojeIso()).sort((x, y) => x.prazo < y.prazo ? -1 : 1)[0];
+  const itemDaSerie = i => `<li><span class="ck-nome">${esc(i.texto)}${i.itemId ? ' <span class="small muted">· inventário</span>' : ''}</span>${i.foto ? `<button class="link" data-act="comoE" data-arg="${esc(i.foto.arquivoId)}|${esc(i.texto)}|${id}|${i.id}">Ver como é</button>` : ''}<button class="link" data-act="ckFotoRef" data-arg="${id}|${i.id}">${i.foto ? 'Trocar a foto' : '+ Foto de como é'}</button></li>`;
   return `<div class="row"><button class="btn sm" data-go="#/checklists">← Checklists</button><span class="spacer"></span><button class="btn sm" data-act="editarChecklist" data-arg="${id}">Editar</button>${menuMais([`<button data-act="copiarChecklist" data-arg="${id}">Copiar para outro prédio</button>`, `<button data-act="excluirChecklist" data-arg="${id}">Excluir</button>`], 'sm')}</div>
   <div class="row mt mb"><div><h1 style="margin:0">${esc(ck.nome)}</h1><p class="muted" style="margin:4px 0 0">${esc(ck.condoId ? nomeCondo(ck.condoId) : 'Todos os condomínios')}${ck.local ? ' · ' + esc(ck.local) : ''}</p></div><span class="spacer"></span><button class="btn pri" data-act="fazerChecklist" data-arg="${id}">Fazer agora</button></div>
+  ${agora ? `<div class="mb">${cartaoChecklist(agora, true)}</div>` : ''}
   <div class="grid tres-dois"><div class="card"><h3>Ocorrências</h3>
       <div class="row mb ck-filtro"><label>Status<select data-chg="fckStatus">${['Próximas', 'Pendentes', 'Agendadas', 'Concluídas', 'Todas'].map(s => `<option ${s === fck.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>De<input type="date" data-chg="fckDe" value="${fck.de}"></label><label>Até<input type="date" data-chg="fckAte" value="${fck.ate}"></label></div>
@@ -138,7 +160,8 @@ rotas.checklist = id => {
       ${linhas.length > fck.mais ? `<button class="link mt" data-act="fckMais">Ver mais (${linhas.length - fck.mais})</button>` : ''}</div>
     <div><div class="card"><h3>Série</h3><div class="info ck-info">${info('Repetição', esc(quandoRepete(ck)))}${info('Responsável', esc(ck.responsavel ? nomeUser(ck.responsavel) : '—'))}${repete(ck) ? info('Início', fmt(ck.inicio)) + info('Término', ck.fim ? fmt(ck.fim) : 'Sem término') : ''}${info('Pendentes', ab.length)}${info('Concluídas', feitas.length)}</div>
       ${repete(ck) ? `<p class="small muted" style="margin:12px 0 0">Mais ${contadas} agendada${contadas === 1 ? '' : 's'} até ${fmt(ck.fim && ck.fim < emSeisMeses ? ck.fim : emSeisMeses)}.</p>` : ''}</div>
-      <div class="card mt"><h3>Itens (${ck.itens.length})</h3><ul class="ck-itens">${ck.itens.map(i => `<li>${esc(i.texto)}${i.itemId ? ' <span class="small muted">· inventário</span>' : ''}</li>`).join('')}</ul></div></div></div>`;
+      <div class="card mt"><h3>Itens (${ck.itens.length})</h3>${[ck.etapas && 'Confere na entrada e na saída (check-in e checkout).', ck.termo && 'Pede o termo de entrega e devolução da chave, com assinatura.'].filter(Boolean).map(x => `<p class="small muted">${x}</p>`).join('')}
+        <div class="ck-itens">${emGrupos(ck.itens, itemDaSerie, s => `<ul>${s}</ul>`)}</div><p class="small muted" style="margin:10px 0 0">A foto de como é o item ajuda quem confere a tirar a dúvida.</p></div></div></div>`;
 };
 acoes.fckStatus = (_, el) => { fck.status = el.value; fck.mais = 20; render(); };
 acoes.fckDe = (_, el) => { fck.de = el.value; fck.mais = 20; render(); };
@@ -167,7 +190,7 @@ acoes.excluirChecklist = id => {
 const SO_CONFERE = /limpeza|limpo|cheiro|odor|organiza|infiltra|rachadura|estado geral|conserva|validade|funcionando|gravando|em dia/;
 acoes.novoChecklist = condoId => montarChecklist({ condoId: condoId || db.ui.condo || '' });
 acoes.editarChecklist = id => montarChecklist(checklist(id));
-acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarChecklist({ ...ck, condoId: '', responsavel: '', itens: ck.itens.map(i => ({ texto: i.texto })) }); };
+acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarChecklist({ ...ck, condoId: '', responsavel: '', itens: ck.itens.map(i => ({ texto: i.texto, grupo: i.grupo || '', ...(i.foto ? { foto: i.foto } : {}) })) }); };
 function montarChecklist(ck) {
   if (ck.recorrencia === 'Semanal' && ck.dias?.length) ck = { ...ck, recorrencia: 'Personalizada' }; // até 17/12/2026 os dias ficavam na semanal
   const novo = !ck.id, itens = ck.itens || [], marcados = new Set(itens.filter(i => i.itemId).map(i => i.itemId));
@@ -179,10 +202,15 @@ function montarChecklist(ck) {
     { k: 'inicio', rotulo: 'Início', tipo: 'date', padrao: hojeIso() }, { k: 'fim', rotulo: 'Término (vazio = sem término)', tipo: 'date' }];
   const todos = [...campos1, ...campos2];
   const C = Object.fromEntries(todos.map(f => [f.k, campo(f, ck[f.k] || undefined)]));
+  // os itens escritos à mão: primeiro os sem grupo, depois cada grupo com o título e dois-pontos
+  const escritosAntes = itens.filter(i => !i.itemId || !existe(i.itemId)), gruposAntes = [...new Set(escritosAntes.map(i => i.grupo || ''))].sort((a, b) => (a !== '') - (b !== ''));
+  const textoAntes = gruposAntes.flatMap(g => [...(g ? [g + ':'] : []), ...escritosAntes.filter(i => (i.grupo || '') === g).map(i => i.texto)]).join('\n');
   abrirModal({ titulo: novo ? 'Novo checklist' : 'Editar checklist', largo: true,
     corpo: `<form id="frmCk" onsubmit="return false"><div class="grid g2">${campos1.map(f => `<div>${C[f.k]}</div>`).join('')}</div>${C.recorrencia}<div class="ck-dias">${C.dias}</div><div class="grid g2 ck-prazos"><div>${C.inicio}</div><div>${C.fim}</div></div>
+      <fieldset class="f opcoes"><legend>Jeito de conferir</legend><label class="chk"><input type="checkbox" id="ckEtapas" ${ck.etapas ? 'checked' : ''}> Na entrada e na saída (check-in e checkout), como no salão em dia de festa</label>
+        <label class="chk"><input type="checkbox" id="ckTermo" ${ck.termo ? 'checked' : ''}> Com o termo de entrega e devolução da chave, assinado na hora</label></fieldset>
       <h3>O que conferir</h3><div id="ckInv"></div>
-      <label class="f"><span>Outros itens, um por linha</span><textarea id="ckOutros" style="min-height:130px" placeholder="Mesas&#10;Cadeiras&#10;Iluminação">${esc(itens.filter(i => !i.itemId || !existe(i.itemId)).map(i => i.texto).join('\n'))}</textarea></label>
+      <label class="f"><span>Outros itens, um por linha</span><textarea id="ckOutros" style="min-height:150px" placeholder="Móveis:&#10;Mesas&#10;Cadeiras&#10;Eletros:&#10;Micro-ondas">${esc(textoAntes)}</textarea><small class="muted">Para separar em grupos, escreva o nome do grupo com dois-pontos no fim, como “Móveis:”, e os itens dele embaixo.</small></label>
       <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button></div>
       <label class="chk mt" id="ckGuardarL"><input type="checkbox" id="ckGuardar" checked> Guardar os objetos novos no inventário do prédio</label></form>`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar</button>',
@@ -210,10 +238,17 @@ function montarChecklist(ck) {
       $('#btnSalvar').onclick = () => {
         const d = lerCampos(todos, bg);
         if (!d.nome) return toast('Falta só o nome.');
-        const inventario = doInventario(d.condoId), lista = [], vistos = new Set();
-        const por = i => { if (vistos.has(i.id)) return; vistos.add(i.id); lista.push({ id: i.id, itemId: i.id, texto: i.nome + (i.local && semAcento(i.local) !== semAcento(d.local) ? ` (${i.local})` : '') }); };
-        inventario.filter(i => marcados.has(i.id)).forEach(por);
-        const escritos = $('#ckOutros').value.split('\n').map(x => x.trim()).filter((x, i, L) => x && L.findIndex(y => semAcento(y) === semAcento(x)) === i);
+        Object.assign(d, { etapas: $('#ckEtapas').checked, termo: $('#ckTermo').checked });
+        const inventario = doInventario(d.condoId), lista = [], vistos = new Set(), antigo = id => itens.find(x => x.id === id);
+        const resto = v => ({ grupo: v?.grupo || '', ...(v?.foto ? { foto: v.foto } : {}) });
+        const por = (i, grupo) => { if (vistos.has(i.id)) return; vistos.add(i.id); lista.push({ id: i.id, itemId: i.id, texto: i.nome + (i.local && semAcento(i.local) !== semAcento(d.local) ? ` (${i.local})` : ''), ...resto(antigo(i.id)), ...(grupo !== undefined ? { grupo } : {}) }); };
+        inventario.filter(i => marcados.has(i.id)).forEach(i => por(i));
+        // uma linha com dois-pontos no fim abre um grupo; as de baixo são dele
+        const escritos = []; let grupoAgora = '';
+        for (const linha of $('#ckOutros').value.split('\n').map(x => x.trim()).filter(Boolean)) {
+          const m = /^(.+?)\s*:$/.exec(linha); if (m) { grupoAgora = m[1]; continue; }
+          if (!escritos.some(e => semAcento(e.texto) === semAcento(linha) && e.grupo === grupoAgora)) escritos.push({ texto: linha, grupo: grupoAgora });
+        }
         if (!lista.length && !escritos.length) return toast('Diz pelo menos um item para conferir.');
         if (d.recorrencia !== 'Não se repete') {
           if (!d.condoId) return toast('Para repetir, escolha o condomínio.');
@@ -223,15 +258,17 @@ function montarChecklist(ck) {
           d.dias = d.recorrencia === 'Personalizada' ? d.dias : [];
         } else Object.assign(d, { dias: [], inicio: '', fim: '' });
         const guardar = d.condoId && $('#ckGuardar').checked;
-        for (const texto of escritos) {
+        for (const { texto, grupo } of escritos) {
           const t = semAcento(texto), ja = inventario.find(i => semAcento(i.nome) === t && semAcento(i.local) === semAcento(d.local));
-          if (ja) { por(ja); continue; }
+          if (ja) { por(ja, grupo); continue; }
           if (guardar && !SO_CONFERE.test(t)) {
             const I = inv(d.condoId), i = { id: uid('i'), nome: texto, categoria: 'Outro', qtd: 1, local: d.local };
             if (d.local && !I.locais.some(l => semAcento(l) === semAcento(d.local))) I.locais.push(d.local);
-            I.itens.push(i); por(i); continue;
+            I.itens.push(i); por(i, grupo); continue;
           }
-          lista.push({ id: itens.find(i => !i.itemId && semAcento(i.texto) === t)?.id || uid('t'), texto });
+          const v = itens.find(i => !i.itemId && semAcento(i.texto) === t && !vistos.has(i.id));
+          if (v) vistos.add(v.id);
+          lista.push({ id: v?.id || uid('t'), texto, ...resto(v), grupo });
         }
         d.itens = lista;
         const alvo = novo ? { categoria: '', comando: '', ...d, id: uid('k') } : Object.assign(checklist(ck.id) || ck, d);
@@ -244,55 +281,149 @@ function montarChecklist(ck) {
 }
 
 // ================= CONFERIR (dentro da atividade) =================
-function cartaoChecklist(a) {
-  const R = respostas(a), ab = aberta(a), feitos = R.filter(x => x.sit).length, ck = checklist(a.checklistId);
-  if (!R.length) return `<div class="card mt"><div class="row"><h3 style="flex:1">Checklist da vistoria</h3><button class="btn sm ia" data-act="checklist" data-arg="${a.id}">Montar checklist com a Sindi</button></div><p class="muted small">Eu monto os itens a partir do assunto e da descrição.</p></div>`;
+// naSerie: a mesma conferência, mostrada na página do checklist. naPortaria: pela página da portaria, que não finaliza
+function cartaoChecklist(a, naSerie, naPortaria) {
+  const ab = aberta(a), F = fasesDe(a), R = todasRespostas(a), feitos = R.filter(x => x.sit).length, ck = checklist(a.checklistId);
+  if (!(a.checklist || []).length) return `<div class="card mt"><div class="row"><h3 style="flex:1">Checklist da vistoria</h3><button class="btn sm ia" data-act="checklist" data-arg="${a.id}">Montar checklist com a Sindi</button></div><p class="muted small">Eu monto os itens a partir do assunto e da descrição.</p></div>`;
   depois(() => carregarFotos());
+  const porFase = F.map(f => respostas(a, f));
+  const bt = (y, sit) => `<button class="btn sm ${y.sit === sit ? 'on' : ''}" data-act="${sit === 'Conforme' ? 'ckConforme' : 'ckNaoConforme'}" data-arg="${a.id}|${y.k}" aria-pressed="${y.sit === sit}">${sit}</button>`;
+  const marca = y => y.sit ? `${a.etapas ? `<span class="small muted">${FASES[y.fase]}</span> ` : ''}${tag(y.sit, y.sit === 'Conforme' ? 'verde' : 'laranja')}` : '';
   const linha = x => {
-    const g = geradaPor(a, x) || (x.sit === 'Não conforme' && ab ? cuidando(a, x) : null), bt = (sit, t) => `<button class="btn sm ${x.sit === sit ? 'on' : ''}" data-act="${sit === 'Conforme' ? 'ckConforme' : 'ckNaoConforme'}" data-arg="${a.id}|${x.k}" aria-pressed="${x.sit === sit}">${t}</button>`;
-    return `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${!ab ? ' ' + (x.sit ? tag(x.sit, x.sit === 'Conforme' ? 'verde' : 'laranja') : '') : ''}${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}${g ? `<div class="small"><a href="#/atividade/${g.id}">#${g.num} ${esc(g.status)}</a></div>` : ''}</div>
-      ${ab ? `<div class="ck-botoes">${bt('Conforme', 'Conforme')}${bt('Não conforme', 'Não conforme')}<button class="btn sm" data-act="ckFoto" data-arg="${a.id}|${x.k}">+ Foto</button></div>` : ''}${fotosHtml(a, x.k)}</div>`;
+    const P = porFase.map(L => L[x.i]);
+    const G = naPortaria ? [] : [...new Set(P.map(y => geradaPor(a, y) || (y.sit === 'Não conforme' && ab ? cuidando(a, y) : null)).filter(Boolean))];
+    const notas = P.filter(y => y.obs).map(y => `<div class="small">${a.etapas ? `<b>${FASES[y.fase]}:</b> ` : ''}${esc(y.obs)}</div>`).join('');
+    const botoes = ab ? `<div class="ck-fases">${P.map(y => `<div class="ck-botoes">${a.etapas ? `<span class="ck-fase">${FASES[y.fase]}</span>` : ''}${bt(y, 'Conforme')}${bt(y, 'Não conforme')}<button class="btn sm" data-act="ckAnotar" data-arg="${a.id}|${y.k}">Obs. e foto</button></div>`).join('')}</div>` : '';
+    return `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${x.foto && x.id ? ` <button class="link" data-act="comoE" data-arg="${a.id}|${x.id}">Ver como é</button>` : ''}${ab ? '' : ' ' + P.map(marca).join(' ')}${notas}${G.map(g => `<div class="small"><a href="#/atividade/${g.id}">#${g.num} ${esc(g.status)}</a></div>`).join('')}</div>
+      ${botoes}${P.map(y => fotosHtml(a, y.k)).join('')}</div>`;
   };
-  return `<div class="card mt"><div class="row"><h3 style="flex:1">Checklist · ${feitos} de ${R.length}</h3>${ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
-    ${R.map(linha).join('')}
-    ${ab ? `<div class="row mt">${feitos < R.length ? `<button class="btn" data-act="ckResto" data-arg="${a.id}">${ic('check', 16)} O resto está conforme</button>` : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button></div>` : ''}</div>`;
+  const faltaEm = F.find(f => respostas(a, f).some(x => !x.sit));
+  const titulo = `${naSerie ? `Conferência de ${fmt(a.prazo)}` : 'Checklist'} · ${feitos} de ${R.length}`;
+  return `<div class="card ${naSerie ? '' : 'mt'}"><div class="row"><h3 style="flex:1">${titulo}</h3>${naPortaria ? '' : naSerie ? `<button class="link" data-go="#/atividade/${a.id}">Abrir a atividade #${a.num}</button>` : ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
+    ${a.etapas && ab ? '<p class="small muted">Marque cada item na entrada (check-in) e de novo na saída (checkout).</p>' : ''}
+    ${emGrupos(respostas(a).map((x, i) => ({ ...x, i })), linha)}
+    ${ab ? `<div class="row mt">${faltaEm ? `<button class="btn" data-act="ckResto" data-arg="${a.id}|${faltaEm}">${ic('check', 16)} ${a.etapas ? `O resto do ${FASES[faltaEm].toLowerCase()} está conforme` : 'O resto está conforme'}</button>` : naPortaria ? '<p class="small muted" style="margin:0">Tudo marcado. A equipe finaliza.</p>' : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}${naPortaria ? '' : `<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button>`}</div>` : ''}</div>
+  ${a.termo ? cartaoTermo(a) : ''}`;
 }
-acoes.ckConforme = arg => { const [a, k] = doArg(arg), era = respostas(a).find(x => x.k === k).sit; a[k] = { sit: era === 'Conforme' ? '' : 'Conforme' }; salvar(); render(); };
-acoes.ckResto = id => { const a = ativ(id); respostas(a).filter(x => !x.sit).forEach(x => { a[x.k] = { sit: 'Conforme' }; }); salvar(); render(); };
+const respostaDe_ = (a, k) => todasRespostas(a).find(x => x.k === k);
+acoes.ckConforme = arg => { const [a, k] = doArg(arg), era = respostaDe_(a, k), obs = era.sit !== 'Não conforme' && era.obs; a[k] = { sit: era.sit === 'Conforme' ? '' : 'Conforme', ...(obs ? { obs } : {}) }; salvar(); render(); };
+acoes.ckResto = arg => { const [id, fase = 'ck'] = arg.split('|'), a = ativ(id); respostas(a, fase).filter(x => !x.sit).forEach(x => { a[x.k] = { sit: 'Conforme' }; }); salvar(); render(); };
 acoes.ckMaisItem = id => formulario({ titulo: 'Mais um item', campos: [{ k: 'texto', rotulo: 'O que conferir', obrig: true }], aoSalvar: d => { const a = ativ(id); a.checklist = [...a.checklist, { id: uid('t'), texto: d.texto }]; } });
-acoes.ckNaoConforme = arg => {
-  const [a, k] = doArg(arg), x = respostas(a).find(r => r.k === k);
-  abrirModal({ titulo: x.texto + ': não conforme', corpo: `<label class="f"><span>O que aconteceu? *</span><textarea id="ckObs" placeholder="Ex.: quebrada">${esc(x.obs || '')}</textarea></label><div id="ckFotos">${fotosHtml(a, k)}</div><button class="btn sm" id="ckAddFoto">+ Foto</button>`,
+// não conforme pede o motivo; "Obs. e foto" guarda uma nota e fotos sem mudar a marcação
+function anotarItem(arg, naoConforme) {
+  const [a, k] = doArg(arg), x = respostaDe_(a, k), precisa = naoConforme || x.sit === 'Não conforme';
+  abrirModal({ titulo: nomeConferido(a, x) + (naoConforme ? ': não conforme' : ''), corpo: `<label class="f"><span>${precisa ? 'O que aconteceu? *' : 'Observação'}</span><textarea id="ckObs" placeholder="${precisa ? 'Ex.: quebrada' : 'Ex.: duas cadeiras estão no depósito'}">${esc(x.obs || '')}</textarea></label><div id="ckFotos">${fotosHtml(a, k)}</div><button class="btn sm" id="ckAddFoto">+ Foto</button>`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar</button>',
     aoAbrir: bg => {
       carregarFotos(bg);
-      $('#ckAddFoto').onclick = () => fotografar(a.id, k, () => { const el = $('#ckFotos'); if (el) { el.innerHTML = fotosHtml(ativ(a.id), k); carregarFotos(el); } });
-      $('#btnSalvar').onclick = () => { const obs = $('#ckObs').value.trim(); if (!obs) return toast('Me conta o que aconteceu.'); const at = ativ(a.id); if (!at) return fecharModal(); at[k] = { sit: 'Não conforme', obs: limpa(obs) }; salvar(); fecharModal(); render(); };
+      $('#ckAddFoto').onclick = () => fotografar(a.id, k, () => { const el = $('#ckFotos'); if (el) { el.innerHTML = fotosHtml(comFotos(a.id), k); carregarFotos(el); } });
+      $('#btnSalvar').onclick = () => {
+        const obs = limpa($('#ckObs').value); if (precisa && !obs) return toast('Me conta o que aconteceu.');
+        const at = comFotos(a.id); if (!at) return fecharModal();
+        at[k] = { sit: naoConforme ? 'Não conforme' : respostaDe_(at, k).sit || '', ...(obs ? { obs } : {}) }; salvar(); fecharModal(); render();
+      };
     } });
-};
+}
+acoes.ckNaoConforme = arg => anotarItem(arg, true);
+acoes.ckAnotar = arg => anotarItem(arg, false);
 acoes.checklist = id => { const a = ativ(id); a.checklist = gerarChecklist(a).map(c => ({ id: uid('t'), texto: c.texto })); salvar(); render(); };
 
+// ---------- foto de como o item é ----------
+// fica no modelo; as conferências abertas recebem junto. A foto antiga continua nas conferências já feitas
+const itemDe = (dono, itemId) => (checklist(dono)?.itens || comFotos(dono)?.checklist || []).find(i => i.id === itemId);
+function trocarFotoRef(ck, itemId, foto) {
+  const i = ck.itens.find(x => x.id === itemId); if (!i) return;
+  if (foto) i.foto = foto; else delete i.foto;
+  ocorrencias(ck).filter(aberta).forEach(a => (a.checklist || []).filter(c => c.id === itemId).forEach(c => { if (foto) c.foto = foto; else delete c.foto; }));
+}
+acoes.ckFotoRef = arg => { const [ckId, itemId] = arg.split('|'); anexar(ref => { const ck = checklist(ckId); if (!ck) return; trocarFotoRef(ck, itemId, ref); fecharModal(); toast('Foto guardada. Quem conferir vê em “Ver como é”.'); }, true); };
+acoes.comoE = arg => {
+  const [dono, itemId] = arg.split('|'), i = itemDe(dono, itemId); if (!i?.foto) return;
+  const doModelo = !!checklist(dono);
+  abrirModal({ titulo: i.texto, largo: true, corpo: `<p class="small muted">Assim é o item quando está certo.</p><div class="ck-foto-grande"><img data-foto="${esc(i.foto.arquivoId)}" alt="Como é: ${esc(i.texto)}"></div>`,
+    rodape: `${doModelo ? `<button class="btn esquerda" id="ckTirarRef">Tirar a foto</button><button class="btn" data-act="ckFotoRef" data-arg="${dono}|${itemId}">Trocar</button>` : ''}<button class="btn pri" data-fechar>Fechar</button>`,
+    aoAbrir: bg => { carregarFotos(bg); if (doModelo) $('#ckTirarRef').onclick = () => { trocarFotoRef(checklist(dono), itemId, null); salvar(); fecharModal(); render(); toast('Tirei a foto do item.'); }; } });
+};
+
+// ---------- termo de entrega e devolução da chave ----------
+const TERMO = { entrega: ['Entrega da chave', 'recebeu', 'entregou'], devolucao: ['Devolução da chave', 'devolveu', 'recebeu'] };
+const quandoFoi = em => em ? `${fmt(em.slice(0, 10))} às ${em.slice(11, 16)}` : '';
+const espacoDe = a => checklist(a.checklistId)?.local || a.assunto;
+const declaracao = (a, k, x) => k === 'entrega'
+  ? `Eu, ${x.morador}${x.unidade ? `, da unidade ${x.unidade}` : ''}, recebi a chave do espaço ${espacoDe(a)} em ${quandoFoi(x.em)}. O espaço foi conferido comigo na entrada e fico responsável por ele e pelos itens até a devolução.`
+  : `Eu, ${x.morador}${x.unidade ? `, da unidade ${x.unidade}` : ''}, devolvi a chave do espaço ${espacoDe(a)} em ${quandoFoi(x.em)}. O espaço foi conferido na saída.`;
+function cartaoTermo(a, soLer) {
+  const ab = aberta(a) && !soLer, ass = (id, nome, papel) => `<figure class="assinatura">${id ? `<img data-foto="${esc(id)}" alt="Assinatura de ${esc(nome)}">` : ''}<figcaption>${esc(nome)}<span class="small muted"> · ${papel}</span></figcaption></figure>`;
+  const bloco = k => {
+    const x = a['termo_' + k], [titulo, , porteiro] = TERMO[k];
+    if (!x) return `<div class="termo-bloco"><h4>${titulo}</h4>${ab ? `<button class="btn" data-act="preencherTermo" data-arg="${a.id}|${k}">Preencher e assinar</button>` : '<p class="small muted">Não foi preenchida.</p>'}</div>`;
+    return `<div class="termo-bloco"><h4>${titulo}</h4><p class="small">${esc(declaracao(a, k, x))}</p><div class="assinaturas">${ass(x.assMorador, x.morador, 'morador')}${ass(x.assPorteiro, x.porteiro, `portaria, ${porteiro}`)}</div>${ab ? `<button class="link no-print" data-act="preencherTermo" data-arg="${a.id}|${k}">Refazer</button>` : ''}</div>`;
+  };
+  return `<div class="card mt termo"><h3>Termo de responsabilidade, entrega e devolução</h3><div class="termo-blocos">${bloco('entrega')}${bloco('devolucao')}</div></div>`;
+}
+const quadroAssinar = (k, rotulo) => `<div class="assinar"><span class="small">${rotulo} *</span><canvas width="600" height="240" data-pad="${k}" aria-label="${rotulo}"></canvas><button type="button" class="link" data-limpar="${k}">Limpar</button></div>`;
+function prepararAssinaturas(bg) {
+  $$('canvas[data-pad]', bg).forEach(cv => {
+    const x = cv.getContext('2d'); let riscando = false;
+    x.lineWidth = 3.2; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#2E3A4F';
+    const ponto = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.onpointerdown = e => { riscando = true; cv.setPointerCapture(e.pointerId); x.beginPath(); x.moveTo(...ponto(e)); x.lineTo(...ponto(e)); x.stroke(); cv.dataset.riscou = '1'; };
+    cv.onpointermove = e => { if (!riscando) return; x.lineTo(...ponto(e)); x.stroke(); };
+    cv.onpointerup = cv.onpointercancel = () => { riscando = false; };
+  });
+  $$('[data-limpar]', bg).forEach(b => { b.onclick = () => { const cv = $(`canvas[data-pad="${b.dataset.limpar}"]`, bg); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); delete cv.dataset.riscou; }; });
+}
+const assinaturaEmArquivo = cv => new Promise(ok => cv.toBlob(b => ok(new File([b], 'assinatura.png', { type: 'image/png' })), 'image/png'));
+acoes.preencherTermo = arg => {
+  const [id, k] = arg.split('|'), a = comFotos(id), x = a['termo_' + k] || {}, ent = a.termo_entrega || {}, [titulo, morador, porteiro] = TERMO[k];
+  const d = new Date(), agora = `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  abrirModal({ titulo: `${titulo} · ${espacoDe(a)}`, largo: true,
+    corpo: `<div class="grid g2"><label class="f"><span>Dia e hora *</span><input type="datetime-local" id="tmEm" value="${esc(x.em || agora)}"></label><label class="f"><span>Unidade</span><input id="tmUnidade" value="${esc(x.unidade || ent.unidade || '')}" placeholder="Ex.: 302 B"></label>
+      <label class="f"><span>Morador que ${morador} a chave *</span><input id="tmMorador" value="${esc(x.morador || ent.morador || '')}"></label><label class="f"><span>Porteiro de plantão, que ${porteiro} a chave *</span><input id="tmPorteiro" value="${esc(x.porteiro || '')}"></label></div>
+      <p class="small muted">${k === 'entrega' ? 'Ao assinar, o morador recebe a chave e fica responsável pelo espaço e pelos itens conferidos no check-in.' : 'Ao assinar, o morador devolve a chave. O checkout mostra como o espaço ficou.'}</p>
+      <div class="grid g2">${quadroAssinar('m', 'Assinatura do morador')}${quadroAssinar('p', 'Assinatura do porteiro')}</div>`,
+    rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar o termo</button>',
+    aoAbrir: bg => {
+      prepararAssinaturas(bg);
+      $('#btnSalvar').onclick = async () => {
+        const v = s => $(s).value.trim(), em = v('#tmEm'), cm = $('canvas[data-pad="m"]', bg), cp = $('canvas[data-pad="p"]', bg);
+        const dados = { em, unidade: v('#tmUnidade'), morador: v('#tmMorador'), porteiro: v('#tmPorteiro') };
+        if (!em || !dados.morador || !dados.porteiro) return toast('Faltam o dia, o morador ou o porteiro.');
+        if (!cm.dataset.riscou || !cp.dataset.riscou) return toast('Falta a assinatura do ' + (!cm.dataset.riscou ? 'morador.' : 'porteiro.'));
+        const bt = $('#btnSalvar'); bt.disabled = true;
+        const rm = await guardarUm(await assinaturaEmArquivo(cm), true), rp = rm && await guardarUm(await assinaturaEmArquivo(cp), true);
+        if (!rm || !rp) { bt.disabled = false; return; }
+        const at = comFotos(id); if (!at) return fecharModal();
+        at['termo_' + k] = { ...dados, assMorador: rm.arquivoId, assPorteiro: rp.arquivoId };
+        salvar(); fecharModal(); render(); toast('Termo assinado. Está guardado nesta conferência.');
+      };
+    } });
+};
+
 // ---------- finalizar ----------
-function finalizarChecklist(a) {
-  const R = respostas(a), faltam = R.filter(x => !x.sit).length, ruins = naoConformes(a);
+function finalizarChecklist(a, semTermo) {
+  const R = todasRespostas(a), faltam = R.filter(x => !x.sit).length, ruins = naoConformes(a), n = a.checklist.length;
   if (faltam) { render(); return toast(faltam === 1 ? 'Falta 1 item para conferir.' : `Faltam ${faltam} itens para conferir.`); }
+  if (a.termo && !a.termo_devolucao && !semTermo) return abrirModal({ titulo: 'Falta o termo', corpo: `<p>${a.termo_entrega ? 'A devolução da chave ainda não foi assinada.' : 'O termo da chave ainda não foi preenchido.'} Quer finalizar assim mesmo?</p>`,
+    rodape: '<button class="btn" data-fechar>Voltar</button><button class="btn" id="btnSemTermo">Finalizar assim mesmo</button>', aoAbrir: () => { $('#btnSemTermo').onclick = () => finalizarChecklist(a, true); } });
   const fechar = escolhidos => {
     const novas = ruins.filter(x => escolhidos.includes(x.k)).map(x => abrirDoItem(a, x));
     for (const x of ruins) { const b = cuidando(a, x); if (b && !novas.includes(b)) b.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: `Continua não conforme no checklist #${a.num}: ${x.obs}.`, publico: false }); }
-    const resumo = ruins.length ? `${R.length} itens conferidos, ${ruins.length} não conforme${ruins.length > 1 ? 's' : ''}: ${ruins.map(x => `${x.texto} (${x.obs})`).join('; ')}.` : `${R.length} itens conferidos, tudo conforme.`;
+    const conferidos = `${n} ${n === 1 ? 'item conferido' : 'itens conferidos'}${a.etapas ? ' na entrada e na saída' : ''}`;
+    const resumo = ruins.length ? `${conferidos}, ${ruins.length} não conforme${ruins.length > 1 ? 's' : ''}: ${ruins.map(x => `${nomeConferido(a, x)} (${x.obs})`).join('; ')}.` : `${conferidos}, tudo conforme.`;
     const prox = concluir(a, resumo, false);
     salvar(); fecharModal(); render(); feito(a, novas, prox);
   };
   if (!ruins.length) return fechar([]);
   abrirModal({ titulo: 'Abrir atividade para resolver?', corpo: `<p>${ruins.length === 1 ? 'Um item não está conforme.' : `${ruins.length} itens não estão conformes.`} Deixe marcado o que eu devo abrir. Cada atividade fica ligada a este checklist.</p>
-    ${ruins.map(x => { const b = cuidando(a, x); return `<label class="chk ck-abrir"><input type="checkbox" value="${esc(x.k)}" ${b ? '' : 'checked'}><span><b>${esc(x.texto)}</b> · ${esc(x.obs)}${b ? `<br><span class="small muted">A #${b.num} já cuida disso. Anoto nela que continua.</span>` : ''}</span></label>`; }).join('')}`,
+    ${ruins.map(x => { const b = cuidando(a, x); return `<label class="chk ck-abrir"><input type="checkbox" value="${esc(x.k)}" ${b ? '' : 'checked'}><span><b>${esc(nomeConferido(a, x))}</b> · ${esc(x.obs)}${b ? `<br><span class="small muted">A #${b.num} já cuida disso. Anoto nela que continua.</span>` : ''}</span></label>`; }).join('')}`,
     rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn ok" id="btnFin">${ic('check', 17)} Finalizar</button>`,
     aoAbrir: bg => { $('#btnFin').onclick = () => fechar($$('.ck-abrir input:checked', bg).map(i => i.value)); } });
 }
 function abrirDoItem(a, x) {
   const local = checklist(a.checklistId)?.local || a.assunto;
-  return criarAtividade({ condoId: a.condoId, tipo: 'Manutenção corretiva', categoria: a.categoria, assunto: `${x.texto}: ${x.obs} · ${local}`, prioridade: 'Normal', origem: 'Checklist', solicitante: 'Equipe', responsavel: a.responsavel, prazo: somaDias(hojeIso(), 7),
-    descricao: `Visto no checklist #${a.num} (${a.assunto}), em ${fmt(hojeIso())}.\n${x.texto}: ${x.obs}.`, itens: x.itemId ? [x.itemId] : [], veioDe: { ativId: a.id, num: a.num, data: hojeIso(), item: x.k, checklistId: a.checklistId || '' } });
+  return criarAtividade({ condoId: a.condoId, tipo: 'Manutenção corretiva', categoria: a.categoria, assunto: `${nomeConferido(a, x)}: ${x.obs} · ${local}`, prioridade: 'Normal', origem: 'Checklist', solicitante: 'Equipe', responsavel: a.responsavel, prazo: somaDias(hojeIso(), 7),
+    descricao: `Visto no checklist #${a.num} (${a.assunto}), em ${fmt(hojeIso())}.\n${nomeConferido(a, x)}: ${x.obs}.`, itens: x.itemId ? [x.itemId] : [], veioDe: { ativId: a.id, num: a.num, data: hojeIso(), item: x.k, checklistId: a.checklistId || '' } });
 }
 function feito(a, novas, prox) {
   const L = [...novas.map(n => `<li>Abri a <a href="#/atividade/${n.id}" data-fechar>#${n.num} ${esc(n.assunto)}</a></li>`), prox ? `<li>A próxima conferência é em ${fmt(prox.prazo)}.</li>` : ''].filter(Boolean);

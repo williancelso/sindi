@@ -1,15 +1,18 @@
 // Notificações a moradores: rascunho, jurídico, envio, defesa e decisão.
 // Três cuidados para ela valer e ser justa: citar a regra do regimento, juntar as provas e tratar todos igual.
 // A regra citada fica aprendida: na próxima notificação da mesma infração no mesmo prédio, ela já vem escrita.
+// Cada prédio pode ter as próprias regras (c.regrasNotif), lidas do regimento ou da convenção; sem elas, vale o padrão
+// (db.config.regras). O que o regimento proíbe fica em regrasNotif.artigos e aparece como sugestão na notificação.
 const SITUACOES = ['Rascunho', 'Com o jurídico', 'Para enviar', 'Enviada ao morador', 'Defesa recebida', 'Concluída'];
 let abaNotif = 'Todas';
 const corSit = s => ({ Rascunho: '', 'Com o jurídico': 'roxo', 'Para enviar': 'laranja', 'Enviada ao morador': 'azul', 'Defesa recebida': 'laranja', Concluída: 'verde' }[s]);
 const notif = id => db.notificacoes.find(n => n.id === id);
 const mesmo = (a, b) => semAcento(a).trim() === semAcento(b).trim();
 // as outras da mesma infração neste prédio, dentro da janela: são a medida do tratamento igual
-const casosIguais = (condoId, infracao, menos) => db.notificacoes.filter(n => n.id !== menos && n.condoId === condoId && mesmo(n.infracao, infracao) && n.decisao !== 'Cancelada' && n.situacao !== 'Rascunho' && diasAte(n.dataFato) >= -db.config.regras.janela).sort((a, b) => b.dataFato.localeCompare(a.dataFato));
+const regrasDe = cid => ({ ...db.config.regras, ...(condo(cid)?.regrasNotif || {}) });
+const casosIguais = (condoId, infracao, menos) => db.notificacoes.filter(n => n.id !== menos && n.condoId === condoId && mesmo(n.infracao, infracao) && n.decisao !== 'Cancelada' && n.situacao !== 'Rascunho' && diasAte(n.dataFato) >= -regrasDe(condoId).janela).sort((a, b) => b.dataFato.localeCompare(a.dataFato));
 function etapaSugerida(condoId, unidade, infracao, ignorarId) {
-  const r = db.config.regras, antes = casosIguais(condoId, infracao, ignorarId).filter(n => mesmo(n.unidade, unidade));
+  const r = regrasDe(condoId), antes = casosIguais(condoId, infracao, ignorarId).filter(n => mesmo(n.unidade, unidade));
   return { etapa: r.escada[Math.min(antes.length, r.escada.length - 1)], reincidencias: antes.length };
 }
 const regraConhecida = (condoId, infracao) => db.notificacoes.filter(n => n.condoId === condoId && n.regra && mesmo(n.infracao, infracao)).sort((a, b) => b.num - a.num)[0]?.regra || '';
@@ -47,11 +50,11 @@ rotas.notificacao = id => {
   return `<div class="row no-print"><button class="btn sm" data-go="#/notificacoes">← Notificações</button><span class="spacer"></span>${menuMais([botaoHistorico('notificacoes', x.id), ...(rascunho ? [`<button data-act="excluirNotif" data-arg="${x.id}">Excluir o rascunho</button>`] : [])], 'sm')}</div>
   <div class="mt no-print"><div class="etiqueta">Notificação #${x.num} · ${esc(nomeCondo(x.condoId))} · unidade ${esc(x.unidade)}</div><h1>${esc(x.infracao)}</h1><div class="row">${tag(x.situacao, corSit(x.situacao))}${tag(x.etapa)}${x.decisao ? tag('Decisão: ' + x.decisao, x.decisao === 'Mantida' ? 'laranja' : 'verde') : ''}${x.corrigidoEm ? tag('Corrigido em ' + fmt(x.corrigidoEm), 'verde') : ''}</div></div>
   <div class="grid mt tres-dois ficha-ativ"><div>
-    <section class="card mb no-print"><h3>1. A regra</h3>${rascunho ? `<label class="f"><span>O que o regimento ou a convenção diz sobre isto</span><textarea id="notifRegra" data-chg="notifCampo" data-arg="${x.id}|regra" placeholder="Ex.: Art. 12 do Regimento Interno: silêncio das 22h às 8h.">${esc(x.regra || '')}</textarea></label>${doc?.texto ? `<details class="small"><summary>Ver o que tenho do ${esc(doc.titulo.toLowerCase())}</summary><p style="white-space:pre-wrap">${esc(doc.texto)}</p></details>` : ''}${doc?.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${doc.id}">Abrir o ${esc(doc.titulo.toLowerCase())}</button>` : ''}` : `<p style="white-space:pre-wrap;margin:0">${esc(x.regra) || '<span class="muted">Nenhuma regra citada.</span>'}</p>`}</section>
+    <section class="card mb no-print"><h3>1. A regra</h3>${rascunho ? `<label class="f"><span>O que o regimento ou a convenção diz sobre isto</span><textarea id="notifRegra" data-chg="notifCampo" data-arg="${x.id}|regra" placeholder="Ex.: Art. 12 do Regimento Interno: silêncio das 22h às 8h.">${esc(x.regra || '')}</textarea></label>${sugestoesDeRegra(x)}${doc?.texto ? `<details class="small"><summary>Ver o que tenho do ${esc(doc.titulo.toLowerCase())}</summary><p style="white-space:pre-wrap">${esc(doc.texto)}</p></details>` : ''}${doc?.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${doc.id}">Abrir o ${esc(doc.titulo.toLowerCase())}</button>` : ''}` : `<p style="white-space:pre-wrap;margin:0">${esc(x.regra) || '<span class="muted">Nenhuma regra citada.</span>'}</p>`}</section>
     <section class="card mb no-print"><h3>2. As provas</h3>${rascunho ? `<label class="f"><span>O que aconteceu (só a equipe vê)</span><textarea data-chg="notifCampo" data-arg="${x.id}|provas">${esc(x.provas || '')}</textarea></label>` : `<p style="white-space:pre-wrap">${esc(x.provas) || '<span class="muted">Sem descrição.</span>'}</p>`}${fotosHtml(x, 'prova')}${rascunho ? `<button class="btn sm" data-act="ckFoto" data-arg="${x.id}|prova">+ Foto</button><p class="small muted" style="margin:8px 0 0">As fotos vão junto no documento. Cuidado para não aparecer quem reclamou.</p>` : ''}</section>
     <section class="card mb no-print"><h3>3. O mesmo tratamento para todos</h3>
-      <p>${s.reincidencias ? `É a ${s.reincidencias + 1}ª vez desta unidade` : 'É a primeira vez desta unidade'} nos últimos ${db.config.regras.janela} dias. O passo do prédio é <b>${esc(s.etapa)}</b>.</p>
-      ${rascunho ? `<label class="f"><span>Etapa</span><select data-chg="notifCampo" data-arg="${x.id}|etapa">${[...new Set([...db.config.regras.escada, x.etapa])].map(e => `<option ${e === x.etapa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>${x.etapa === 'Multa' ? `<label class="f"><span>Valor da multa (R$)</span><input type="number" min="0" step="any" data-chg="notifCampo" data-arg="${x.id}|valor" value="${x.valor || ''}"></label>` : ''}` : ''}
+      <p>${s.reincidencias ? `É a ${s.reincidencias + 1}ª vez desta unidade` : 'É a primeira vez desta unidade'} nos últimos ${regrasDe(x.condoId).janela} dias. O passo do prédio é <b>${esc(s.etapa)}</b>.</p>
+      ${rascunho ? `<label class="f"><span>Etapa</span><select data-chg="notifCampo" data-arg="${x.id}|etapa">${[...new Set([...regrasDe(x.condoId).escada, x.etapa])].map(e => `<option ${e === x.etapa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>${x.etapa === 'Multa' ? `<label class="f"><span>Valor da multa (R$)</span><input type="number" min="0" step="any" data-chg="notifCampo" data-arg="${x.id}|valor" value="${x.valor || ''}"></label>` : ''}` : ''}
       ${x.etapa !== s.etapa && !foiEnviada || x.motivoEtapa ? `<div class="card chama"><b>Aqui o passo é outro: ${esc(x.etapa)}.</b>${rascunho ? `<label class="f" style="margin-top:8px"><span>Por que tratar diferente?</span><textarea data-chg="notifCampo" data-arg="${x.id}|motivoEtapa" placeholder="Ex.: houve dano à área comum.">${esc(x.motivoEtapa || '')}</textarea></label>` : `<p class="small" style="margin:6px 0 0">${esc(x.motivoEtapa || 'Sem motivo escrito.')}</p>`}</div>` : ''}
       ${casos.length ? `<p class="small muted" style="margin:12px 0 0">Nesta mesma infração, neste prédio:</p>${casos.slice(0, 8).map(n => `<div class="fileira row small"><div><a href="#/notificacao/${n.id}">Unidade ${esc(n.unidade)}</a> · ${fmt(n.dataFato)}</div><span>${esc(n.etapa)}${n.decisao ? ', ' + esc(n.decisao.toLowerCase()) : ''}</span></div>`).join('')}` : '<p class="small muted" style="margin:0">Nenhuma outra unidade foi notificada por isto neste prédio.</p>'}</section>
     ${x.defesa ? `<section class="card mb no-print"><h3>Defesa do morador</h3><p style="white-space:pre-wrap;margin:0">${esc(x.defesa)}</p></section>` : ''}
@@ -59,15 +62,15 @@ rotas.notificacao = id => {
     ${passos.length ? `<div class="acao-principal no-print row mb">${passos.map(([k, t, cor]) => `<button class="btn ${cor}" data-act="passoNotif" data-arg="${x.id}|${k}">${t}</button>`).join('')}</div>` : ''}
     ${foiEnviada ? `<section class="card mb no-print"><h3>Prazos</h3><div class="fileira row"><div>Corrigir até</div><span>${x.corrigidoEm ? 'corrigido em ' + fmt(x.corrigidoEm) : prazoNotif(x, 'prazoCorrigir') || '—'}</span></div><div class="fileira row"><div>Defesa até</div><span>${prazoNotif(x, 'prazoDefesa') || '—'}</span></div>${x.corrigidoEm ? '' : `<button class="btn sm mt" data-act="passoNotif" data-arg="${x.id}|corrigiu">O morador corrigiu</button>`}</section>` : ''}
     <section class="card doc-notif"><div class="etiqueta no-print">${foiEnviada ? 'O documento' : 'Como o documento vai ficar'}</div><div class="texto" style="white-space:pre-wrap">${esc(textoNotificacao(x))}</div>${fotosHtml(x, 'prova')}</section>
-    <div class="row mt no-print"><button class="btn sm" data-act="copiarNotif" data-arg="${x.id}">${ic('copiar', 15)} Copiar o texto</button><button class="btn sm" data-act="imprimirResumo">Imprimir ou salvar em PDF</button></div>
+    <div class="row mt no-print"><button class="btn sm" data-act="copiarNotif" data-arg="${x.id}">${ic('copiar', 15)} Copiar o texto</button><button class="btn sm" data-act="imprimirResumo">Imprimir ou salvar em PDF</button><button class="btn sm" data-act="mandarNotif" data-arg="${x.id}">Mandar por e-mail</button></div>
   </div></div>`;
 };
 const QUEM_JULGA = { Conselho: 'pelo conselho', Síndico: 'pelo síndico', Assembleia: 'pela assembleia' };
 function textoNotificacao(x) {
-  const r = db.config.regras, n = fotosDe(x, 'prova').length, ate = (data, dias) => data ? `até ${fmt(data)}` : `em até ${dias} dias úteis`;
+  const r = regrasDe(x.condoId), n = fotosDe(x, 'prova').length, ate = (data, dias) => data ? `até ${fmt(data)}` : `em até ${dias} dias úteis`;
   return [`${nomeCondo(x.condoId)}\n${db.empresa.nome}`, `À unidade ${x.unidade}`, `Em ${fmt(x.dataFato)}, registramos: ${x.infracao}.${n ? ` ${n === 1 ? 'A foto segue' : 'As fotos seguem'} neste documento.` : ''}`,
     x.regra ? `O que diz a regra do condomínio:\n${x.regra}` : 'Isto está em desacordo com o Regimento Interno e a Convenção do condomínio.',
-    `Etapa: ${x.etapa}.${x.etapa === 'Multa' && x.valor ? ` Valor: ${brl(x.valor)}.` : ''}\nAs etapas são as mesmas para todas as unidades: ${r.escada.map((e, i) => `${i + 1}ª vez, ${e.toLowerCase()}`).join('; ')}.`,
+    `Etapa: ${x.etapa}.${x.etapa === 'Multa' ? x.valor ? ` Valor: ${brl(x.valor)}.` : r.multa ? ` Valor: ${r.multa}, como diz o regimento.` : '' : ''}\nAs etapas são as mesmas para todas as unidades: ${r.escada.map((e, i) => `${i + 1}ª vez, ${e.toLowerCase()}`).join('; ')}.`,
     `Pedimos que a situação seja corrigida ${ate(x.prazoCorrigir, r.prazoRegularizar)}.\nSe quiser se defender, escreva para a administração ${ate(x.prazoDefesa, r.prazoDefesa)}. A defesa será julgada ${QUEM_JULGA[r.julga] || 'pelo condomínio'}.`, 'Atenciosamente,\nAdministração'].join('\n\n');
 }
 acoes.notifCampo = (arg, el) => { const [id, k] = arg.split('|'), x = notif(id); x[k] = k === 'valor' ? Number(el.value || 0) : el.value.trim(); if (k === 'etapa' && x.etapa === etapaSugerida(x.condoId, x.unidade, x.infracao, x.id).etapa) delete x.motivoEtapa; salvar();
@@ -76,9 +79,9 @@ acoes.notifCampo = (arg, el) => { const [id, k] = arg.split('|'), x = notif(id);
 acoes.copiarNotif = id => copiar(textoNotificacao(notif(id)), 'Texto copiado. Agora é só colar.');
 acoes.excluirNotif = id => { const x = notif(id); db.notificacoes = db.notificacoes.filter(n => n !== x); salvar(); location.hash = '#/notificacoes'; toast('Rascunho excluído.', { desfazer: () => db.notificacoes.push(x) }); };
 acoes.passoNotif = arg => {
-  const [id, k] = arg.split('|'), x = notif(id), r = db.config.regras, ir = s => { x.situacao = s; salvar(); render(); toast('Notificação: ' + s.toLowerCase() + '.'); };
+  const [id, k] = arg.split('|'), x = notif(id), r = regrasDe(x.condoId), ir = s => { x.situacao = s; salvar(); render(); toast('Notificação: ' + s.toLowerCase() + '.'); };
   if (k === 'voltar') return ir('Rascunho');
-  if (k === 'juridico') return ir('Com o jurídico');
+  if (k === 'juridico') { ir('Com o jurídico'); return setTimeout(() => acoes.mandarNotif(id + '|juridico'), 60); }
   if (k === 'paraEnviar') {
     const falta = [!x.regra && 'a regra do regimento', !x.provas && !fotosDe(x, 'prova').length && 'alguma prova', x.etapa !== etapaSugerida(x.condoId, x.unidade, x.infracao, x.id).etapa && !x.motivoEtapa && 'o motivo de tratar esta unidade diferente'].filter(Boolean);
     return falta.length ? confirmar(`Falta ${juntar(falta)}. Sem isso, fica mais fácil o morador contestar. Quer aprovar assim mesmo?`, () => { x.situacao = 'Para enviar'; }, 'Aprovar assim mesmo') : ir('Para enviar');
@@ -92,8 +95,89 @@ acoes.passoNotif = arg => {
   if (k === 'defesa') return formulario({ titulo: 'Registrar defesa', campos: [{ k: 'defesa', rotulo: 'O que o morador alegou?', tipo: 'textarea', obrig: true }], valores: x, aoSalvar: d => { x.defesa = d.defesa; x.situacao = 'Defesa recebida'; toast(`Defesa registrada. Quem julga: ${r.julga}.`); } });
   x.decisao = k === 'cancelar' ? 'Cancelada' : 'Mantida'; ir('Concluída');
 };
-acoes.regrasNotif = () => { const r = db.config.regras; formulario({ titulo: 'Regras de notificação', largo: true, campos: [
-  { k: 'prazoDefesa', rotulo: 'Prazo de defesa (dias úteis)', tipo: 'number' }, { k: 'prazoRegularizar', rotulo: 'Prazo para corrigir (dias úteis)', tipo: 'number' },
-  { k: 'janela', rotulo: 'Contar repetição por quantos dias', tipo: 'number' }, { k: 'julga', rotulo: 'Quem julga a defesa', tipo: 'select', opcoes: ['Conselho', 'Síndico', 'Assembleia'], semVazio: true },
-  { k: 'escada', rotulo: 'Etapas, na ordem (separe por vírgula)', inteiro: true, nota: 'A primeira vez usa a primeira etapa, a segunda vez usa a segunda, e assim por diante. Confira com o regimento de cada prédio.' }], valores: { ...r, escada: r.escada.join(', ') },
-  aoSalvar: d => { const escada = d.escada.split(',').map(s => s.trim()).filter(Boolean); if (!escada.length) { toast('Escreva pelo menos uma etapa.'); return false; } Object.assign(r, d, { escada }); } }); };
+// o que o regimento do prédio proíbe e combina com a infração: um toque e vira a regra citada
+function sugestoesDeRegra(x) {
+  const A = regrasDe(x.condoId).artigos || [], palavras = semAcento(x.infracao).toLowerCase().match(/[a-z]{4,}/g) || [];
+  const L = A.map((t, i) => ({ t, i, n: palavras.filter(p => semAcento(t).toLowerCase().includes(p.slice(0, 5))).length })).filter(a => a.n).sort((a, b) => b.n - a.n).slice(0, 3);
+  if (!A.length) return '';
+  return `${L.length ? `<p class="small muted" style="margin:0 0 6px">No que li do regimento, isto combina:</p>${L.map(a => `<div class="fileira row small"><div style="flex:1">${esc(a.t)}</div><button class="btn sm" data-act="usarArtigo" data-arg="${x.id}|${a.i}">Usar</button></div>`).join('')}` : ''}
+    <details class="small"><summary>As ${A.length} regras do que não pode, lidas do regimento</summary>${A.map((t, i) => `<div class="fileira row"><div style="flex:1">${esc(t)}</div><button class="btn sm" data-act="usarArtigo" data-arg="${x.id}|${i}">Usar</button></div>`).join('')}</details>`;
+}
+acoes.usarArtigo = arg => { const [id, i] = arg.split('|'), x = notif(id); x.regra = regrasDe(x.condoId).artigos[i]; salvar(); render(); toast('Pronto. A regra está na notificação.'); };
+
+// lê o regimento ou a convenção por regras simples: prazos, quem julga, as etapas, a multa e o que é proibido.
+// Devolve só o que achou, com o trecho de onde tirou, para a pessoa conferir.
+function lerRegimento(texto) {
+  const trechos = String(texto || '').replace(/\r/g, '').split(/\n+|(?<=[.;])\s+(?=(?:Art(?:igo)?\.?\s*\d|§|Par[áa]grafo|[IVX]+\s*[-–]))/).map(s => s.replace(/\s+/g, ' ').trim()).filter(s => s.length > 12);
+  const plano = s => semAcento(s).toLowerCase(), achou = {}, de = {}, artigos = [];
+  const dias = s => { const m = plano(s).match(/(\d{1,3})\s*(?:\([a-z ]+\)\s*)?dias?/); return m ? Number(m[1]) : null; };
+  const guarda = (k, v, t) => { if (v != null && v !== '' && achou[k] === undefined) { achou[k] = v; de[k] = t; } };
+  for (const t of trechos) {
+    const s = plano(t);
+    if (/(defesa|recurso|contest|impugn|recorrer)/.test(s) && /dias?/.test(s)) guarda('prazoDefesa', dias(t), t);
+    if (/(regulariz|sanar|corrig|cessar|adequa)/.test(s) && /dias?/.test(s)) guarda('prazoRegularizar', dias(t), t);
+    if (/reincid/.test(s)) { const m = s.match(/(\d{1,3})\s*(mes|meses|dias|ano|anos)\b/); if (m) { const n = Number(m[1]); guarda('janela', /^mes/.test(m[2]) ? (n % 12 ? n * 30 : n / 12 * 365) : /^ano/.test(m[2]) ? n * 365 : n, t); } else if (/\bano\b|anual/.test(s)) guarda('janela', 365, t); }
+    if (/(defesa|recurso)/.test(s)) { const j = /assembleia/.test(s) ? 'Assembleia' : /conselho/.test(s) ? 'Conselho' : /sindico/.test(s) ? 'Síndico' : ''; guarda('julga', j || undefined, t); }
+    if (/multa/.test(s)) { const m = t.match(/multa[^.;]*?((?:\d+(?:[.,]\d+)?|uma|duas|tr[eê]s|cinco|dez)\s*(?:%|por cento|vezes?|x)?[^.;]*?(?:taxa|cota|contribui[cç][aã]o)(?:\s+(?:condominial|mensal|ordin[aá]ria))?)/i); if (m) guarda('multa', m[1].trim(), t); }
+    if (/(proibid|vedad|nao (e|sera) permitid|nao e admitid|nao podera|e defeso|fica proibid)/.test(s)) artigos.push(t.slice(0, 400));
+  }
+  const tudo = plano(trechos.join(' '));
+  if (/advertencia/.test(tudo) || /multa/.test(tudo)) {
+    const escada = [/(orientacao|verbal)/.test(tudo) && 'Orientação', /advertencia/.test(tudo) && 'Advertência', /(segunda advertencia|nova advertencia|reincidencia[^.]*advertencia)/.test(tudo) && 'Advertência', /multa/.test(tudo) && 'Multa'].filter(Boolean);
+    const t = trechos.find(x => /advertencia|multa/.test(plano(x))); guarda('escada', escada, t);
+  }
+  return { achou, de, artigos: [...new Set(artigos)].slice(0, 60) };
+}
+
+const ROTULOS_REGRA = { prazoDefesa: 'Prazo de defesa', prazoRegularizar: 'Prazo para corrigir', janela: 'Repetição contada por', julga: 'Quem julga a defesa', escada: 'Etapas', multa: 'Multa' };
+// as regras de um prédio, ou o padrão (cid vazio). Trocar o prédio abre a janela de novo
+acoes.regrasNotif = cid => {
+  cid = cid === undefined ? db.ui.condo || '' : cid;
+  const c = condo(cid), r = regrasDe(cid), doc = c && regimentoDe(cid), proprio = !!c?.regrasNotif;
+  let artigos = r.artigos || [];
+  const campo = (k, rotulo, tipo = 'text', extra = '') => `<label class="f"><span>${rotulo}</span><input type="${tipo}" id="rg_${k}" value="${esc(k === 'escada' ? r.escada.join(', ') : k === 'juridico' ? c.emailJuridico || '' : r[k] ?? '')}" ${extra}></label>`;
+  const listaArtigos = () => artigos.length ? `<details class="small"><summary>${conta(artigos.length, 'regra', 'regras')} do que não pode${c ? ' neste prédio' : ''}</summary>${artigos.map(t => `<div class="fileira">${esc(t)}</div>`).join('')}</details>` : '';
+  abrirModal({ titulo: 'Regras de notificação', largo: true, corpo: `<label class="f"><span>De qual prédio</span><select id="rgPredio"><option value="">Padrão, para os prédios sem regra própria</option>${db.condominios.map(x => `<option value="${x.id}" ${x.id === cid ? 'selected' : ''}>${esc(x.nome)}${x.regrasNotif ? ' · regras próprias' : ''}</option>`).join('')}</select></label>
+    ${c ? `<div class="card mb">${doc?.texto ? `<p class="small" style="margin-top:0">Eu leio o ${esc(doc.titulo.toLowerCase())} e preencho os prazos, as etapas, a multa e o que não pode. Você confere antes de salvar.</p><button class="btn sm ia" id="rgLer">Ler o ${esc(doc.titulo.toLowerCase())}</button>` : `<p class="small" style="margin:0">Para eu ler as regras, coloque o texto do regimento ou da convenção nos documentos do prédio.</p>`}<div id="rgAchei"></div></div>
+      ${proprio ? '' : '<p class="small muted">Este prédio usa as regras padrão. Ao salvar, ele passa a ter as próprias.</p>'}` : ''}
+    <div class="grid g2">${campo('prazoDefesa', 'Prazo de defesa (dias úteis)', 'number', 'min="0"')}${campo('prazoRegularizar', 'Prazo para corrigir (dias úteis)', 'number', 'min="0"')}${campo('janela', 'Contar repetição por quantos dias', 'number', 'min="1"')}
+      <label class="f"><span>Quem julga a defesa</span><select id="rg_julga">${['Conselho', 'Síndico', 'Assembleia'].map(x => `<option ${x === r.julga ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    ${campo('escada', 'Etapas, na ordem (separe por vírgula)')}<small class="muted">A primeira vez usa a primeira etapa, a segunda vez usa a segunda, e assim por diante.</small>
+    ${campo('multa', 'A multa, como o regimento diz (opcional)', 'text', 'placeholder="Ex.: uma taxa condominial"')}
+    ${c ? campo('juridico', 'E-mail do jurídico (opcional)', 'text', 'inputmode="email" autocapitalize="off"') : ''}
+    <div id="rgArtigos">${listaArtigos()}</div>`,
+    rodape: `${proprio ? '<button class="btn esquerda" id="rgPadrao">Voltar ao padrão</button>' : ''}<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar</button>`,
+    aoAbrir: () => {
+      $('#rgPredio').onchange = e => { fecharModal(); setTimeout(() => acoes.regrasNotif(e.target.value), 60); };
+      if ($('#rgLer')) $('#rgLer').onclick = () => {
+        const { achou, de, artigos: A } = lerRegimento(doc.texto), K = Object.keys(achou);
+        for (const k of K) { const el = $('#rg_' + k); if (el) el.value = k === 'escada' ? achou.escada.join(', ') : achou[k]; }
+        if (A.length) { artigos = A; $('#rgArtigos').innerHTML = listaArtigos(); }
+        $('#rgAchei').innerHTML = K.length || A.length ? `<p class="small" style="margin:10px 0 4px"><b>Li e preenchi.</b> Confira cada um antes de salvar:</p>${K.map(k => `<div class="fileira small"><b>${ROTULOS_REGRA[k]}:</b> ${esc(k === 'escada' ? achou.escada.join(', ') : k === 'janela' ? achou[k] + ' dias' : String(achou[k]))}<div class="muted">“${esc(de[k].slice(0, 220))}”</div></div>`).join('')}${A.length ? `<div class="fileira small"><b>O que não pode:</b> ${conta(A.length, 'regra', 'regras')}. Elas aparecem como sugestão em cada notificação.</div>` : ''}`
+          : '<p class="small" style="margin:10px 0 0">Li, mas não achei prazos nem etapas escritos de um jeito que eu reconheça. Preencha à mão, por favor.</p>';
+      };
+      if ($('#rgPadrao')) $('#rgPadrao').onclick = () => confirmar(`Voltar o ${c.nome} às regras padrão? As regras próprias dele saem.`, () => { delete c.regrasNotif; }, 'Voltar ao padrão');
+      $('#btnSalvar').onclick = () => {
+        const v = k => $('#rg_' + k)?.value.trim() || '', escada = v('escada').split(',').map(s => s.trim()).filter(Boolean), juridico = v('juridico');
+        if (!escada.length) return toast('Escreva pelo menos uma etapa.');
+        if (juridico && listaDeEmails(juridico).some(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) return toast('Confere o e-mail do jurídico?');
+        const d = { prazoDefesa: Number(v('prazoDefesa')) || 0, prazoRegularizar: Number(v('prazoRegularizar')) || 0, janela: Number(v('janela')) || 365, julga: $('#rg_julga').value, escada, multa: v('multa'), artigos };
+        if (c) { c.regrasNotif = d; if (juridico) c.emailJuridico = juridico; else delete c.emailJuridico; } else Object.assign(db.config.regras, d);
+        salvar(); fecharModal(); render(); toast(c ? `Anotei as regras do ${c.nome}.` : 'Anotei as regras padrão.');
+      };
+    } });
+};
+
+// mandar a notificação por e-mail para a administradora, o jurídico e a equipe, sem sair daqui
+acoes.mandarNotif = arg => {
+  const [id, de] = arg.split('|'), x = notif(id), c = condo(x.condoId), S = c.setores || [], n = fotosDe(x, 'prova').length;
+  const adm = S.filter(s => /notifica/.test(semAcento(s.cargo || '').toLowerCase()) && s.email), adm2 = adm.length ? adm : S.filter(s => /^(geren|sac)/.test(semAcento(s.cargo || '').toLowerCase()) && s.email);
+  const texto = [`Olá!`, `${de === 'juridico' ? 'Segue a notificação para o parecer do jurídico' : 'Segue a notificação'} da unidade ${x.unidade} do ${c.nome}. Situação: ${x.situacao.toLowerCase()}.`,
+    textoNotificacao(x), x.provas && `O que aconteceu (só para a equipe, não vai ao morador):\n${x.provas}`, n && `${conta(n, 'foto', 'fotos')} de prova no documento em PDF.`, db.usuarios.find(u => u.id === db.ui.userId)?.nome].filter(Boolean).join('\n\n');
+  janelaEmail({ titulo: 'Mandar a notificação por e-mail', assunto: `Notificação #${x.num} · ${c.nome} · unidade ${x.unidade} · ${x.infracao}`, texto, rodapeTexto: 'O e-mail abre pronto. Para mandar as fotos, anexe o PDF do documento.',
+    para: [
+      { rotulo: 'Administradora', de: 'da administradora', valor: adm2.flatMap(s => listaDeEmails(s.email)).join(', '), nota: adm2.length ? `Está na ficha do prédio (${adm2.map(s => s.cargo).join(', ')}).` : 'Ainda não tenho. Escreva uma vez e eu guardo na ficha do prédio.',
+        guardar: L => { (c.setores = c.setores || []).push({ id: uid('x'), cargo: 'Notificações', nome: '', email: L, telefone: '', acesso: 'Interno' }); } },
+      { rotulo: 'Jurídico', de: 'do jurídico', valor: c.emailJuridico || '', nota: c.emailJuridico ? 'Está nas regras de notificação do prédio.' : 'Ainda não tenho. Escreva uma vez e eu guardo nas regras do prédio.', guardar: L => { c.emailJuridico = L; } },
+      { rotulo: 'Equipe', de: 'da equipe', valor: db.empresa.email || '', nota: db.empresa.email ? 'O e-mail da empresa, em Configurações.' : '', guardar: L => { db.empresa.email = L; }, marcado: de !== 'juridico' || !!db.empresa.email }] });
+};

@@ -2,6 +2,8 @@
 //
 // Cada visita é um registro em db.visitas. Ao chegar, ela guarda o roteiro: o que vale olhar naquele dia.
 // As respostas ficam em campos próprios, como nos checklists: ver_<item>, reg_<anotação> e foto_<arquivo>.
+// O vistoriador também puxa um checklist do prédio: lista_<checklist> guarda a cópia dos itens, e cada item
+// conferido fica em vl_<checklist>-<item>. No relatório, cada parte pode ficar de fora (v.fora).
 const visita = id => db.visitas.find(v => v.id === id);
 const minhaVisita = () => db.visitas.find(v => !v.saiuEm && v.autor === db.ui.userId && condo(v.condoId));
 const horaDe = s => new Date(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -9,6 +11,9 @@ function duracao(v) { const m = Math.max(1, Math.round((new Date(v.saiuEm || Dat
 const anotacoes = v => Object.keys(v).filter(k => k.startsWith('reg_')).map(k => ({ k, ...v[k] })).sort((a, b) => a.em.localeCompare(b.em));
 const vistos = v => v.roteiro.map(r => ({ ...r, k: 'ver_' + r.id, ...v['ver_' + r.id] }));
 const nFotos = v => Object.keys(v).filter(k => k.startsWith('foto_')).length;
+const listasDa = v => Object.keys(v).filter(k => k.startsWith('lista_')).map(k => ({ k, id: k.slice(6), ...v[k] }));
+const itensDaLista = (v, l) => l.itens.map(i => ({ ...i, k: `vl_${l.id}-${i.id}`, ...v[`vl_${l.id}-${i.id}`] }));
+const naoConformesDaVisita = v => listasDa(v).flatMap(l => itensDaLista(v, l).filter(x => x.sit === 'Não conforme' && !x.ativ).map(x => ({ ...x, t: `${x.texto}: ${x.obs} · ${l.nome}` })));
 const ultimaVisita = cid => db.visitas.filter(v => v.condoId === cid && v.saiuEm).sort((a, b) => b.chegouEm.localeCompare(a.chegouEm))[0];
 
 // o que vale olhar hoje neste prédio. Assunto entre vizinhos não entra: o relatório vai para outras pessoas
@@ -42,11 +47,33 @@ function visitaAberta(v) {
   const bt = (x, sit, t) => `<button class="btn sm ${x.sit === sit ? 'on' : ''}" data-act="${sit === 'Certo' ? 'visitaCerto' : 'visitaAtencao'}" data-arg="${v.id}|${x.k}" aria-pressed="${x.sit === sit}">${t}</button>`;
   const L = vistos(v), N = anotacoes(v).reverse(), lista = x => ativ(x.ativ)?.checklist?.length;
   return `<div class="etiqueta">Visita em andamento</div><h1>${esc(nomeCondo(v.condoId))}</h1><p class="sub">${esc(nomeUser(v.autor))} chegou às ${horaDe(v.chegouEm)}, há ${duracao(v)}.</p>
-  <div class="row mb acoes-visita"><button class="btn pri" data-act="visitaFoto" data-arg="${v.id}">Tirar foto</button><button class="btn" data-act="visitaNota" data-arg="${v.id}">Anotar</button><span class="spacer"></span><button class="btn ok" data-act="visitaSair" data-arg="${v.id}">${ic('check', 17)} Terminar a visita</button></div>
+  <div class="row mb acoes-visita"><button class="btn pri" data-act="visitaFoto" data-arg="${v.id}">Tirar foto</button><button class="btn" data-act="visitaNota" data-arg="${v.id}">Anotar</button><button class="btn" data-act="visitaLista" data-arg="${v.id}">+ Checklist</button><span class="spacer"></span><button class="btn ok" data-act="visitaSair" data-arg="${v.id}">${ic('check', 17)} Terminar a visita</button></div>
   <section class="card mb"><h3>Para olhar hoje · ${L.filter(x => x.sit).length} de ${L.length}</h3>${L.length ? L.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div>${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}</div>
       <div class="ck-botoes">${lista(x) ? `<button class="btn sm" data-go="#/atividade/${x.ativ}">Fazer o checklist</button>` : ''}${bt(x, 'Certo', 'Está certo')}${bt(x, 'Atenção', 'Precisa de atenção')}<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${x.k}">+ Foto</button></div>${fotosHtml(v, x.k)}</div>`).join('') : '<p class="muted" style="margin:0">Nada pendente por aqui. Dê uma volta e me conte o que viu.</p>'}</section>
+  ${listasDa(v).map(l => { const I = itensDaLista(v, l), falta = I.some(x => !x.sit);
+    return `<section class="card mb"><div class="row"><h3 style="flex:1">${esc(l.nome)} · ${I.filter(x => x.sit).length} de ${I.length}</h3><button class="link" data-act="visitaTirarLista" data-arg="${v.id}|${l.k}">Tirar da visita</button></div>${itensConferidos(v, l, true)}
+      ${falta ? `<div class="row mt"><button class="btn" data-act="visitaRestoLista" data-arg="${v.id}|${l.k}">${ic('check', 16)} O resto está conforme</button></div>` : ''}</section>`; }).join('')}
   <section class="card"><h3>O que você anotou</h3>${N.length ? N.map(x => notaVisita(v, x, true)).join('') : '<p class="muted" style="margin:0">Uma foto e uma frase já bastam.</p>'}</section>`;
 }
+// os itens de um checklist puxado para a visita, em grupos como no checklist
+function itensConferidos(v, l, mexe) {
+  const bt = (x, sit) => `<button class="btn sm ${x.sit === sit ? 'on' : ''}" data-act="${sit === 'Conforme' ? 'visitaConforme' : 'visitaNaoConforme'}" data-arg="${v.id}|${x.k}" aria-pressed="${x.sit === sit}">${sit}</button>`;
+  return emGrupos(itensDaLista(v, l), x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}${x.ativ && ativ(x.ativ) ? `<div class="small muted"><a href="#/atividade/${x.ativ}">#${ativ(x.ativ).num} ${esc(ativ(x.ativ).status)}</a></div>` : ''}</div>
+    ${mexe ? `<div class="ck-botoes">${bt(x, 'Conforme')}${bt(x, 'Não conforme')}<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${x.k}">+ Foto</button></div>` : x.sit ? tag(x.sit, x.sit === 'Conforme' ? 'verde' : 'laranja') : tag('Não conferido')}${fotosHtml(v, x.k)}</div>`);
+}
+acoes.visitaLista = id => {
+  const v = visita(id), L = db.checklists.filter(k => (!k.condoId || k.condoId === v.condoId) && k.itens?.length && !v['lista_' + k.id]);
+  if (!L.length) return toast(db.checklists.some(k => !k.condoId || k.condoId === v.condoId) ? 'Os checklists deste prédio já estão na visita.' : 'Este prédio ainda não tem checklist. Dá para criar em Checklists.');
+  formulario({ titulo: 'Puxar um checklist', textoSalvar: 'Puxar', campos: [{ k: 'ck', rotulo: 'Qual?', tipo: 'select', semVazio: true, opcoes: L.map(k => ({ v: k.id, t: k.nome })) }],
+    aoSalvar: d => { const ck = checklist(d.ck); v['lista_' + ck.id] = { nome: ck.nome, itens: itensCopia(ck) }; } });
+};
+acoes.visitaConforme = arg => { const [v, k] = naVisita(arg); v[k] = v[k]?.sit === 'Conforme' ? { sit: '' } : { sit: 'Conforme', obs: '', em: new Date().toISOString() }; salvar(); render(); };
+acoes.visitaNaoConforme = arg => { const [v, k] = naVisita(arg), l = listasDa(v).find(x => k.startsWith(`vl_${x.id}-`)), i = itensDaLista(v, l).find(x => x.k === k);
+  formulario({ titulo: i.texto, campos: [{ k: 'obs', rotulo: 'O que não está certo?', tipo: 'textarea', obrig: true, dica: 'Ex.: duas cadeiras quebradas' }], valores: v[k], aoSalvar: d => { v[k] = { sit: 'Não conforme', obs: limpa(d.obs), em: new Date().toISOString() }; } }); };
+acoes.visitaRestoLista = arg => { const [v, lk] = naVisita(arg), em = new Date().toISOString(); for (const x of itensDaLista(v, { id: lk.slice(6), ...v[lk] })) if (!x.sit) v[x.k] = { sit: 'Conforme', obs: '', em }; salvar(); render(); };
+acoes.visitaTirarLista = arg => { const [v, lk] = naVisita(arg), l = { id: lk.slice(6), ...v[lk] };
+  confirmar(`Tirar o checklist ${l.nome} da visita? O que já foi marcado nele sai junto.`, () => { for (const x of itensDaLista(v, l)) { for (const f of fotosDe(v, x.k)) { delete v[f.k]; apagarArquivo(f.arquivoId); } delete v[x.k]; } delete v[lk]; }, 'Tirar'); };
+
 const notaVisita = (v, x, mexe) => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto || 'Foto')}</b> ${x.sit ? tag('Precisa de atenção', 'laranja') : ''}<div class="small muted">${horaDe(x.em)}${x.ativ && ativ(x.ativ) ? ` · <a href="#/atividade/${x.ativ}">#${ativ(x.ativ).num} ${esc(ativ(x.ativ).status)}</a>` : ''}</div></div>${mexe ? `<div class="ck-botoes"><button class="btn sm" data-act="visitaNota" data-arg="${v.id}|${x.k}">Editar</button></div>` : ''}${fotosHtml(v, x.k)}</div>`;
 const naVisita = arg => { const i = arg.indexOf('|'); return [visita(i < 0 ? arg : arg.slice(0, i)), i < 0 ? '' : arg.slice(i + 1)]; };
 acoes.visitaCerto = arg => { const [v, k] = naVisita(arg); v[k] = v[k]?.sit === 'Certo' ? { sit: '' } : { sit: 'Certo', obs: '', em: new Date().toISOString() }; salvar(); render(); };
@@ -66,7 +93,7 @@ acoes.visitaNota = arg => {
     } });
 };
 acoes.visitaSair = id => {
-  const v = visita(id), L = vistos(v), ruins = [...L, ...anotacoes(v)].filter(x => x.sit === 'Atenção' && !x.ativ).map(x => ({ ...x, t: x.t ? `${x.t}: ${x.obs}` : x.texto })), falta = L.filter(x => !x.sit).length;
+  const v = visita(id), L = vistos(v), ruins = [...L, ...anotacoes(v)].filter(x => x.sit === 'Atenção' && !x.ativ).map(x => ({ ...x, t: x.t ? `${x.t}: ${x.obs}` : x.texto })).concat(naoConformesDaVisita(v)), falta = L.filter(x => !x.sit).length;
   // esqueceu de terminar: a hora da saída é perguntada, e o relatório diz que foi informada depois
   const ultima = [v.chegouEm, ...[...L, ...anotacoes(v)].map(x => x.em).filter(Boolean)].sort().at(-1), esqueceu = Date.now() - new Date(ultima) > 3 * 3600000;
   const local = s => { const d = new Date(s); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -89,27 +116,32 @@ const classificarVisita = (texto, cid) => { const c = classificar(texto, cid); r
 // ---------- relatório ----------
 function partesDaVisita(v) {
   const L = vistos(v), N = anotacoes(v);
-  return { feitos: L.filter(x => x.sit), ficou: L.filter(x => !x.sit), N, novas: [...L, ...N].filter(x => x.ativ && ativ(x.ativ)?.visitaId === v.id).map(x => ativ(x.ativ)) };
+  return { feitos: L.filter(x => x.sit), ficou: L.filter(x => !x.sit), N, novas: [...L, ...N, ...listasDa(v).flatMap(l => itensDaLista(v, l))].filter(x => x.ativ && ativ(x.ativ)?.visitaId === v.id).map(x => ativ(x.ativ)) };
 }
 const rodapeVisita = v => v.saidaDepois ? 'A hora da chegada foi marcada na hora. A da saída foi informada depois.' : 'Os horários foram marcados na hora, pelo aparelho de quem visitou.';
 function relatorioVisita(v) {
-  const c = condo(v.condoId), P = partesDaVisita(v), info = (t, x) => `<div><b>${t}</b>${x}</div>`, caixa = (t, corpo) => corpo ? `<section class="card mb parte"><h3>${t}</h3>${corpo}</section>` : '';
+  const c = condo(v.condoId), P = partesDaVisita(v), info = (t, x) => `<div><b>${t}</b>${x}</div>`, fora = new Set(v.fora || []);
+  // cada parte pode ficar de fora do relatório: na tela ela fica apagada, na impressão e no texto copiado some
+  const caixa = (s, t, corpo) => corpo ? `<section class="card mb parte ${fora.has(s) ? 'fora' : ''}"><div class="row"><h3 style="flex:1">${t}</h3><label class="chk no-print entra"><input type="checkbox" data-chg="visitaParte" data-arg="${v.id}|${s}" ${fora.has(s) ? '' : 'checked'}> No relatório</label></div>${corpo}</section>` : '';
   return `<div class="row no-print mb"><button class="btn sm" data-go="#/visitas">← Visitas</button><span class="spacer"></span><button class="btn" data-act="copiarVisita" data-arg="${v.id}">Copiar em texto</button><button class="btn pri" data-act="imprimirResumo">Imprimir ou salvar em PDF</button>${menuMais([`<button data-act="excluirVisita" data-arg="${v.id}">Excluir a visita</button>`])}</div>
   <article class="resumo"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(c.nome)}</div><h1>Visita de ${fmt(iso(v.chegouEm))}</h1></div></div>
     <div class="info mb quatro">${info('Chegada', horaDe(v.chegouEm))}${info('Saída', horaDe(v.saiuEm))}${info('Tempo no prédio', duracao(v))}${info('Quem foi', esc(nomeUser(v.autor)))}</div>
-    ${caixa('Recado', v.recado && `<p style="white-space:pre-wrap;margin:0">${esc(v.recado)}</p>`)}
-    ${caixa('O que foi conferido', P.feitos.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b> ${tag(x.sit === 'Certo' ? 'Está certo' : 'Precisa de atenção', x.sit === 'Certo' ? 'verde' : 'laranja')}${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}<div class="small muted">${horaDe(x.em)}</div></div>${fotosHtml(v, x.k)}</div>`).join(''))}
-    ${caixa('O que foi anotado', P.N.map(x => notaVisita(v, x)).join(''))}
-    ${caixa('Atividades abertas a partir da visita', P.novas.map(a => `<div class="fileira row"><div><b>${esc(a.assunto)}</b><div class="small muted">#${a.num} · ${esc(a.status)}</div></div><span class="nq">até ${fmt(a.prazo).slice(0, 5)}</span></div>`).join(''))}
-    ${caixa('Ficou para a próxima', P.ficou.map(x => `<div class="fileira"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div></div>`).join(''))}
+    ${caixa('recado', 'Recado', v.recado && `<p style="white-space:pre-wrap;margin:0">${esc(v.recado)}</p>`)}
+    ${caixa('conferido', 'O que foi conferido', P.feitos.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b> ${tag(x.sit === 'Certo' ? 'Está certo' : 'Precisa de atenção', x.sit === 'Certo' ? 'verde' : 'laranja')}${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}<div class="small muted">${horaDe(x.em)}</div></div>${fotosHtml(v, x.k)}</div>`).join(''))}
+    ${listasDa(v).map(l => { const I = itensDaLista(v, l); return caixa(l.k, `${esc(l.nome)} · ${I.filter(x => x.sit === 'Conforme').length} de ${I.length} conforme`, itensConferidos(v, l)); }).join('')}
+    ${caixa('anotado', 'O que foi anotado', P.N.map(x => notaVisita(v, x)).join(''))}
+    ${caixa('atividades', 'Atividades abertas a partir da visita', P.novas.map(a => `<div class="fileira row"><div><b>${esc(a.assunto)}</b><div class="small muted">#${a.num} · ${esc(a.status)}</div></div><span class="nq">até ${fmt(a.prazo).slice(0, 5)}</span></div>`).join(''))}
+    ${caixa('ficou', 'Ficou para a próxima', P.ficou.map(x => `<div class="fileira"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div></div>`).join(''))}
     <p class="small muted">${rodapeVisita(v)}</p></article>`;
 }
 acoes.copiarVisita = id => {
-  const v = visita(id), P = partesDaVisita(v), bloco = (t, L) => L.length && `*${t}*\n${L.map(x => '• ' + x).join('\n')}`;
-  copiar([`*Visita · ${nomeCondo(v.condoId)} · ${fmt(iso(v.chegouEm))}*`, `${nomeUser(v.autor)}, das ${horaDe(v.chegouEm)} às ${horaDe(v.saiuEm)} (${duracao(v)})`, v.recado,
-    bloco('O que foi conferido', P.feitos.map(x => `${x.t}: ${x.sit === 'Certo' ? 'está certo' : x.obs}`)), bloco('O que foi anotado', P.N.map(x => `${horaDe(x.em)} ${x.texto || 'foto'}`)), bloco('Atividades abertas', P.novas.map(a => `#${a.num} ${a.assunto}`)), bloco('Ficou para a próxima', P.ficou.map(x => x.t)),
+  const v = visita(id), P = partesDaVisita(v), fora = new Set(v.fora || []), bloco = (s, t, L) => !fora.has(s) && L.length && `*${t}*\n${L.map(x => '• ' + x).join('\n')}`;
+  copiar([`*Visita · ${nomeCondo(v.condoId)} · ${fmt(iso(v.chegouEm))}*`, `${nomeUser(v.autor)}, das ${horaDe(v.chegouEm)} às ${horaDe(v.saiuEm)} (${duracao(v)})`, !fora.has('recado') && v.recado,
+    bloco('conferido', 'O que foi conferido', P.feitos.map(x => `${x.t}: ${x.sit === 'Certo' ? 'está certo' : x.obs}`)), ...listasDa(v).map(l => bloco(l.k, l.nome, itensDaLista(v, l).filter(x => x.sit).map(x => `${x.texto}: ${x.sit.toLowerCase()}${x.obs ? ` (${x.obs})` : ''}`))),
+    bloco('anotado', 'O que foi anotado', P.N.map(x => `${horaDe(x.em)} ${x.texto || 'foto'}`)), bloco('atividades', 'Atividades abertas', P.novas.map(a => `#${a.num} ${a.assunto}`)), bloco('ficou', 'Ficou para a próxima', P.ficou.map(x => x.t)),
     nFotos(v) && `${conta(nFotos(v), 'foto', 'fotos')} no relatório em PDF.`].filter(Boolean).join('\n\n'), 'Relatório copiado. Agora é só colar.');
 };
+acoes.visitaParte = (arg, el) => { const [v, s] = naVisita(arg); v.fora = el.checked ? (v.fora || []).filter(x => x !== s) : [...new Set([...(v.fora || []), s])]; salvar(); render(); };
 acoes.excluirVisita = id => { const v = visita(id); db.visitas = db.visitas.filter(x => x !== v); salvar(); location.hash = '#/visitas'; toast('Visita excluída. As atividades que nasceram dela continuam.', { desfazer: () => { db.visitas.unshift(v); } }); };
 // na atividade que nasceu da visita: as fotos daquele dia
 function cartaoVisita(a) {

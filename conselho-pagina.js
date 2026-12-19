@@ -22,7 +22,7 @@ async function ler() {
       atividades: d.atividades.filter(a => a.condoId === m.condoId && (a.checklistId || a.veioDe)).map(a => ({ ...a, quem: d.usuarios.find(u => u.id === a.responsavel)?.nome })) } : null };
 }
 // checklists.js lê de db, como no app
-function receber(novo) { dados = novo; db = novo.checklists || { modelos: [], atividades: [] }; }
+function receber(novo) { dados = novo; db = novo.checklists || { modelos: [], atividades: [] }; db.checklists = db.modelos; }
 async function responder(q, voto, comentario) {
   const x = demonstracao(); if (!x) return chamar('conselho_responder', { consulta: q, voto, comentario });
   x.d.consultas.find(y => y.id === q)['voto_' + x.m.id] = { nome: x.m.nome, voto, comentario, em: new Date().toISOString() };
@@ -61,13 +61,15 @@ function listaDeChecklists() {
   return `<h3 class="mt">Checklists do prédio</h3>${L.map(linha).join('') || '<p class="muted">Ainda não tem checklist neste prédio.</p>'}`;
 }
 // um item conferido: como estava, o que foi visto, a atividade que nasceu dele e as fotos
-function itemConferido(a, x) {
-  const g = geradaPor(a, x);
-  return `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}${g ? `<div class="small muted">Atividade #${esc(g.num)}: ${esc(g.status.toLowerCase())}${aberta(g) ? g.prazo ? `, prazo ${fmt(g.prazo)}` : '' : ` em ${fmt(g.fechamento)}`}</div>` : ''}</div>${x.sit ? tag(x.sit, x.sit === 'Conforme' ? 'verde' : 'laranja') : tag('A conferir')}${fotosHtml(a, x.k)}</div>`;
+// com check-in e checkout, o item mostra as duas marcações
+function itemConferido(a, P) {
+  const x = P[0], G = P.map(y => geradaPor(a, y)).filter(Boolean), fase = y => a.etapas ? `<span class="small muted">${FASES[y.fase]}</span> ` : '';
+  return `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${P.filter(y => y.obs).map(y => `<div class="small">${a.etapas ? `<b>${FASES[y.fase]}:</b> ` : ''}${esc(y.obs)}</div>`).join('')}${G.map(g => `<div class="small muted">Atividade #${esc(g.num)}: ${esc(g.status.toLowerCase())}${aberta(g) ? g.prazo ? `, prazo ${fmt(g.prazo)}` : '' : ` em ${fmt(g.fechamento)}`}</div>`).join('')}</div>
+    <span>${P.map(y => fase(y) + (y.sit ? tag(y.sit, y.sit === 'Conforme' ? 'verde' : 'laranja') : tag('A conferir'))).join(' ')}</span>${P.map(y => fotosHtml(a, y.k)).join('')}</div>`;
 }
 function folhaDoChecklist(ck, P) {
   const por = k => (a, b) => (a[k] || '').localeCompare(b[k] || ''), O = ocorrencias(ck), ab = O.filter(aberta).sort(por('prazo')), feitas = O.filter(a => !aberta(a)).sort(por('fechamento')).reverse().slice(0, 12);
-  const itens = a => respostas(a).map(x => itemConferido(a, x)).join(''), quem = a => a.quem ? `<div class="small muted">${esc(a.quem)}</div>` : '';
+  const itens = a => respostas(a).map((x, i) => itemConferido(a, fasesDe(a).map(f => respostas(a, f)[i]))).join('') + (a.termo && (a.termo_entrega || a.termo_devolucao) ? cartaoTermo(a, true) : ''), quem = a => a.quem ? `<div class="small muted">${esc(a.quem)}</div>` : '';
   const dia = s => !s ? 'Sem data' : `${fmt(s)} <span class="small muted">${DIAS_SEMANA[dataDe(s).getDay()]}</span>`;
   const bloco = (a, data, lado, abrir) => `<details ${abrir ? 'open' : ''}><summary><div><b>${dia(data)}</b>${quem(a)}</div>${lado}</summary>${itens(a)}</details>`;
   return `<article class="resumo"><button class="btn sm mb" data-voltar>← Voltar</button><div class="etiqueta">Checklist · ${esc(P.nome || '')}</div><h1>${esc(ck.nome)}</h1><p class="sub">${[esc(ck.local), quandoRepete(ck)].filter(Boolean).join(' · ')}</p>
