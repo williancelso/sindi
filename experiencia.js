@@ -77,7 +77,7 @@ function escolherBusca(i) { const x = busca.itens[i]; if (!x) return; fecharBusc
 function fecharBusca() { const p = $('#paleta'); p.classList.remove('show'); p.innerHTML = ''; }
 
 // ---------- atalhos do teclado ----------
-const ATALHOS = [['⌘K ou /', 'Buscar ou perguntar à Sindi'], ['N', 'Cadastrar atividade'], ['S', 'Abrir a conversa com a Sindi'], ['G e depois I', 'Ir para o Início'], ['G e depois A', 'Ir para Atividades'], ['G e depois C', 'Ir para Conversas'], ['?', 'Ver os atalhos'], ['Esc', 'Fechar janela, busca ou conversa']];
+const ATALHOS = [['⌘K ou /', 'Buscar ou perguntar à Sindi'], ['N', 'Cadastrar atividade'], ['S', 'Abrir a conversa com a Sindi'], ['G e depois P', 'Ir para o Painel'], ['G e depois A', 'Ir para Atividades'], ['G e depois C', 'Ir para Conversas'], ['?', 'Ver os atalhos'], ['Esc', 'Fechar janela, busca ou conversa']];
 acoes.atalhos = () => abrirModal({ titulo: 'Atalhos do teclado', corpo: `<div class="atalhos">${ATALHOS.map(([k, t]) => `<div class="row"><span style="flex:1">${t}</span>${k.split(' ').map(p => ['e', 'ou', 'depois'].includes(p) ? `<span class="small muted">${p}</span>` : `<kbd>${p}</kbd>`).join(' ')}</div>`).join('')}</div>` });
 let gEspera = 0;
 document.addEventListener('keydown', e => {
@@ -94,7 +94,7 @@ document.addEventListener('keydown', e => {
   }
   if (digitando || e.metaKey || e.ctrlKey || e.altKey || $('#modal').classList.contains('show') || $('#paleta').classList.contains('show')) return;
   const k = e.key.toLowerCase();
-  if (gEspera && Date.now() - gEspera < 1200) { gEspera = 0; const r = { i: 'home', a: 'atividades', c: 'whatsapp', p: 'dashboard', o: 'orcamentos', d: 'documentos' }[k]; if (r) { location.hash = '#/' + r; e.preventDefault(); } return; }
+  if (gEspera && Date.now() - gEspera < 1200) { gEspera = 0; const r = { p: 'home', a: 'atividades', c: 'whatsapp', o: 'orcamentos', d: 'documentos' }[k]; if (r) { location.hash = '#/' + r; e.preventDefault(); } return; }
   if (k === 'g') { gEspera = Date.now(); return; }
   if (k === '/') { e.preventDefault(); acoes.busca(); }
   if (k === 'n') { e.preventDefault(); location.hash = '#/nova'; }
@@ -105,7 +105,7 @@ document.addEventListener('keydown', e => {
 // ---------- boas-vindas (na primeira vez, e quando pedir de novo) ----------
 const PASSOS_BV = [
   { img: 'img/cena-jardim.png', cena: true, etiqueta: 'Boas-vindas', titulo: 'Oi! Eu sou a Sindi.', texto: 'Eu cuido do condomínio com você: atividades, conversas com os moradores, orçamentos, documentos e o que vence. Você respira, eu resolvo.' },
-  { img: 'img/sindi-padrao.png', etiqueta: '01 · Início', titulo: 'Todo dia, o que importa primeiro', texto: 'No Início eu separo o que está atrasado, o que vence hoje e o que os moradores pediram. É por onde começar a manhã.' },
+  { img: 'img/sindi-padrao.png', etiqueta: '01 · Painel', titulo: 'Todo dia, o que importa primeiro', texto: 'No Painel eu separo o que está atrasado, o que vence hoje e o que os moradores pediram. É por onde começar a manhã.' },
   { img: 'img/sindi-pensando.png', etiqueta: '02 · Busca', titulo: 'Achou, resolveu', texto: 'Aperte ⌘K (ou /) em qualquer tela para achar uma atividade, um fornecedor ou um documento. Se não achar, eu respondo.' },
   { img: 'img/sindi-plantao.png', etiqueta: '03 · WhatsApp', titulo: 'Eu atendo os moradores', texto: 'Respondo as dúvidas pelo que você me ensinou e passo para a equipe o que precisa de gente. Emergência eu aviso na hora, até de noite.' },
   { img: 'img/sindi-resolvido.png', etiqueta: '04 · Comigo', titulo: 'Pode deixar comigo', texto: 'Estou sempre no cantinho da tela. Me chama para perguntar o que vence na semana ou o telefone do encanador.' },

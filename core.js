@@ -247,14 +247,10 @@ document.addEventListener('input', e => { if (e.target.dataset.busca) filtrarTab
 function abas(lista, atual, acao) {
   return `<div class="tabs">${lista.map(a => { const [k, t] = Array.isArray(a) ? a : [a, a]; return `<button class="${k === atual ? 'on' : ''}" data-act="${acao}" data-arg="${esc(k)}">${esc(t)}</button>`; }).join('')}</div>`;
 }
-// campo: quando vem, cada linha abre as atividades daquele valor. O par pode trazer um terceiro item, que é o valor a procurar
-function barras(pares, campo) {
+function barras(pares) {
   const max = Math.max(1, ...pares.map(p => p[1]));
   if (!pares.length) return '<p class="muted">Sem dados.</p>';
-  return pares.map(([n, v, valor = n]) => {
-    const dentro = `<span>${esc(n)}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><b>${v}</b>`;
-    return campo ? `<button class="hbar" data-act="verAtividades" data-arg="${esc(campo + '|' + valor)}">${dentro}</button>` : `<div class="hbar">${dentro}</div>`;
-  }).join('');
+  return pares.map(([n, v]) => `<div class="hbar"><span>${esc(n)}</span><span class="bar"><i style="width:${(v / max) * 100}%"></i></span><b>${v}</b></div>`).join('');
 }
 const contar = (lista, fn) => Object.entries(lista.reduce((m, x) => { const k = fn(x) || '—'; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
 
@@ -280,14 +276,13 @@ document.addEventListener('change', e => {
 
 // [rota, ícone, nome, etiqueta da página]
 const MENU = [
-  ['home', 'sol', 'Início', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'], ['dashboard', 'painel', 'Painel', 'Visão geral'],
-  ['grp', 'Organização'], ['documentos', 'pasta', 'Documentos', 'Organização'], ['contratos', 'chaves', 'Contratos', 'Organização'], ['obrigacoes', 'guarda-chuva', 'Obrigações legais', 'Organização'], ['vencimentos', 'calendario', 'Vencimentos', 'Organização'],
+  ['home', 'painel', 'Painel', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'],
+  ['grp', 'Organização'], ['condominios', 'predinho', 'Condomínios', 'Organização'], ['documentos', 'pasta', 'Documentos', 'Organização'], ['contratos', 'chaves', 'Contratos', 'Organização'], ['obrigacoes', 'guarda-chuva', 'Obrigações legais', 'Organização'], ['vencimentos', 'calendario', 'Vencimentos', 'Organização'], ['inventario', 'caixa', 'Inventário', 'Organização'],
   ['grp', 'Operacional'], ['visitas', 'visita', 'Visitas', 'Operacional'], ['checklists', 'lupa', 'Checklists', 'Operacional'], ['atividades', 'prancheta', 'Atividades', 'Operacional'], ['notificacoes', 'correio', 'Notificações', 'Operacional'],
   ['grp', 'Comunicação'], ['agenda', 'agenda', 'Agenda do síndico', 'Comunicação'], ['resumo', 'balao', 'Resumo do mês', 'Comunicação'], ['conselho', 'conselho', 'Conselho', 'Comunicação'], ['terceiros', 'interfone', 'Terceiros', 'Comunicação'],
   ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
   ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
   ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Condomínio'], ['condominios', 'predinho', 'Condomínios', 'Condomínio'], ['inventario', 'caixa', 'Inventário', 'Condomínio'],
   ['grp', 'Conta'], ['historico', 'historico', 'Histórico', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
 ];
 const ROTA_MENU = { atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };

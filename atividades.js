@@ -1,4 +1,4 @@
-// Início, Painel e Atividades (lista, prioridade, calendário, kanban, ficha, estatísticas). O cadastro fica em nova-atividade.js.
+// Painel (a tela de abertura) e Atividades (lista, prioridade, calendário, kanban, ficha, estatísticas). O cadastro fica em nova-atividade.js.
 const TIPOS = ['Chamado', 'Vistoria', 'Manutenção de conservação', 'Manutenção obrigatória', 'Manutenção corretiva', 'Obra', 'Reportes de condômino'];
 const STATUS = ['Pendente', 'Em andamento', 'Aguardando assembleia', 'Resolvido'];
 const PRIOS = ['Urgente', 'Alta', 'Normal', 'Baixa'];
@@ -102,6 +102,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'O Início agora se chama Painel, e Condomínios abre a parte de Organização no menu.'],
   ['dez/2026', 'O menu agora segue a ordem do dia: Organização, Operacional e Comunicação. Em Organização ficam Documentos, Contratos e as Obrigações legais, a lista do que o prédio precisa ter em dia, com a validade e o documento anexado.'],
   ['dez/2026', 'Em Vencimentos, os contratos têm a parte deles e aviso 90 dias antes. As manutenções do inventário agora se chamam obrigações legais.'],
   ['dez/2026', 'No salão de festas, cada item é marcado no check-in e no checkout, e o termo da chave é assinado na hora, no tablet. A portaria faz isso pelo link dela, em Terceiros.'],
@@ -110,7 +111,6 @@ const NOVIDADES = [
   ['dez/2026', 'Eu leio o regimento de cada prédio e anoto as regras de notificação. A notificação vai por e-mail para a administradora, o jurídico e a equipe.'],
   ['dez/2026', 'Marcou na Agenda do síndico? O e-mail para a gerência já abre pronto, com dia, horário e pautas.'],
   ['dez/2026', 'O subsíndico acompanha os checklists do prédio dele pelo próprio link, sem senha: datas, resultado e fotos.'],
-  ['dez/2026', 'No Painel, toque numa prioridade, num tipo ou em qualquer linha dos quadros para abrir as atividades dela.'],
   ['dez/2026', 'Agenda do síndico: conselho, assembleia, café e vistoria de todos os prédios num calendário, cada um com a sua cor.'],
   ['dez/2026', 'Meus prédios: o pedido do morador agora é a primeira coisa do cartão.'],
   ['dez/2026', 'Checklist com repetição personalizada: você escolhe os dias da semana.'],
@@ -131,37 +131,6 @@ const NOVIDADES = [
   ['dez/2026', 'Telas mais leves: filtros e botões menos usados ficam guardados, e tudo cabe no celular.'],
   ['dez/2026', 'Se você começou a escrever, tocar fora da janela não apaga mais nada.'],
 ];
-
-// ================= DASHBOARD =================
-rotas.dashboard = () => {
-  const L = doCondo(db.atividades);
-  const res = L.filter(a => a.status === 'Resolvido');
-  const dentro = res.filter(a => a.fechamento && a.prazo && a.fechamento <= a.prazo).length;
-  const n = (v, t, ir) => `<div class="card ${ir ? 'abre' : ''}" ${ir ? `data-go="${ir}" role="link" tabindex="0"` : ''}><div class="n" style="font-size:26px;font-weight:700">${v}</div><div class="muted">${t}</div></div>`;
-  return `<h1>Painel</h1><p class="sub">Indicadores de atividades e manutenções${db.ui.condo ? ' · ' + esc(nomeCondo(db.ui.condo)) : ''}. Toque numa linha dos quadros para ver as atividades dela.</p>
-  <div class="grid g4 numeros">${n(L.length, 'Atividades', '#/atividades/')}${n(res.length, 'Concluídas')}${n(dentro, 'Feitas dentro do prazo')}${n(res.length - dentro, 'Feitas fora do prazo')}
-  ${n(tmr(L) + ' dias', 'Tempo médio para resolver', '#/estatisticas')}${n(L.filter(atrasada).length, 'Atrasadas', '#/atividades/atrasadas')}${n(L.filter(a => a.status === 'Em andamento').length, 'Em andamento', '#/atividades/andamento')}${n(L.filter(a => a.status === 'Aguardando assembleia').length, 'Aguardando assembleia', '#/atividades/assembleia')}</div>
-  <div class="grid g2 mt">
-    <div class="card"><h3>Distribuição por grupo</h3><p class="small muted">Clique num grupo para ver as categorias dele.</p>${contar(L, a => grupoDe(a.categoria)).map(([g, v]) => `<button class="hbar" aria-expanded="${dashGrupo === g}" data-act="dashGrupo" data-arg="${esc(g)}"><span>${dashGrupo === g ? '▾ ' : ''}${esc(g)}</span><span class="bar"><i style="width:${v / L.length * 100}%"></i></span><b>${v}</b></button>${dashGrupo === g ? `<div style="margin:0 0 8px 16px">${barras(contar(L.filter(a => grupoDe(a.categoria) === g), a => a.categoria), 'categoria')}</div>` : ''}`).join('') || '<p class="muted">Sem dados.</p>'}</div>
-    <div class="card"><h3>Por tipo</h3>${barras(contar(L, a => a.tipo), 'tipo')}</div>
-    <div class="card"><h3>Por prioridade</h3>${barras(PRIOS.map(p => [p, L.filter(a => a.prioridade === p).length]), 'prioridade')}</div>
-    <div class="card"><h3>Por origem</h3>${barras(contar(L, a => a.origem), 'origem')}</div>
-    <div class="card"><h3>Por condomínio</h3>${barras(contar(L, a => a.condoId).map(([id, v]) => [nomeCondo(id), v, id]), 'condo')}</div>
-    <div class="card"><h3>Por status</h3>${barras(STATUS.map(s => [s, L.filter(a => a.status === s).length]), 'status')}</div>
-  </div>`;
-};
-
-let dashGrupo = '';
-acoes.dashGrupo = g => { dashGrupo = dashGrupo === g ? '' : g; render(); };
-// abre a lista só com o que a linha do Painel contou, resolvidas também, para o número bater
-acoes.verAtividades = arg => {
-  const i = arg.indexOf('|'), campo = arg.slice(0, i), valor = arg.slice(i + 1);
-  Object.assign(fa, FA_LIMPO, { status: 'Todas' });
-  if (campo === 'condo') { if (condo(valor)) db.ui.condo = valor; } else fa[campo] = valor;
-  db.ui.viewAtiv = 'lista';
-  salvar();
-  location.hash = '#/atividades/';
-};
 
 // ================= ATIVIDADES =================
 const FA_LIMPO = { tipo: 'Todas', busca: '', status: 'Abertas', preset: '', de: '', ate: '', prioridade: '', origem: '', categoria: '' };

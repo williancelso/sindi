@@ -404,8 +404,6 @@ form:has([name="tipoGas"]):not(:has([name="servico"][value="Gás de cozinha"]:ch
 @keyframes cresce{from{width:0}}
 .hbar{display:grid;grid-template-columns:160px 1fr 40px;gap:10px;align-items:center;margin:8px 0;font-size:13.5px}
 .hbar .bar i{background:var(--ceu)}
-button.hbar{width:100%;padding:4px 0;margin:4px 0;border:0;background:none;text-align:left;cursor:pointer}
-button.hbar:hover span:first-child{text-decoration:underline;text-decoration-color:var(--ceu);text-decoration-thickness:2px;text-underline-offset:4px}
 .lista-predinho{list-style:none;padding-left:0;margin:0}
 .lista-predinho li{padding-left:20px;position:relative;margin:6px 0}
 .lista-predinho li::before{content:"";position:absolute;left:0;top:.36em;width:10px;height:13px;background:var(--telhado);-webkit-mask:url(img/predinho.png) center/contain no-repeat;mask:url(img/predinho.png) center/contain no-repeat}
@@ -610,7 +608,6 @@ body.fechado .app,body.fechado .fab,body.fechado .sindi-painel,body.fechado .pul
   .bv-sindi{height:150px}
   .kanban{grid-template-columns:repeat(4,82vw)}
   .hbar{grid-template-columns:110px 1fr 32px}
-  button.hbar{padding:9px 0;margin:0}
   .sindi-painel{width:100%}
   .tabs{flex-wrap:nowrap;overflow-x:auto}
   .condo-menu{display:block}

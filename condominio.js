@@ -127,7 +127,7 @@ rotas.condominios = () => `<div class="row mb"><h1 style="margin:0;flex:1">Condo
   <p class="sub">Os prédios de que você cuida. Toque em um para abrir a ficha.</p>
   ${tabela([{ t: 'Nome', f: c => `<span class="row" style="flex-wrap:nowrap">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<span><b>${esc(c.nome)}</b>${c.cnpj ? `<div class="small muted">CNPJ ${esc(c.cnpj)}</div>` : ''}</span></span>` }, { t: 'Apartamentos', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
     { t: 'Ficha', f: c => { const p = partesFicha(c), n = p.filter(Boolean).length; return tag(n === p.length ? 'Completa' : `${n} de ${p.length}`, n === p.length ? 'verde' : 'azul'); } },
-    { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Ver no Início</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button> <button class="btn sm danger" data-act="excluirCondo" data-arg="${c.id}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` }], db.condominios, { busca: 'condomínio', attrs: c => `data-go="#/condominio/${c.id}"` })}`;
+    { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Ver no Painel</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button> <button class="btn sm danger" data-act="excluirCondo" data-arg="${c.id}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` }], db.condominios, { busca: 'condomínio', attrs: c => `data-go="#/condominio/${c.id}"` })}`;
 // mostra o sistema só com este condomínio
 acoes.abrirCondo = id => { db.ui.condo = id; salvar(); location.hash = '#/home'; };
 acoes.copiarCondo = id => { const c = condo(id); copiar([c.nome, `CNPJ: ${c.cnpj || '—'}`, `Endereço: ${enderecoDe(c) || '—'}`, `Apartamentos: ${c.unidades || '—'}`, `Síndico: ${c.sindico || '—'}`, `Mandato até: ${fmt(c.mandato)}`].join('\n'), 'Dados do condomínio copiados.'); };
@@ -173,7 +173,7 @@ rotas.condominio = (id, sec) => {
     fichaVista = location.hash;
   });
   return `<div class="row mb no-print"><button class="btn sm" data-go="#/condominios">← Condomínios</button></div>
-  <div class="row"><h1 style="margin:0;flex:1" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Início</button></div>
+  <div class="row"><h1 style="margin:0;flex:1" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Painel</button></div>
   <p class="sub">Preencha o que souber. Eu guardo na hora e respondo quando você precisar.</p>
   <div class="row mb"><p class="small muted" style="flex:1;margin:0;min-width:220px"><b>Interno:</b> só a equipe do síndico. <b>Público:</b> eu também posso contar aos moradores.</p><button type="button" class="btn sm" data-act="verComoMorador" data-arg="${id}">O que o morador pode saber</button></div>
   <div class="ficha">

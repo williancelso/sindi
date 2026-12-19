@@ -60,7 +60,7 @@ rotas.predios = () => {
     ${ativsDoPredio(p.c, 'Hoje', p.doDia)}
     ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente || p.falta ? '' : '<p class="muted">Está tudo em dia por aqui.</p>'}
     <p class="small muted" style="margin:0">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
-    <div class="row pe"><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Início</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
+    <div class="row pe"><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Painel</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
 };
 // abre a tela já mostrando só este prédio
 acoes.noPredio = arg => { const [id, ir] = arg.split('|'); db.ui.condo = id; salvar(); if (location.hash === ir) render(); else location.hash = ir; };
