@@ -365,7 +365,19 @@ tr.click:hover td{background:var(--nuvem)}
 .ck-fotos img{width:100%;height:100%;object-fit:cover;display:block}
 .ck-fotos button{position:relative}.foto-hora{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:999px;background:var(--nuvem);color:var(--texto);font-size:11px;font-weight:700;line-height:1.4}
 .ck-item.foto-local .ck-texto b{font-weight:600;color:var(--suave)}
-.area-acoes{margin:2px 0 6px}
+.vistoria .barra-vist{height:8px;border-radius:999px;background:var(--ceu-t);overflow:hidden;margin:10px 0}.vistoria .barra-vist span{display:block;height:100%;background:var(--salvia);border-radius:999px}
+.areas-atalho{gap:6px}.chip-area{border:1px solid var(--linha-forte);border-radius:999px;background:var(--papel);padding:5px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--texto);cursor:pointer}
+.chip-area.pronta{background:var(--salvia);border-color:var(--salvia);color:var(--nuvem)}.chip-area.ruim{background:var(--pessego);border-color:var(--pessego)}
+.area-card{scroll-margin-top:84px}.area-card.pronta{border-color:var(--salvia)}.area-card.ruim{border-color:var(--pessego)}
+.ck-linha{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--linha)}
+.ck-linha .ck-texto{flex:1;min-width:150px;padding-top:3px}.ck-linha .ck-botoes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ck-linha .ck-fotos{margin-left:42px}
+.caixa{flex:none;width:30px;height:30px;padding:0;display:grid;place-items:center;border:2px solid var(--linha-forte);border-radius:9px;background:var(--papel);color:var(--nuvem);font-weight:800;cursor:pointer}
+.caixa:hover:not([disabled]){border-color:var(--salvia)}.caixa[disabled]{cursor:default}
+.ck-linha.ok .caixa{background:var(--salvia);border-color:var(--salvia)}.ck-linha.ruim .caixa{background:var(--pessego);border-color:var(--pessego);color:var(--texto)}
+.caixa.vazia{border-style:dashed;color:var(--telhado);cursor:default}.ck-linha.foto-local .ck-texto span{color:var(--suave);font-weight:600}
+.ck-marca{text-align:right}
+@media (max-width:600px){.ck-linha .ck-texto{min-width:0}.ck-linha .ck-botoes{width:100%;padding-left:42px}}
 .ck-foto-grande{text-align:center}
 .ck-foto-grande img{max-width:100%;max-height:65vh;border-radius:var(--raio-m)}
 .sem-foto::after{content:"Foto indisponível";font-size:11px}
