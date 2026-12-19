@@ -698,11 +698,11 @@ body[data-rota=home] .fab{display:none}
 .ps-compor .btn.icone{width:44px;min-height:44px;border-radius:999px}
 .ps-compor .gravando{border:0;padding-left:0;min-height:44px}
 .painel-sindi .voz-faixa{margin:0 0 10px}
-.ps-linha{margin:26px auto 0;text-align:center;color:var(--suave);font-size:15px;line-height:1.5}
-.ps-itens{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px}
-.ps-item{color:var(--suave);text-decoration:none;white-space:nowrap}.ps-item b{color:var(--texto);font-weight:700;font-size:16px}
-.ps-item:hover,.ps-item:focus-visible{color:var(--texto)}
-.ps-comeco{margin:10px 0 0}.ps-comeco.small{margin-top:4px}
+.ps-recentes{margin-top:44px}.ps-recentes .row{margin-bottom:8px}
+.ps-conversa{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:12px 6px;font:inherit;color:var(--texto);cursor:pointer;border-radius:0}
+.ps-conversa:first-of-type{border-top:0}.ps-conversa .ic{color:var(--telhado);flex:none}
+.ps-conversa .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-conversa:hover,.ps-conversa:focus-visible{background:var(--telhado-t);border-radius:12px}
 .ps-sug{justify-content:center;margin-top:18px}.ps-sug .btn{border-radius:999px;font-weight:600;font-size:13.5px}
 .ps-passos{margin-top:40px}
 .painel-sindi.conversando{display:flex;flex-direction:column;min-height:calc(100vh - 150px)}

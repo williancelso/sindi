@@ -60,34 +60,21 @@ function compositor(id, envia, dica) {
 }
 rotas.home = () => {
   const ultima = db.conversaSindi.at(-1);
-  if (ultima && !sindiPensando && !voz.ativa && !(Date.now() - new Date(ultima.em || 0) < PARADA)) acoes.sindiLimpar();
+  if (ultima && !sindiPensando && !voz.ativa && !(Date.now() - Math.max(new Date(ultima.em || 0), conversaReaberta) < PARADA)) acoes.sindiLimpar();
   if (db.conversaSindi.length) {
     depois(desenharSindi);
-    return `<div class="painel-sindi conversando"><div class="row ps-topo"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(64)}</button><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
+    return `<div class="painel-sindi conversando"><div class="row ps-topo"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(64)}</button><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="sindiHist">${ic('relogio', 15)} Conversas</button><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
       <div class="msgs" id="painelMsgs" aria-live="polite"></div><div class="ps-baixo">${compositor('painelTexto', 'painelEnviar', 'Responder à Sindi…')}<p class="small muted ps-aviso">A Sindi pode errar. Confira sempre a fonte.</p></div></div>`;
   }
-  const ab = doCondo(db.atividades).filter(aberta), minhas = ab.filter(a => a.responsavel === db.ui.userId);
-  const espera = semResposta(ab), atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
   const h = new Date().getHours(), nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const passos = primeirosPassos(db.ui.condo);
-  // a linha do dia: primeiro o que ela viu, depois por onde começar
-  const primeira = espera.find(a => respostaDe(a).passou) || minhasAtr[0] || atr[0] || minhasHoje[0];
-  const hoje = compromissosEntre(hojeIso(), hojeIso()), semP = hoje.filter(semPauta).length;
-  const item = (ir, n, txt, extra = '') => `<a class="ps-item" href="${ir}"><b>${n}</b> ${txt}${extra}</a>`;
-  const vistos = [
-    hoje.length && item('#/dia', hoje.length, hoje.length > 1 ? 'compromissos hoje' : 'compromisso hoje', (hoje[0].hora ? ` · ${hoje[0].hora}` : '') + (semP ? ` · ${semP > 1 ? semP + ' ' : ''}sem pauta` : '')),
-    espera.length && item('#/atividades/esperando', espera.length, espera.length > 1 ? 'moradores esperando' : 'morador esperando'),
-    atr.length && item('#/atividades/atrasadas', atr.length, atr.length > 1 ? 'atrasadas' : 'atrasada'),
-    minhasHoje.length && item('#/atividades/avencer', minhasHoje.length, 'suas para hoje'),
-  ].filter(Boolean);
-  const linha = vistos.length ? `<div class="ps-itens">${vistos.join('')}</div>${primeira ? `<p class="ps-comeco">Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?</p>` : ''}` : '<p class="ps-comeco">Tudo em dia por aqui. Fica tranquilo.</p>';
+  const passos = primeirosPassos(db.ui.condo), temHoje = compromissosEntre(hojeIso(), hojeIso()).length > 0;
   return `<div class="painel-sindi">
     <div class="ps-ola"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(128)}</button><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1></div>
     ${compositor('painelTexto', 'painelEnviar', 'Como posso ajudar hoje?')}
-    <div class="ps-linha">${linha}</div>
-    <div class="sug ps-sug">${hoje.length ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(hoje.length && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
+    <div class="sug ps-sug">${temHoje ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(temHoje && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
+    ${recentes()}
     ${passos ? `<div class="ps-passos">${passos}</div>` : ''}
   </div>`;
 };
@@ -95,6 +82,17 @@ rotas.home = () => {
 acoes.sindiCarinho = () => sindiHumor(sv.humor === 'tristinha' ? 'tristinha' : 'acenando', 2400);
 const _homeAntes = rotas.home;
 rotas.home = () => { const h = _homeAntes(); if (!sv.acenou) { sv.acenou = true; depois(() => sindiHumor('acenando', 2600)); } return h; };
+// as conversas recentes, como no Claude: a primeira pergunta é o título; tocar reabre a conversa ali mesmo
+let conversaReaberta = 0;
+function haQuanto(d) {
+  const min = (Date.now() - new Date(d)) / 6e4;
+  return min < 60 ? 'agora há pouco' : min < 1440 ? `há ${Math.round(min / 60)} h` : min < 2880 ? 'ontem' : new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+}
+function recentes() {
+  const L = db.historicoSindi.slice(0, 5); if (!L.length) return '';
+  return `<section class="ps-recentes"><div class="row"><span class="etiqueta" style="margin:0">Conversas recentes</span><span class="spacer"></span>${db.historicoSindi.length > 5 ? `<button class="link small" data-act="sindiHist">Ver todas (${db.historicoSindi.length})</button>` : ''}</div>
+    ${L.map((c, i) => `<button class="ps-conversa" data-act="sindiRetomar" data-arg="${i}">${ic('balao', 18)}<span class="t">${esc(c.msgs[0]?.texto || 'Conversa')}</span><span class="small muted">${haQuanto(c.quando)}</span></button>`).join('')}</section>`;
+}
 acoes.painelEnviar = () => {
   const el = $('#painelTexto'), q = el?.value.trim(); if (!q || sindiPensando) return;
   el.value = ''; return enviarSindi(q);
@@ -140,6 +138,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Conversas recentes no Painel, como no Claude: as últimas conversas com a Sindi ficam logo abaixo da caixa, e um toque reabre a conversa ali mesmo. Na conversa, o botão Conversas mostra todas.'],
   ['dez/2026', 'O ditado agora mostra o texto enquanto você fala, sem esperar a frase acabar. E a linha do dia no Painel ficou mais limpa: os números levam direto para cada lista.'],
   ['dez/2026', 'A Sindi agora tem rosto no Painel e na conversa: respira, pisca, acena, pensa, comemora com coração e fica tristinha se alguém for grosso. E o ditado voltou a guardar o que você fala em todos os campos.'],
   ['dez/2026', 'Painel novo, limpo: a saudação, uma caixa para conversar com a Sindi e uma linha do dia. Ao perguntar, a conversa ocupa a tela. Os números e as listas da equipe foram para o topo de Atividades, e as novidades vieram para a Ajuda.'],
