@@ -102,6 +102,7 @@ rotas.home = () => {
   <section class="secao"><div class="etiqueta">Novidades da Sindi</div><div class="card"><ul class="lista-predinho">${NOVIDADES.map(([d, t]) => `<li><b>${d}</b> · ${t}</li>`).join('')}</ul></div></section>`;
 };
 const NOVIDADES = [
+  ['dez/2026', 'Toda visita tem checklist: o checklist marcado como “da visita” entra sozinho quando você chega no prédio.'],
   ['dez/2026', 'O Início agora se chama Painel, e Condomínios abre a parte de Organização no menu.'],
   ['dez/2026', 'O menu agora segue a ordem do dia: Organização, Operacional e Comunicação. Em Organização ficam Documentos, Contratos e as Obrigações legais, a lista do que o prédio precisa ter em dia, com a validade e o documento anexado.'],
   ['dez/2026', 'Em Vencimentos, os contratos têm a parte deles e aviso 90 dias antes. As manutenções do inventário agora se chamam obrigações legais.'],

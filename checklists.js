@@ -125,7 +125,7 @@ function ultimaConferencia(itemId) {
 rotas.checklists = () => {
   const L = doCondo(db.checklists);
   return `<div class="row"><div><h1>Checklists</h1><p class="sub">O que conferir em cada lugar do prédio, no dia certo.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoChecklist">+ Novo checklist</button></div>
-  ${tabela([{ t: 'Checklist', f: c => `<b>${esc(c.nome)}</b><div class="small muted">${esc(c.condoId ? nomeCondo(c.condoId) : 'Todos os condomínios')}${c.local ? ' · ' + esc(c.local) : ''}</div>` }, { t: 'Itens', f: c => c.itens.length }, { t: 'Repetição', f: c => esc(quandoRepete(c)) },
+  ${tabela([{ t: 'Checklist', f: c => `<b>${esc(c.nome)}</b>${c.visita ? ' ' + tag('Da visita', 'azul') : ''}<div class="small muted">${esc(c.condoId ? nomeCondo(c.condoId) : 'Todos os condomínios')}${c.local ? ' · ' + esc(c.local) : ''}</div>` }, { t: 'Itens', f: c => c.itens.length }, { t: 'Repetição', f: c => esc(quandoRepete(c)) },
     { t: 'Próxima', f: c => { const a = ultimaAberta(c); return a ? `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>` : '—'; } },
     { t: 'Última', f: c => { const a = ultimaFeita(c); return a ? `${fmt(a.fechamento)} ${resultado(a)}` : '—'; } },
     { t: '', f: c => `<button class="btn sm" data-act="fazerChecklist" data-arg="${c.id}">Fazer agora</button>` }],
@@ -191,7 +191,8 @@ const SO_CONFERE = /limpeza|limpo|cheiro|odor|organiza|infiltra|rachadura|estado
 acoes.novoChecklist = condoId => montarChecklist({ condoId: condoId || db.ui.condo || '' });
 acoes.editarChecklist = id => montarChecklist(checklist(id));
 acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarChecklist({ ...ck, condoId: '', responsavel: '', itens: ck.itens.map(i => ({ texto: i.texto, grupo: i.grupo || '', ...(i.foto ? { foto: i.foto } : {}) })) }); };
-function montarChecklist(ck) {
+// pronto: quem chamou decide o que fazer com o checklist salvo (a visita, por exemplo, já o usa)
+function montarChecklist(ck, pronto) {
   if (ck.recorrencia === 'Semanal' && ck.dias?.length) ck = { ...ck, recorrencia: 'Personalizada' }; // até 17/12/2026 os dias ficavam na semanal
   const novo = !ck.id, itens = ck.itens || [], marcados = new Set(itens.filter(i => i.itemId).map(i => i.itemId));
   const doInventario = cid => (cid && db.inventario[cid]?.itens) || [];
@@ -208,7 +209,8 @@ function montarChecklist(ck) {
   abrirModal({ titulo: novo ? 'Novo checklist' : 'Editar checklist', largo: true,
     corpo: `<form id="frmCk" onsubmit="return false"><div class="grid g2">${campos1.map(f => `<div>${C[f.k]}</div>`).join('')}</div>${C.recorrencia}<div class="ck-dias">${C.dias}</div><div class="grid g2 ck-prazos"><div>${C.inicio}</div><div>${C.fim}</div></div>
       <fieldset class="f opcoes"><legend>Jeito de conferir</legend><label class="chk"><input type="checkbox" id="ckEtapas" ${ck.etapas ? 'checked' : ''}> Na entrada e na saída (check-in e checkout), como no salão em dia de festa</label>
-        <label class="chk"><input type="checkbox" id="ckTermo" ${ck.termo ? 'checked' : ''}> Com o termo de entrega e devolução da chave, assinado na hora</label></fieldset>
+        <label class="chk"><input type="checkbox" id="ckTermo" ${ck.termo ? 'checked' : ''}> Com o termo de entrega e devolução da chave, assinado na hora</label>
+        <label class="chk"><input type="checkbox" id="ckVisita" ${ck.visita ? 'checked' : ''}> É o checklist da visita: entra sozinho em toda visita ao prédio</label></fieldset>
       <h3>O que conferir</h3><div id="ckInv"></div>
       <label class="f"><span>Outros itens, um por linha</span><textarea id="ckOutros" style="min-height:150px" placeholder="Móveis:&#10;Mesas&#10;Cadeiras&#10;Eletros:&#10;Micro-ondas">${esc(textoAntes)}</textarea><small class="muted">Para separar em grupos, escreva o nome do grupo com dois-pontos no fim, como “Móveis:”, e os itens dele embaixo.</small></label>
       <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button></div>
@@ -238,7 +240,7 @@ function montarChecklist(ck) {
       $('#btnSalvar').onclick = () => {
         const d = lerCampos(todos, bg);
         if (!d.nome) return toast('Falta só o nome.');
-        Object.assign(d, { etapas: $('#ckEtapas').checked, termo: $('#ckTermo').checked });
+        Object.assign(d, { etapas: $('#ckEtapas').checked, termo: $('#ckTermo').checked, visita: $('#ckVisita').checked });
         const inventario = doInventario(d.condoId), lista = [], vistos = new Set(), antigo = id => itens.find(x => x.id === id);
         const resto = v => ({ grupo: v?.grupo || '', ...(v?.foto ? { foto: v.foto } : {}) });
         const por = (i, grupo) => { if (vistos.has(i.id)) return; vistos.add(i.id); lista.push({ id: i.id, itemId: i.id, texto: i.nome + (i.local && semAcento(i.local) !== semAcento(d.local) ? ` (${i.local})` : ''), ...resto(antigo(i.id)), ...(grupo !== undefined ? { grupo } : {}) }); };
@@ -274,6 +276,7 @@ function montarChecklist(ck) {
         const alvo = novo ? { categoria: '', comando: '', ...d, id: uid('k') } : Object.assign(checklist(ck.id) || ck, d);
         if (novo) db.checklists.push(alvo);
         acertarAberta(alvo);
+        if (pronto) { pronto(alvo); salvar(); fecharModal(); render(); return toast(novo ? 'Anotei. Checklist criado.' : 'Checklist atualizado.'); }
         salvar(); fecharModal(); render(); location.hash = '#/checklist/' + alvo.id;
         toast(novo ? 'Anotei. Checklist criado.' : 'Checklist atualizado.');
       };

@@ -3,7 +3,8 @@
 // Cada visita é um registro em db.visitas. Ao chegar, ela guarda o roteiro: o que vale olhar naquele dia.
 // As respostas ficam em campos próprios, como nos checklists: ver_<item>, reg_<anotação> e foto_<arquivo>.
 // O vistoriador também puxa um checklist do prédio: lista_<checklist> guarda a cópia dos itens, e cada item
-// conferido fica em vl_<checklist>-<item>. No relatório, cada parte pode ficar de fora (v.fora).
+// conferido fica em vl_<checklist>-<item>. O checklist marcado como "da visita" entra sozinho na chegada.
+// No relatório, cada parte pode ficar de fora (v.fora).
 const visita = id => db.visitas.find(v => v.id === id);
 const minhaVisita = () => db.visitas.find(v => !v.saiuEm && v.autor === db.ui.userId && condo(v.condoId));
 const horaDe = s => new Date(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -14,6 +15,9 @@ const nFotos = v => Object.keys(v).filter(k => k.startsWith('foto_')).length;
 const listasDa = v => Object.keys(v).filter(k => k.startsWith('lista_')).map(k => ({ k, id: k.slice(6), ...v[k] }));
 const itensDaLista = (v, l) => l.itens.map(i => ({ ...i, k: `vl_${l.id}-${i.id}`, ...v[`vl_${l.id}-${i.id}`] }));
 const naoConformesDaVisita = v => listasDa(v).flatMap(l => itensDaLista(v, l).filter(x => x.sit === 'Não conforme' && !x.ativ).map(x => ({ ...x, t: `${x.texto}: ${x.obs} · ${l.nome}` })));
+// os checklists que entram sozinhos em toda visita a este prédio
+const listasDaVisita = cid => db.checklists.filter(k => k.visita && k.itens?.length && (!k.condoId || k.condoId === cid));
+const porNaVisita = (v, ck) => { v['lista_' + ck.id] = { nome: ck.nome, itens: itensCopia(ck) }; };
 const ultimaVisita = cid => db.visitas.filter(v => v.condoId === cid && v.saiuEm).sort((a, b) => b.chegouEm.localeCompare(a.chegouEm))[0];
 
 // o que vale olhar hoje neste prédio. Assunto entre vizinhos não entra: o relatório vai para outras pessoas
@@ -25,7 +29,7 @@ function montarRoteiro(cid) {
 }
 acoes.chegar = cid => {
   const atual = minhaVisita(); if (atual) { location.hash = '#/visita/' + atual.id; return toast(`Você já está em visita no ${nomeCondo(atual.condoId)}.`); }
-  const comecar = condoId => { const v = { id: uid('v'), condoId, autor: db.ui.userId, chegouEm: new Date().toISOString(), saiuEm: '', recado: '', roteiro: montarRoteiro(condoId) }; db.visitas.unshift(v); salvar(); setTimeout(() => { location.hash = '#/visita/' + v.id; }); };
+  const comecar = condoId => { const v = { id: uid('v'), condoId, autor: db.ui.userId, chegouEm: new Date().toISOString(), saiuEm: '', recado: '', roteiro: montarRoteiro(condoId) }; listasDaVisita(condoId).forEach(ck => porNaVisita(v, ck)); db.visitas.unshift(v); salvar(); setTimeout(() => { location.hash = '#/visita/' + v.id; }); };
   cid = cid || db.ui.condo; if (cid) return comecar(cid);
   formulario({ titulo: 'Cheguei no prédio', textoSalvar: 'Cheguei', campos: [{ k: 'condoId', rotulo: 'Em qual?', tipo: 'select', opcoes: optCondos, obrig: true }], aoSalvar: d => comecar(d.condoId) });
 };
@@ -50,6 +54,8 @@ function visitaAberta(v) {
   <div class="row mb acoes-visita"><button class="btn pri" data-act="visitaFoto" data-arg="${v.id}">Tirar foto</button><button class="btn" data-act="visitaNota" data-arg="${v.id}">Anotar</button><button class="btn" data-act="visitaLista" data-arg="${v.id}">+ Checklist</button><span class="spacer"></span><button class="btn ok" data-act="visitaSair" data-arg="${v.id}">${ic('check', 17)} Terminar a visita</button></div>
   <section class="card mb"><h3>Para olhar hoje · ${L.filter(x => x.sit).length} de ${L.length}</h3>${L.length ? L.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div>${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}</div>
       <div class="ck-botoes">${lista(x) ? `<button class="btn sm" data-go="#/atividade/${x.ativ}">Fazer o checklist</button>` : ''}${bt(x, 'Certo', 'Está certo')}${bt(x, 'Atenção', 'Precisa de atenção')}<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${x.k}">+ Foto</button></div>${fotosHtml(v, x.k)}</div>`).join('') : '<p class="muted" style="margin:0">Nada pendente por aqui. Dê uma volta e me conte o que viu.</p>'}</section>
+  ${listasDa(v).length ? '' : `<section class="card chama mb"><h3>Esta visita ainda não tem checklist</h3><p class="small muted" style="margin-top:0">${db.checklists.some(k => k.itens?.length && (!k.condoId || k.condoId === v.condoId)) ? 'Puxe um checklist do prédio. Para ele entrar sozinho nas próximas visitas, marque “É o checklist da visita” ao editar.' : 'Monte o checklist da visita uma vez. Depois ele entra sozinho toda vez que alguém chegar no prédio.'}</p>
+    <div class="row">${db.checklists.some(k => k.itens?.length && (!k.condoId || k.condoId === v.condoId)) ? `<button class="btn pri" data-act="visitaLista" data-arg="${v.id}">Puxar um checklist</button>` : ''}<button class="btn" data-act="checklistDaVisita" data-arg="${v.id}">Criar o checklist da visita</button></div></section>`}
   ${listasDa(v).map(l => { const I = itensDaLista(v, l), falta = I.some(x => !x.sit);
     return `<section class="card mb"><div class="row"><h3 style="flex:1">${esc(l.nome)} · ${I.filter(x => x.sit).length} de ${I.length}</h3><button class="link" data-act="visitaTirarLista" data-arg="${v.id}|${l.k}">Tirar da visita</button></div>${itensConferidos(v, l, true)}
       ${falta ? `<div class="row mt"><button class="btn" data-act="visitaRestoLista" data-arg="${v.id}|${l.k}">${ic('check', 16)} O resto está conforme</button></div>` : ''}</section>`; }).join('')}
@@ -65,8 +71,10 @@ acoes.visitaLista = id => {
   const v = visita(id), L = db.checklists.filter(k => (!k.condoId || k.condoId === v.condoId) && k.itens?.length && !v['lista_' + k.id]);
   if (!L.length) return toast(db.checklists.some(k => !k.condoId || k.condoId === v.condoId) ? 'Os checklists deste prédio já estão na visita.' : 'Este prédio ainda não tem checklist. Dá para criar em Checklists.');
   formulario({ titulo: 'Puxar um checklist', textoSalvar: 'Puxar', campos: [{ k: 'ck', rotulo: 'Qual?', tipo: 'select', semVazio: true, opcoes: L.map(k => ({ v: k.id, t: k.nome })) }],
-    aoSalvar: d => { const ck = checklist(d.ck); v['lista_' + ck.id] = { nome: ck.nome, itens: itensCopia(ck) }; } });
+    aoSalvar: d => porNaVisita(v, checklist(d.ck)) });
 };
+// monta o checklist da visita e já põe nesta visita
+acoes.checklistDaVisita = id => { const v = visita(id); montarChecklist({ condoId: v.condoId, nome: 'Visita do síndico', visita: true }, ck => porNaVisita(v, ck)); };
 acoes.visitaConforme = arg => { const [v, k] = naVisita(arg); v[k] = v[k]?.sit === 'Conforme' ? { sit: '' } : { sit: 'Conforme', obs: '', em: new Date().toISOString() }; salvar(); render(); };
 acoes.visitaNaoConforme = arg => { const [v, k] = naVisita(arg), l = listasDa(v).find(x => k.startsWith(`vl_${x.id}-`)), i = itensDaLista(v, l).find(x => x.k === k);
   formulario({ titulo: i.texto, campos: [{ k: 'obs', rotulo: 'O que não está certo?', tipo: 'textarea', obrig: true, dica: 'Ex.: duas cadeiras quebradas' }], valores: v[k], aoSalvar: d => { v[k] = { sit: 'Não conforme', obs: limpa(d.obs), em: new Date().toISOString() }; } }); };
@@ -93,11 +101,11 @@ acoes.visitaNota = arg => {
     } });
 };
 acoes.visitaSair = id => {
-  const v = visita(id), L = vistos(v), ruins = [...L, ...anotacoes(v)].filter(x => x.sit === 'Atenção' && !x.ativ).map(x => ({ ...x, t: x.t ? `${x.t}: ${x.obs}` : x.texto })).concat(naoConformesDaVisita(v)), falta = L.filter(x => !x.sit).length;
+  const v = visita(id), L = vistos(v), ruins = [...L, ...anotacoes(v)].filter(x => x.sit === 'Atenção' && !x.ativ).map(x => ({ ...x, t: x.t ? `${x.t}: ${x.obs}` : x.texto })).concat(naoConformesDaVisita(v)), falta = L.filter(x => !x.sit).length, faltaLista = listasDa(v).reduce((n, l) => n + itensDaLista(v, l).filter(x => !x.sit).length, 0);
   // esqueceu de terminar: a hora da saída é perguntada, e o relatório diz que foi informada depois
   const ultima = [v.chegouEm, ...[...L, ...anotacoes(v)].map(x => x.em).filter(Boolean)].sort().at(-1), esqueceu = Date.now() - new Date(ultima) > 3 * 3600000;
   const local = s => { const d = new Date(s); return `${iso(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  abrirModal({ titulo: 'Terminar a visita', corpo: `${falta ? `<p>${conta(falta, 'item ficou', 'itens ficaram')} sem conferir. No relatório, ${falta === 1 ? 'ele aparece' : 'eles aparecem'} como “ficou para a próxima”.</p>` : ''}
+  abrirModal({ titulo: 'Terminar a visita', corpo: `${listasDa(v).length ? '' : '<p>Esta visita não teve checklist.</p>'}${faltaLista ? `<p>No checklist, ${conta(faltaLista, 'item ficou', 'itens ficaram')} sem marcar. Se está tudo certo, volte e toque em “O resto está conforme”.</p>` : ''}${falta ? `<p>${conta(falta, 'item ficou', 'itens ficaram')} sem conferir. No relatório, ${falta === 1 ? 'ele aparece' : 'eles aparecem'} como “ficou para a próxima”.</p>` : ''}
     ${esqueceu ? `<label class="f"><span>A que horas você saiu?</span><input type="datetime-local" id="vsSaida" value="${local(ultima)}" min="${local(v.chegouEm)}" max="${local(Date.now())}"></label>` : ''}
     ${ruins.length ? `<p>Deixe marcado o que eu devo abrir como atividade:</p>${ruins.map(x => `<label class="chk ck-abrir"><input type="checkbox" value="${esc(x.k)}" checked><span>${esc(x.t)}</span></label>`).join('')}` : ''}
     <label class="f mt"><span>Recado para o relatório (opcional)</span><textarea id="vsRecado" placeholder="Ex.: prédio limpo, portaria em ordem"></textarea></label>`,
