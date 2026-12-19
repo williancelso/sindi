@@ -766,8 +766,18 @@ details.visao .secao{margin-top:16px}
 .ps-topo .sv-toque{margin-right:10px}
 .sv-lugar{display:block;width:44px;height:44px;flex:none}.sv-lugar .sv{width:44px;height:44px}
 /* a Sindi consultando e escrevendo, como no Claude */
-.passos-ia{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 8px;font-size:12.5px;opacity:.85}
-.passos-ia span{display:inline-flex;align-items:center;gap:5px}
+.passos-ia{margin:0 0 8px;font-size:12.5px;opacity:.8}
+.passos-ia summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:4px}
+.passos-ia summary::-webkit-details-marker{display:none}
+.passos-ia summary::after{content:'›';transition:transform .15s}.passos-ia[open] summary::after{transform:rotate(90deg)}
+.passos-ia ul{margin:6px 0 0;padding-left:16px}.passos-ia li{margin:2px 0}
+.passo-vivo{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px;opacity:.85}
+.passo-vivo .pulsa{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulsa 1.1s infinite ease-in-out}
+@keyframes pulsa{50%{opacity:.25;transform:scale(.7)}}
+.indicado{margin:10px 0;padding:12px 14px;border-radius:var(--raio-m);background:var(--nuvem);color:var(--texto)}
+.indicado b{font-size:15px}.indicado .small{margin-top:2px}
+.indicado-acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+:is(.sindi-painel,.painel-sindi) .msg.ia .indicado :is(b,.small,a,button){color:var(--texto)}
 .digitando{display:inline-flex;gap:5px;padding:4px 0}.digitando span{width:7px;height:7px;border-radius:50%;background:var(--nuvem);animation:pulo 1s infinite ease-in-out}
 .digitando span:nth-child(2){animation-delay:.15s}.digitando span:nth-child(3){animation-delay:.3s}
-.fontes-web{margin-top:10px;font-size:12px;opacity:.8}.fontes-web a{color:inherit}
+.fontes-web{margin-top:6px}.fontes-web a{color:inherit}

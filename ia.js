@@ -75,8 +75,32 @@ let aoVivo = null, quadroAoVivo = 0;
 // as páginas da internet que ela usou: só o nome do site, pequeno, no pé da resposta
 const siteDe = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return ''; } };
 const fontesWebHtml = L => { const ok = (L || []).filter(f => /^https?:\/\//.test(f.url) && siteDe(f.url)); return ok.length ? `<div class="fontes-web">Na internet: ${ok.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" title="${esc(f.titulo || '')}">${esc(siteDe(f.url))}</a>`).join(' · ')}</div>` : ''; };
-const passosHtml = L => L.length ? `<div class="passos-ia">${L.map(p => `<span>${ic('lupa', 13)}${esc(p)}</span>`).join('')}</div>` : '';
-const htmlAoVivo = () => { const t = semMarcas(aoVivo.texto, true).trim(); return passosHtml(aoVivo.passos) + (t ? textoFormatado(t) : '<span class="digitando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></span>'); };
+// o que ela consultou fica recolhido numa linha só, como no Claude; enquanto trabalha, aparece só o passo de agora
+const passoVivo = L => L.length ? `<div class="passo-vivo"><span class="pulsa"></span>${esc(L.at(-1))}</div>` : '';
+const passosHtml = (L, web) => {
+  if (!L.length) return '';
+  const naWeb = L.some(p => p.startsWith('Busquei na internet')), noSistema = L.some(p => !p.startsWith('Busquei na internet'));
+  const resumo = naWeb && noSistema ? 'Consultei o sistema e a internet' : naWeb ? 'Pesquisei na internet' : 'Consultei o sistema';
+  return `<details class="passos-ia"><summary>${resumo}</summary><ul>${L.map(p => `<li>${esc(p)}</li>`).join('')}</ul>${fontesWebHtml(web)}</details>`;
+};
+// o fornecedor que ela achou na internet vira um cartão: ligar, chamar no WhatsApp, abrir o site ou cadastrar
+const soNumeros = t => String(t || '').replace(/\D/g, '');
+const comDDI = n => n.length === 10 || n.length === 11 ? '55' + n : n;
+const linkZap = t => { const n = comDDI(soNumeros(t)); return n.length >= 12 && n.length <= 13 ? `https://wa.me/${n}` : ''; };
+const linkFone = t => { const n = comDDI(soNumeros(t)); return n.length >= 10 ? `tel:+${n}` : ''; };
+function cartaoIndicado(x, i, j) {
+  const fone = linkFone(x.telefone || x.whatsapp), zap = linkZap(x.whatsapp), site = /^https?:\/\//.test(x.site || '') ? x.site : '';
+  return `<div class="indicado"><b>${esc(x.nome)}</b>
+    <div class="small">${[x.servico, [x.bairro, x.cidade].filter(Boolean).join(', '), x.telefone || x.whatsapp].filter(Boolean).map(esc).join(' · ')}</div>${x.nota ? `<div class="small muted">${esc(x.nota)}</div>` : ''}
+    <div class="indicado-acoes">${fone ? `<a class="btn sm" href="${esc(fone)}">${ic('interfone', 15)} Ligar</a>` : ''}${zap ? `<a class="btn sm" href="${esc(zap)}" target="_blank" rel="noopener noreferrer">${ic('balao', 15)} WhatsApp</a>` : ''}${site ? `<a class="btn sm" href="${esc(site)}" target="_blank" rel="noopener noreferrer">${ic('avancar', 15)} Site</a>` : ''}
+    ${x.forn && forn(x.forn) ? `<a class="small" href="#/fornecedores">Cadastrado</a>` : `<button class="btn sm" data-act="cadastrarIndicado" data-arg="${i}|${j}">${ic('mais', 15)} Cadastrar</button>`}</div></div>`;
+}
+acoes.cadastrarIndicado = arg => {
+  const [i, j] = arg.split('|').map(Number), x = db.conversaSindi[i]?.indicados?.[j]; if (!x) return;
+  formulario({ titulo: 'Novo fornecedor', campos: CAMPOS_FORN, largo: true, valores: { nome: x.nome, celular: x.whatsapp, telefone: x.telefone && x.telefone !== x.whatsapp ? x.telefone : '', site: x.site, bairro: x.bairro, cidade: x.cidade },
+    aoSalvar: d => { const id = uid('f'); db.fornecedores.push({ id, ...d }); x.forn = id; toast(`Pronto. ${d.nome} está em Fornecedores.`); } });
+};
+const htmlAoVivo = () => { const t = semMarcas(aoVivo.texto, true).trim(); return passoVivo(aoVivo.passos) + (t ? textoFormatado(t) : '<span class="digitando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></span>'); };
 const falaAgora = () => !sindiPensando ? '' : aoVivo && (aoVivo.texto || aoVivo.passos.length) ? `<div class="fala ao-vivo"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${htmlAoVivo()}</div></div>` : falaPensando;
 function mostrarAoVivo() {
   if (quadroAoVivo) return;
@@ -92,7 +116,7 @@ function mostrarAoVivo() {
 async function conversarComIA(conversa, porVoz) {
   const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
   const base = { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: orientacaoIA() };
-  const rodada = [], rascunhos = [], lembrar = [], fontes = new Map();
+  const rodada = [], rascunhos = [], lembrar = [], indicados = [], fontes = new Map();
   aoVivo = { texto: '', passos: [] };
   for (let vez = 0; vez <= 6; vez++) {
     const fim = await pedirIAFluxo({ ...base, rodada }, d => { aoVivo.texto += d; mostrarAoVivo(); }, p => { aoVivo.passos.push(p); mostrarAoVivo(); });
@@ -102,6 +126,7 @@ async function conversarComIA(conversa, porVoz) {
     const resultados = fim.chamadas.map(c => {
       aoVivo.passos.push(PASSOS_IA[c.nome]?.(c.entrada || {}) || 'Consultei o sistema');
       if (c.nome === 'preparar_atividade') { rascunhos.push(c.entrada); return 'Rascunho preparado. A pessoa vai conferir e aprovar.'; }
+      if (c.nome === 'indicar_fornecedor') { if (c.entrada?.nome && indicados.length < 3) indicados.push(c.entrada); return 'O app mostrou o cartão com os botões de contato. Não repita nome, telefone nem endereço no texto.'; }
       if (c.nome === 'sugerir_lembrete') { if (c.entrada?.frase) lembrar.push({ texto: String(c.entrada.frase).slice(0, 300) }); return 'Sugestão separada. A pessoa decide se guarda.'; }
       return consultar(c.nome, c.entrada).slice(0, LIMITE_CONSULTA);
     });
@@ -109,7 +134,7 @@ async function conversarComIA(conversa, porVoz) {
     rodada.push({ role: 'assistant', content: fim.conteudo }, { role: 'user', content: fim.chamadas.map((c, i) => ({ type: 'tool_result', tool_use_id: c.id, content: resultados[i] })) });
     if (aoVivo.texto.trim()) aoVivo.texto += '\n';
   }
-  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos, fontesWeb: [...fontes.values()],
+  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos, fontesWeb: [...fontes.values()], indicados,
     lembrar: lembrar.filter(l => !db.lembretes.some(x => semAcento(x.texto) === semAcento(l.texto))) };
 }
 
@@ -164,7 +189,8 @@ function falaSindi(m, i) {
   const contatos = achados.filter(a => a.col === 'fornecedores').map(({ x }) => `<div class="contato-sindi"><b>${esc(x.nome)}</b><br>${[x.contato, x.celular, x.email].filter(Boolean).map(esc).join(' · ') || 'Ainda sem contato.'}</div>`).join('');
   const prontas = (m.rascunhos || []).map((r, j) => `<div class="rascunho-sindi"><b>${esc(r.assunto)}</b><div class="small">${[r.predio && nomeCondo(r.predio), r.prioridade, r.prazo && `prazo ${fmt(r.prazo)}`].filter(Boolean).map(esc).join(' · ')}</div>${r.agora ? `<p class="small">${esc(r.agora)}</p>` : ''}
     ${r.ativ ? (ativ(r.ativ) ? `<a href="#/atividade/${r.ativ}">Cadastrada: #${ativ(r.ativ).num}</a>` : '<span class="small">Já foi cadastrada.</span>') : `<button class="btn sm" data-act="conferirRascunho" data-arg="${i}|${j}">Conferir e cadastrar</button>`}</div>`).join('');
-  return `${passosHtml(m.passos || [])}${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${fontesWebHtml(m.fontesWeb)}${nota}`;
+  const indicados = (m.indicados || []).map((x, j) => cartaoIndicado(x, i, j)).join('');
+  return `${passosHtml(m.passos || [], m.fontesWeb)}${textoFormatado(m.texto)}${indicados}${contatos}${prontas}${lembretesDaFala(m, i)}${nota}`;
 }
 acoes.conferirRascunho = arg => {
   const [i, j] = arg.split('|').map(Number), r = db.conversaSindi[i]?.rascunhos?.[j]; if (!r) return;
