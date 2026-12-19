@@ -135,6 +135,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'A Sindi agora age por você, com confirmação: muda situação, prazo ou quem cuida, anota andamento, conclui, responde o morador, marca e remarca compromissos, abre orçamento e pede proposta. Cada ação vem num cartão com o antes e o depois; só muda quando você toca em Confirmar, e dá para desfazer.'],
   ['dez/2026', 'A Sindi agora busca na internet o que não está no sistema. Fornecedor achado vem num cartão com Ligar, WhatsApp, Site e Cadastrar. O que ela consultou fica recolhido numa linha só, e as respostas ficaram mais curtas.'],
   ['dez/2026', 'A Sindi agora consulta o sistema sozinha, como o Claude: procura, abre os registros e confere antes de responder. A resposta aparece enquanto ela escreve, e você vê o que ela consultou.'],
   ['dez/2026', 'Conversas anteriores com a Sindi: no Painel, logo abaixo das sugestões. Um toque reabre a conversa; a lixeira ao lado exclui (dá para desfazer), e há também Excluir todas.'],

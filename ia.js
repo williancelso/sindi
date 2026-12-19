@@ -114,9 +114,9 @@ function mostrarAoVivo() {
 }
 // uma pergunta: ela consulta quantas vezes precisar (até seis rodadas) e responde
 async function conversarComIA(conversa, porVoz) {
-  const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
+  const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: ((m.texto ?? soTexto(m.html || '')) + resumoAcoes(m)).slice(0, 4000) }));
   const base = { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: orientacaoIA() };
-  const rodada = [], rascunhos = [], lembrar = [], indicados = [], fontes = new Map();
+  const rodada = [], rascunhos = [], lembrar = [], indicados = [], propostas = [], fontes = new Map();
   aoVivo = { texto: '', passos: [] };
   for (let vez = 0; vez <= 6; vez++) {
     const fim = await pedirIAFluxo({ ...base, rodada }, d => { aoVivo.texto += d; mostrarAoVivo(); }, p => { aoVivo.passos.push(p); mostrarAoVivo(); });
@@ -126,15 +126,16 @@ async function conversarComIA(conversa, porVoz) {
     const resultados = fim.chamadas.map(c => {
       aoVivo.passos.push(PASSOS_IA[c.nome]?.(c.entrada || {}) || 'Consultei o sistema');
       if (c.nome === 'preparar_atividade') { rascunhos.push(c.entrada); return 'Rascunho preparado. A pessoa vai conferir e aprovar.'; }
+      if (c.nome === 'propor_acao') { const p = prepararAcao(c.entrada || {}); if (p.erro) return { erro: p.erro }; propostas.push(p.acao); return 'O app mostrou o cartão com Confirmar. Nada muda até a pessoa confirmar: não diga que já foi feito.'; }
       if (c.nome === 'indicar_fornecedor') { if (c.entrada?.nome && indicados.length < 3) indicados.push(c.entrada); return 'O app mostrou o cartão com os botões de contato. Não repita nome, telefone nem endereço no texto.'; }
       if (c.nome === 'sugerir_lembrete') { if (c.entrada?.frase) lembrar.push({ texto: String(c.entrada.frase).slice(0, 300) }); return 'Sugestão separada. A pessoa decide se guarda.'; }
       return consultar(c.nome, c.entrada).slice(0, LIMITE_CONSULTA);
     });
     mostrarAoVivo();
-    rodada.push({ role: 'assistant', content: fim.conteudo }, { role: 'user', content: fim.chamadas.map((c, i) => ({ type: 'tool_result', tool_use_id: c.id, content: resultados[i] })) });
+    rodada.push({ role: 'assistant', content: fim.conteudo }, { role: 'user', content: fim.chamadas.map((c, i) => resultados[i]?.erro ? { type: 'tool_result', tool_use_id: c.id, content: resultados[i].erro, is_error: true } : { type: 'tool_result', tool_use_id: c.id, content: resultados[i] }) });
     if (aoVivo.texto.trim()) aoVivo.texto += '\n';
   }
-  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos, fontesWeb: [...fontes.values()], indicados,
+  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos, fontesWeb: [...fontes.values()], indicados, acoes: propostas,
     lembrar: lembrar.filter(l => !db.lembretes.some(x => semAcento(x.texto) === semAcento(l.texto))) };
 }
 
@@ -189,8 +190,8 @@ function falaSindi(m, i) {
   const contatos = achados.filter(a => a.col === 'fornecedores').map(({ x }) => `<div class="contato-sindi"><b>${esc(x.nome)}</b><br>${[x.contato, x.celular, x.email].filter(Boolean).map(esc).join(' · ') || 'Ainda sem contato.'}</div>`).join('');
   const prontas = (m.rascunhos || []).map((r, j) => `<div class="rascunho-sindi"><b>${esc(r.assunto)}</b><div class="small">${[r.predio && nomeCondo(r.predio), r.prioridade, r.prazo && `prazo ${fmt(r.prazo)}`].filter(Boolean).map(esc).join(' · ')}</div>${r.agora ? `<p class="small">${esc(r.agora)}</p>` : ''}
     ${r.ativ ? (ativ(r.ativ) ? `<a href="#/atividade/${r.ativ}">Cadastrada: #${ativ(r.ativ).num}</a>` : '<span class="small">Já foi cadastrada.</span>') : `<button class="btn sm" data-act="conferirRascunho" data-arg="${i}|${j}">Conferir e cadastrar</button>`}</div>`).join('');
-  const indicados = (m.indicados || []).map((x, j) => cartaoIndicado(x, i, j)).join('');
-  return `${passosHtml(m.passos || [], m.fontesWeb)}${textoFormatado(m.texto)}${indicados}${contatos}${prontas}${lembretesDaFala(m, i)}${nota}`;
+  const indicados = (m.indicados || []).map((x, j) => cartaoIndicado(x, i, j)).join(''), propostas = (m.acoes || []).map((x, j) => cartaoAcao(x, i, j)).join('');
+  return `${passosHtml(m.passos || [], m.fontesWeb)}${textoFormatado(m.texto)}${propostas}${indicados}${contatos}${prontas}${lembretesDaFala(m, i)}${nota}`;
 }
 acoes.conferirRascunho = arg => {
   const [i, j] = arg.split('|').map(Number), r = db.conversaSindi[i]?.rascunhos?.[j]; if (!r) return;

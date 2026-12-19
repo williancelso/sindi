@@ -122,6 +122,7 @@ const PASSOS_IA = {
   numeros: () => 'Olhei o panorama',
   preparar_atividade: e => `Preparei: ${cortaIA(e.assunto, 40)}`,
   sugerir_lembrete: () => 'Separei algo para lembrar',
+  propor_acao: e => `Preparei: ${String(e.acao || 'uma ação').replace(/_/g, ' ')}`,
   indicar_fornecedor: e => `Separei ${cortaIA(e.nome || 'um fornecedor', 40)}`,
 };
 function consultar(nome, entrada) {

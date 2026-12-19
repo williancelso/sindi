@@ -781,3 +781,9 @@ details.visao .secao{margin-top:16px}
 .digitando{display:inline-flex;gap:5px;padding:4px 0}.digitando span{width:7px;height:7px;border-radius:50%;background:var(--nuvem);animation:pulo 1s infinite ease-in-out}
 .digitando span:nth-child(2){animation-delay:.15s}.digitando span:nth-child(3){animation-delay:.3s}
 .fontes-web{margin-top:6px}.fontes-web a{color:inherit}
+/* o que a Sindi propõe fazer: só muda depois do Confirmar */
+.acao-sindi{margin:10px 0;padding:12px 14px;border-radius:var(--raio-m);background:var(--nuvem);color:var(--texto)}
+.acao-sindi .etiqueta{margin:0 0 2px}.acao-sindi ul{margin:6px 0 0;padding-left:18px;font-size:13.5px}.acao-sindi li{margin:2px 0}
+.acao-sindi s{opacity:.6}.acao-texto{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--ceu);font-size:13.5px;white-space:pre-wrap}
+.acao-sindi.recusado{opacity:.7}.acao-feita{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--texto)}
+:is(.sindi-painel,.painel-sindi) .msg.ia .acao-sindi :is(b,li,p,.small,.etiqueta,s){color:var(--texto)}
