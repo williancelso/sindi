@@ -45,43 +45,68 @@ const doRascunho = x => ({
   agora: x.agora, faltando: [...(x.predio ? [] : ['Em qual condomínio?']), ...x.perguntas],
 });
 
-// Os dados que vão junto com uma pergunta. Telefone, e-mail, CPF, conta de banco e nome de morador ficam aqui.
-const LIMITE_CONTEXTO = 60000; // letras: uns 20 mil tokens, poucos centavos de dólar
+// Telefone, e-mail e CPF que estejam no meio de um texto não vão para a IA (as consultas estão em ia-consultas.js)
 const semContato = t => t.replace(/\S+@\S+\.\w+/g, '[e-mail]').replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[documento]').replace(/(\+?55\s?)?\(?\b\d{2}\)?\s?9?\d{4}-?\d{4}\b(?!\/)/g, '[telefone]');
-function contextoIA() {
-  const corta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
-  const linha = (col, x, ...partes) => `- [${col}/${x.id}] ${partes.filter(Boolean).join(' | ')}`;
-  const onde = x => x.condoId ? nomeCondo(x.condoId) : 'todos os prédios', data = s => s ? `${fmt(s)} (${faltam(s)})` : '';
-  const desde = n => somaDias(hojeIso(), -n), meus = col => doCondo(db[col]);
-  const ativLinha = a => linha('atividades', a, `#${a.num} ${a.assunto}`, onde(a), `${a.tipo}, ${a.categoria}`, a.prioridade, a.status, a.prazo && `prazo ${data(a.prazo)}`, a.fechamento && `concluída em ${fmt(a.fechamento)}`,
-    a.responsavel && `com ${nomeUser(a.responsavel)}`, a.fornecedorId && `fornecedor ${nomeForn(a.fornecedorId)}`, ehPedido(a) && `pedido de morador${a.morador?.unidade ? `, unidade ${a.morador.unidade}` : ''}${aberta(a) && !respostaDe(a).em ? ', ainda sem resposta' : ''}`,
-    corta(a.descricao, 300), a.solucao && `solução: ${corta(a.solucao, 200)}`, a.acompanhamentos?.length && `último andamento em ${fmt(a.acompanhamentos.at(-1).data)}: ${corta(a.acompanhamentos.at(-1).texto, 200)}`);
-  const predio = c => [`- [condominios/${c.id}] ${c.nome}`, ...TOPICOS.filter(s => !['banco', 'contato'].includes(s.k)).flatMap(s => linhasDosCampos(c, s)).filter(l => !l.startsWith('Nome: ')),
-    ...['corpo', 'prestadores', 'setores'].flatMap(k => (c[k] || []).filter(x => x.nome).map(x => `${x[LISTAS_FICHA[k].chave]}${k === 'setores' ? ' da administradora' : ''}: ${x.nome}`))].join('; ');
-  const partes = [
-    ['Prédios', db.condominios.filter(c => !db.ui.condo || c.id === db.ui.condo).map(predio)],
-    ['O que a equipe pediu para eu lembrar (vale para as próximas conversas)', db.lembretes.filter(l => !l.condoId || !db.ui.condo || l.condoId === db.ui.condo).map(l => `- ${onde(l)}: ${corta(l.texto, 400)}`)],
-    ['Equipe', db.usuarios.filter(u => u.status !== 'Inativo').map(u => `- ${u.nome}, ${u.papel}${u.id === db.ui.userId ? ' (é quem está falando com você)' : ''}`)],
-    ['Atividades abertas', meus('atividades').filter(aberta).sort((a, b) => (a.prazo || '9').localeCompare(b.prazo || '9')).map(ativLinha)],
-    ['Agenda do síndico, dos últimos 30 dias em diante', meus('eventos').filter(e => e.data >= desde(30)).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)).map(e => `- ${[e.titulo, e.titulo !== e.tipo && e.tipo, onde(e), data(e.data), horarioDe(e), e.local, e.obs && nomeDaObs(e.tipo).toLowerCase() + ': ' + corta(e.obs, 200)].filter(Boolean).join(' | ')}`)],
-    ['O que tem data para vencer nos próximos 120 dias, ou já venceu', vencimentos().filter(v => v.falta <= 120).map(v => `- ${v.titulo}${v.detalhe ? ` (${v.detalhe})` : ''} | ${onde(v)} | ${data(v.data)}`)],
-    ['Orçamentos', meus('orcamentos').filter(o => o.status !== 'Cancelado').map(o => linha('orcamentos', o, `#${o.num} ${o.titulo}`, onde(o), o.status, o.prazo && `prazo ${data(o.prazo)}`, (o.propostas || []).map(p => `${nomeForn(p.fornecedorId)}: ${p.valor > 0 ? brl(p.valor) : 'sem valor ainda'}`).join(', ')))],
-    ['Pagamentos em aberto e dos últimos 60 dias', meus('pagamentos').filter(p => p.status !== 'Pago' || p.vencimento >= desde(60)).map(p => linha('pagamentos', p, p.titulo, onde(p), brl(p.valor), p.status, `vence ${data(p.vencimento)}`))],
-    ['Documentos', meus('documentos').map(d => linha('documentos', d, `${d.tipo}: ${d.titulo}`, onde(d), d.vigencia && `vale até ${data(d.vigencia)}`, d.assistente && d.texto && `texto: ${corta(d.texto, 6000)}`))],
-    ['O que a equipe já ensinou', db.baseIA.filter(k => !k.condoId || !db.ui.condo || k.condoId === db.ui.condo).map(k => linha('baseIA', k, onde(k), `${k.pergunta}: ${corta(k.resposta, 600)}`))],
-    ['Notificações a unidades no último ano', meus('notificacoes').filter(n => n.dataFato >= desde(365)).map(n => linha('notificacoes', n, `unidade ${n.unidade}`, onde(n), n.infracao, n.etapa, n.situacao, n.dataFato && `fato em ${fmt(n.dataFato)}`))],
-    ['Visitas dos últimos 90 dias', meus('visitas').filter(v => iso(v.chegouEm) >= desde(90)).map(v => linha('visitas', v, onde(v), fmt(iso(v.chegouEm)), nomeUser(v.autor), v.saiuEm ? '' : 'em andamento'))],
-    ['Conversas do WhatsApp', [`- abertas: ${meus('conversas').filter(c => c.status !== 'Encerrada').length}, das quais ${meus('conversas').filter(c => c.status !== 'Encerrada' && c.gravidade === 'Emergência').length} de emergência. O conteúdo fica em Conversas.`]],
-    ['Atividades concluídas nos últimos 60 dias', meus('atividades').filter(a => !aberta(a) && a.fechamento >= desde(60)).sort((a, b) => b.fechamento.localeCompare(a.fechamento)).map(ativLinha)],
-  ];
-  // o que não couber é dito, para ela não responder como se tivesse visto tudo
-  let t = `A pessoa está olhando: ${db.ui.condo ? nomeCondo(db.ui.condo) : 'todos os prédios'}.`;
-  for (const [titulo, L] of partes) {
-    t += `\n\n${titulo}:`;
-    let n = 0; while (n < L.length && t.length + L[n].length < LIMITE_CONTEXTO) t += '\n' + L[n++];
-    if (!L.length) t += ' nada.'; else if (n < L.length) t += `\n(mais ${L.length - n} que não couberam aqui)`;
+
+// A resposta da conversa chega aos pedaços: o texto vai aparecendo e, quando ela quer consultar, o app consulta e devolve.
+async function pedirIAFluxo(dados, aoTexto) {
+  const r = await fetch(`${SUPABASE.url}/functions/v1/sindi-ia`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chave: ESPACO, tarefa: 'conversar', ...dados }), signal: AbortSignal.timeout(120000) });
+  if (!r.ok || !/ndjson/.test(r.headers.get('content-type') || '')) {
+    const corpo = await r.json().catch(() => ({})); if (corpo.motivo === 'desligada') ia.ligada = false;
+    throw Object.assign(new Error('ia'), { motivo: corpo.motivo });
   }
-  return semContato(t);
+  const leitor = r.body.getReader(), dec = new TextDecoder(); let resto = '', fim = null;
+  for (;;) {
+    const { value, done } = await leitor.read(); if (done) break;
+    resto += dec.decode(value, { stream: true });
+    for (let n; (n = resto.indexOf('\n')) >= 0;) {
+      const l = resto.slice(0, n); resto = resto.slice(n + 1); if (!l.trim()) continue;
+      const ev = JSON.parse(l); if (ev.t === 'texto') aoTexto(ev.d); else fim = ev;
+    }
+  }
+  if (!fim || fim.t === 'erro') throw Object.assign(new Error('ia'), { motivo: fim?.motivo });
+  return fim;
+}
+// os códigos que ela escreve entre colchetes duplos viram as fontes da resposta; no texto, somem
+const marcasDe = t => [...new Set([...t.matchAll(/\[\[([a-zA-Z]+\/[^\]\s]+)\]\]/g)].map(m => m[1]))].slice(0, 12);
+const semMarcas = (t, escrevendo) => (escrevendo ? t.replace(/\[\[[^\]]*$/, '') : t).replace(/\s*\[\[[^\]]*\]\]/g, '');
+// o que ela está escrevendo agora, com as consultas que já fez (como os passos do Claude)
+let aoVivo = null, quadroAoVivo = 0;
+const passosHtml = L => L.length ? `<div class="passos-ia">${L.map(p => `<span>${ic('lupa', 13)}${esc(p)}</span>`).join('')}</div>` : '';
+const htmlAoVivo = () => { const t = semMarcas(aoVivo.texto, true).trim(); return passosHtml(aoVivo.passos) + (t ? textoFormatado(t) : '<span class="digitando" aria-label="A Sindi está procurando"><span></span><span></span><span></span></span>'); };
+const falaAgora = () => !sindiPensando ? '' : aoVivo && (aoVivo.texto || aoVivo.passos.length) ? `<div class="fala ao-vivo"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${htmlAoVivo()}</div></div>` : falaPensando;
+function mostrarAoVivo() {
+  if (quadroAoVivo) return;
+  quadroAoVivo = requestAnimationFrame(() => {
+    quadroAoVivo = 0; if (!aoVivo) return;
+    const els = $$('.fala.ao-vivo .msg'); if (!els.length) return desenharSindi();
+    for (const el of els) el.innerHTML = htmlAoVivo();
+    if ($('#painelMsgs')) $('#content').scrollTop = 1e6;
+    $('#sindiMsgs').scrollTop = 1e6;
+  });
+}
+// uma pergunta: ela consulta quantas vezes precisar (até seis rodadas) e responde
+async function conversarComIA(conversa, porVoz) {
+  const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
+  const base = { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: orientacaoIA() };
+  const rodada = [], rascunhos = [], lembrar = [];
+  aoVivo = { texto: '', passos: [] };
+  for (let vez = 0; vez <= 6; vez++) {
+    const fim = await pedirIAFluxo({ ...base, rodada }, d => { aoVivo.texto += d; mostrarAoVivo(); });
+    ia.usadas++;
+    if (fim.t !== 'ferramentas') { if (fim.cortada) aoVivo.texto += '\n(A resposta ficou longa e eu parei aqui. Quer que eu continue?)'; break; }
+    const resultados = fim.chamadas.map(c => {
+      aoVivo.passos.push(PASSOS_IA[c.nome]?.(c.entrada || {}) || 'Consultei o sistema');
+      if (c.nome === 'preparar_atividade') { rascunhos.push(c.entrada); return 'Rascunho preparado. A pessoa vai conferir e aprovar.'; }
+      if (c.nome === 'sugerir_lembrete') { if (c.entrada?.frase) lembrar.push({ texto: String(c.entrada.frase).slice(0, 300) }); return 'Sugestão separada. A pessoa decide se guarda.'; }
+      return consultar(c.nome, c.entrada).slice(0, LIMITE_CONSULTA);
+    });
+    mostrarAoVivo();
+    rodada.push({ role: 'assistant', content: fim.conteudo }, { role: 'user', content: fim.chamadas.map((c, i) => ({ type: 'tool_result', tool_use_id: c.id, content: resultados[i] })) });
+    if (aoVivo.texto.trim()) aoVivo.texto += '\n';
+  }
+  return { texto: semMarcas(aoVivo.texto).trim() || 'Não consegui montar a resposta agora. Pergunta de novo?', citados: marcasDe(aoVivo.texto), rascunhos, passos: aoVivo.passos,
+    lembrar: lembrar.filter(l => !db.lembretes.some(x => semAcento(x.texto) === semAcento(l.texto))) };
 }
 
 // ---------- conversa com a Sindi ----------
@@ -96,12 +121,8 @@ async function responder(q, conversa, porVoz) {
   const pronta = respostaReservada(q); if (pronta) return pronta;
   const lembrar = pedidoDeLembrar(q); if (lembrar) return lembrar;
   const dia = !/pauta/.test(semAcento(q)) && q.split(/\s+/).length <= 14 && agendaNaConversa(semAcento(q)); if (dia) return dia;
-  try {
-    const falas = conversa.slice(-12).map(m => ({ de: m.de, texto: (m.texto ?? soTexto(m.html || '')).slice(0, 4000) }));
-    const r = await pedirIA('conversar', { falas, voz: !!porVoz, predio: db.ui.condo, hoje: hojePorExtenso(), listas: listasIA(), contexto: contextoIA() });
-    ia.usadas++;
-    return { texto: r.resposta, citados: r.citados, rascunhos: r.atividades, lembrar: (r.lembrar || []).filter(t => !db.lembretes.some(l => semAcento(l.texto) === semAcento(t))).map(texto => ({ texto })) };
-  } catch (e) { return { ...responderSindi(q), nota: motivoIA(e) + ' Respondi do jeito simples.' }; }
+  try { return await conversarComIA(conversa, porVoz); }
+  catch (e) { console.error(e); return { ...responderSindi(q), nota: motivoIA(e) + ' Respondi do jeito simples.' }; }
 }
 let sindiPensando = false;
 // manda a pergunta e devolve a resposta, que também vai para a conversa (a voz, em voz.js, lê essa resposta)
@@ -112,7 +133,7 @@ async function enviarSindi(q, porVoz) {
   if (document.body.dataset.rota === 'home' && !$('#painelMsgs')) render(); // no Painel, a primeira pergunta abre a conversa em tela cheia
   sindiPensando = true; desenharSindi(); sindiHumor(sindiSente(q) === 'tristinha' ? 'tristinha' : 'pensando');
   const [r] = await Promise.all([responder(q, conversa, porVoz), new Promise(ok => setTimeout(ok, 650))]);
-  const m = { de: 'ia', ...r, em: new Date().toISOString() }; sindiPensando = false; conversa.push(m); salvar(); desenharSindi(); if (!voz.ativa) sindiReage(q, m);
+  const m = { de: 'ia', ...r, em: new Date().toISOString() }; sindiPensando = false; aoVivo = null; conversa.push(m); salvar(); desenharSindi(); if (!voz.ativa) sindiReage(q, m);
   return m;
 }
 acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q || sindiPensando) return; $('#sindiTexto').value = ''; return enviarSindi(q); };
@@ -140,7 +161,7 @@ function falaSindi(m, i) {
   const prontas = (m.rascunhos || []).map((r, j) => `<div class="rascunho-sindi"><b>${esc(r.assunto)}</b><div class="small">${[r.predio && nomeCondo(r.predio), r.prioridade, r.prazo && `prazo ${fmt(r.prazo)}`].filter(Boolean).map(esc).join(' · ')}</div>${r.agora ? `<p class="small">${esc(r.agora)}</p>` : ''}
     ${r.ativ ? (ativ(r.ativ) ? `<a href="#/atividade/${r.ativ}">Cadastrada: #${ativ(r.ativ).num}</a>` : '<span class="small">Já foi cadastrada.</span>') : `<button class="btn sm" data-act="conferirRascunho" data-arg="${i}|${j}">Conferir e cadastrar</button>`}</div>`).join('');
   const links = achados.filter(a => a.col !== 'fornecedores').map(a => `<a href="${esc(a.link[0])}">${esc(a.link[1])}</a>`).join(' · ');
-  return `${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${links ? `<div class="q">Fonte: ${links}</div>` : ''}${nota}`;
+  return `${passosHtml(m.passos || [])}${textoFormatado(m.texto)}${contatos}${prontas}${lembretesDaFala(m, i)}${links ? `<div class="q">Fonte: ${links}</div>` : ''}${nota}`;
 }
 acoes.conferirRascunho = arg => {
   const [i, j] = arg.split('|').map(Number), r = db.conversaSindi[i]?.rascunhos?.[j]; if (!r) return;

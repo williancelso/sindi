@@ -138,6 +138,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'A Sindi agora consulta o sistema sozinha, como o Claude: procura, abre os registros e confere antes de responder. A resposta aparece enquanto ela escreve, e você vê o que ela consultou.'],
   ['dez/2026', 'Conversas recentes no Painel, como no Claude: as últimas conversas com a Sindi ficam logo abaixo da caixa, e um toque reabre a conversa ali mesmo. Na conversa, o botão Conversas mostra todas.'],
   ['dez/2026', 'O ditado agora mostra o texto enquanto você fala, sem esperar a frase acabar. E a linha do dia no Painel ficou mais limpa: os números levam direto para cada lista.'],
   ['dez/2026', 'A Sindi agora tem rosto no Painel e na conversa: respira, pisca, acena, pensa, comemora com coração e fica tristinha se alguém for grosso. E o ditado voltou a guardar o que você fala em todos os campos.'],
