@@ -63,7 +63,7 @@ rotas.home = () => {
   if (ultima && !sindiPensando && !voz.ativa && !(Date.now() - new Date(ultima.em || 0) < PARADA)) acoes.sindiLimpar();
   if (db.conversaSindi.length) {
     depois(desenharSindi);
-    return `<div class="painel-sindi conversando"><div class="row ps-topo"><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
+    return `<div class="painel-sindi conversando"><div class="row ps-topo"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(64)}</button><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
       <div class="msgs" id="painelMsgs" aria-live="polite"></div><div class="ps-baixo">${compositor('painelTexto', 'painelEnviar', 'Responder à Sindi…')}<p class="small muted ps-aviso">A Sindi pode errar. Confira sempre a fonte.</p></div></div>`;
   }
   const ab = doCondo(db.atividades).filter(aberta), minhas = ab.filter(a => a.responsavel === db.ui.userId);
@@ -80,13 +80,17 @@ rotas.home = () => {
   const vistos = [dia, ...partes].filter(Boolean);
   const linha = vistos.length ? `Já vi aqui: ${vistos.length > 1 ? vistos.slice(0, -1).join(', ') + ' e ' + vistos.at(-1) : vistos[0]}.${primeira ? ` Quer começar por <a href="#/atividade/${primeira.id}">${esc(primeira.assunto)}</a>?` : ''}` : 'Tudo em dia por aqui. Fica tranquilo.';
   return `<div class="painel-sindi">
-    <div class="ps-ola"><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1></div>
+    <div class="ps-ola"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(128)}</button><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1></div>
     ${compositor('painelTexto', 'painelEnviar', 'Como posso ajudar hoje?')}
     <p class="ps-linha"><img src="img/sindi-icone.png" alt=""><span>${linha}</span></p>
     <div class="sug ps-sug">${hoje.length ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(hoje.length && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
     ${passos ? `<div class="ps-passos">${passos}</div>` : ''}
   </div>`;
 };
+// na primeira vez no Painel ela acena; tocar nela também faz acenar
+acoes.sindiCarinho = () => sindiHumor(sv.humor === 'tristinha' ? 'tristinha' : 'acenando', 2400);
+const _homeAntes = rotas.home;
+rotas.home = () => { const h = _homeAntes(); if (!sv.acenou) { sv.acenou = true; depois(() => sindiHumor('acenando', 2600)); } return h; };
 acoes.painelEnviar = () => {
   const el = $('#painelTexto'), q = el?.value.trim(); if (!q || sindiPensando) return;
   el.value = ''; return enviarSindi(q);
@@ -132,6 +136,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'A Sindi agora tem rosto no Painel e na conversa: respira, pisca, acena, pensa, comemora com coração e fica tristinha se alguém for grosso. E o ditado voltou a guardar o que você fala em todos os campos.'],
   ['dez/2026', 'Painel novo, limpo: a saudação, uma caixa para conversar com a Sindi e uma linha do dia. Ao perguntar, a conversa ocupa a tela. Os números e as listas da equipe foram para o topo de Atividades, e as novidades vieram para a Ajuda.'],
   ['dez/2026', 'Conversa por voz: com a caixa da conversa vazia, toque nas ondinhas ao lado do microfone, fale, e a Sindi responde em voz alta e volta a ouvir. E, ao ditar em qualquer campo, aparecem as ondas da voz e o tempo, com ✓ para terminar e ✕ para descartar.'],
   ['dez/2026', 'Relatório da visita com capa: no PDF, a primeira página traz a logo, o nome e o endereço do prédio, pronta para mandar aos moradores.'],

@@ -708,3 +708,49 @@ details.visao>summary{cursor:pointer;font-weight:700;color:var(--telhado);paddin
 details.visao>summary::before{content:'▸ ';}details.visao[open]>summary::before{content:'▾ '}
 details.visao .secao{margin-top:16px}
 @media (max-width:760px){.painel-sindi:not(.conversando){padding-top:2vh}.ps-ola h1{font-size:30px}.ps-compor textarea{font-size:16px}}
+/* a Sindi viva: respira, pisca e reage à conversa */
+.sv{display:block;overflow:visible}.sv.sv-rosto{overflow:hidden}
+.sv .sv-sombra{fill:var(--telhado);opacity:.14}
+.sv .sv-pe{fill:var(--telhado)}.sv .sv-braco{fill:var(--ceu)}.sv .sv-predio{fill:var(--ceu)}
+.sv .sv-telhado{fill:none;stroke:var(--telhado);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.sv .sv-jan{fill:var(--nuvem)}.sv .sv-porta,.sv .sv-boch{fill:var(--pessego)}
+.sv .sv-olho,.sv .sv-boca-fala{fill:var(--texto)}
+.sv :is(.sv-boca,.sv-boca-triste,.sv-feliz,.sv-sobr){fill:none;stroke:var(--texto);stroke-width:2.2;stroke-linecap:round}.sv .sv-sobr{stroke-width:1.8}
+.sv .sv-pontos circle{fill:var(--telhado)}.sv .sv-coracao{fill:var(--pessego)}
+.sv :is(.sv-feliz,.sv-sobr,.sv-boca-triste,.sv-boca-fala,.sv-pontos,.sv-coracao){opacity:0;transition:opacity .25s}
+.sv :is(.sv-olhos,.sv-boca,.sv-braco,.sv-corpo,.sv-rosto-g){transition:transform .35s var(--anda),opacity .25s}
+.sv .sv-corpo,.sv .sv-braco,.sv .sv-olhos,.sv .sv-rosto-g{transform-box:fill-box}
+.sv .sv-corpo{transform-origin:50% 100%;animation:sv-respira 4.2s ease-in-out infinite}
+.sv .sv-olhos{transform-origin:50% 50%;animation:sv-pisca 4.8s infinite}
+.sv .sv-be{transform-origin:100% 20%}.sv .sv-bd{transform-origin:0% 20%}
+/* acenando: o bracinho direito sobe e balança */
+.sv.acenando .sv-bd{animation:sv-acena .9s ease-in-out infinite}
+/* pensando: olha para o lado e os três pontinhos aparecem */
+.sv.pensando .sv-olhos{transform:translate(3px,-2px);animation:none}
+.sv.pensando .sv-pontos{opacity:1}.sv.pensando .sv-pontos circle{animation:sv-ponto 1.2s infinite}
+.sv.pensando .sv-pontos circle:nth-child(2){animation-delay:.2s}.sv.pensando .sv-pontos circle:nth-child(3){animation-delay:.4s}
+/* resolvido: olhos fechados de alegria, coração e um pulinho */
+.sv.resolvido .sv-olhos{opacity:0;animation:none}.sv.resolvido .sv-feliz{opacity:1}
+.sv.resolvido .sv-coracao{opacity:1;animation:sv-coracao 1.3s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 50%}
+.sv.resolvido .sv-corpo{animation:sv-pulo .7s ease-out 2}
+/* falando: a boca abre e fecha */
+.sv.falando .sv-boca{opacity:0}.sv.falando .sv-boca-fala{opacity:1;animation:sv-fala .32s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 50%}
+/* tristinha: olhos baixos, boca para baixo, bracinhos caídos e um suspiro lento. Sem choro. */
+.sv.tristinha .sv-olhos{transform:translateY(2.5px) scaleY(.75)}
+.sv.tristinha .sv-boca{opacity:0}.sv.tristinha .sv-boca-triste,.sv.tristinha .sv-sobr{opacity:1}
+.sv.tristinha .sv-be{transform:rotate(12deg)}.sv.tristinha .sv-bd{transform:rotate(-12deg)}
+.sv.tristinha .sv-corpo{animation:sv-suspiro 5s ease-in-out infinite}
+@keyframes sv-respira{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,.985)}}
+@keyframes sv-pisca{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes sv-acena{0%,100%{transform:rotate(-105deg)}50%{transform:rotate(-140deg)}}
+@keyframes sv-ponto{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes sv-coracao{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes sv-pulo{0%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+@keyframes sv-fala{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}
+@keyframes sv-suspiro{0%,100%{transform:translateY(0)}50%{transform:translateY(2px) scale(1.01,.98)}}
+@media (prefers-reduced-motion:reduce){.sv *{animation:none!important}}
+.sv-toque{background:none;border:0;padding:0;cursor:pointer;display:inline-block}
+.ps-ola .sv-toque{display:block;margin:0 auto 6px}
+.ps-ola h1::after{content:none}
+.ps-topo .sv-toque{margin-right:10px}
+.sv-lugar{display:block;width:44px;height:44px;flex:none}.sv-lugar .sv{width:44px;height:44px}

@@ -285,6 +285,7 @@ function desenharSindi() {
   $('#sindiCondo').innerHTML = `<option value="">Todos os condomínios</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === db.ui.condo ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}`;
   const sug = ['Minha agenda de hoje', 'O que eu devo fazer hoje?', 'O que está atrasado?', 'Quem está esperando resposta?', 'O que vence esta semana?', 'Orçamentos em aberto', 'Telefone do fornecedor do elevador', 'Quantos extintores tem?', 'Quais áreas comuns tem?', 'Qual o horário da piscina?', 'Contratos que vencem'];
   const falas = db.conversaSindi.map((m, i) => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${falaSindi(m, i)}</div></div>`).join('') + (sindiPensando ? falaPensando : '');
+  const lugar = $('#svLateral'); if (lugar && !lugar.firstChild) lugar.innerHTML = sindiViva(44, true);
   const noPainel = $('#painelMsgs'); // no Painel, a mesma conversa ocupa a tela
   if (noPainel) { noPainel.innerHTML = falas; $('#content').scrollTop = 1e6; }
   $('#sindiMsgs').innerHTML = db.conversaSindi.length ? db.conversaSindi.map((m, i) => m.de === 'eu' ? `<div class="fala dir"><div class="msg">${esc(m.texto)}</div></div>` : `<div class="fala"><img class="av" src="img/sindi-icone.png" alt=""><div class="msg ia">${falaSindi(m, i)}</div></div>`).join('') + (sindiPensando ? falaPensando : '')

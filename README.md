@@ -41,6 +41,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `styles.css` | Visual, nas cores da Sindi |
 | `img/` | Sindi (expressões, ícone e logotipo) e a cena do jardim, exportadas do brand book |
 | `icones.js` | Ícones da Sindi |
+| `sindi-viva.js` | A Sindi desenhada em código, que respira, pisca e reage à conversa: acena, pensa, comemora com coração, fala e fica tristinha (sem choro) com grosseria |
 | `voz.js` | Conversa por voz com a Sindi: ouve, responde em voz alta (voz do próprio aparelho) e volta a ouvir. Com a IA ligada, pede resposta curta, de falar |
 | `experiencia.js` | Busca rápida, atalhos, boas-vindas e menu no celular |
 | `config.js` | Endereço do banco da equipe (Supabase) |

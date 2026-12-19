@@ -110,9 +110,9 @@ async function enviarSindi(q, porVoz) {
   const conversa = db.conversaSindi; // se a pessoa começar outra conversa enquanto espera, a resposta fica nesta
   conversa.push({ de: 'eu', texto: q, em: new Date().toISOString() }); salvar();
   if (document.body.dataset.rota === 'home' && !$('#painelMsgs')) render(); // no Painel, a primeira pergunta abre a conversa em tela cheia
-  sindiPensando = true; desenharSindi();
+  sindiPensando = true; desenharSindi(); sindiHumor(sindiSente(q) === 'tristinha' ? 'tristinha' : 'pensando');
   const [r] = await Promise.all([responder(q, conversa, porVoz), new Promise(ok => setTimeout(ok, 650))]);
-  const m = { de: 'ia', ...r, em: new Date().toISOString() }; sindiPensando = false; conversa.push(m); salvar(); desenharSindi();
+  const m = { de: 'ia', ...r, em: new Date().toISOString() }; sindiPensando = false; conversa.push(m); salvar(); desenharSindi(); if (!voz.ativa) sindiReage(q, m);
   return m;
 }
 acoes.sindiEnviar = () => { const q = $('#sindiTexto').value.trim(); if (!q || sindiPensando) return; $('#sindiTexto').value = ''; return enviarSindi(q); };

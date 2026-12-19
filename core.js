@@ -315,6 +315,7 @@ function render() {
   faixaVisita(nome);
   document.title = (m ? m[2] + ' · ' : '') + 'Sindi';
   depoisRender.forEach(f => f());
+  if (ouvindo?.faixa && !ouvindo.faixa.isConnected) { const el = $('#' + ouvindo.id); if (el) { el.hidden = el.tagName !== 'TEXTAREA'; el.after(ouvindo.faixa); } else pararDitado(); }
 }
 acoes.verTodos = () => { db.ui.condo = ''; salvar(); render(); };
 acoes.trocarCondo = (_, el) => { if (el.value === '+novo') { el.value = db.ui.condo; return acoes.novoCondo(); } db.ui.condo = el.value; salvar(); render(); };
@@ -420,7 +421,8 @@ function pararDitado(cancelar) {
   try { cancelar ? o.r.abort() : o.r.stop(); } catch (e) { /* já tinha parado */ }
 }
 // enquanto ouve, o campo dá lugar a uma faixa de gravação, como no Claude: as ondas da voz, o tempo, cancelar e pronto.
-// No computador as ondas seguem a voz; no celular o microfone não abre duas vezes, então lá elas só respiram.
+// As ondas seguem o que o reconhecimento de voz está ouvindo: sobem enquanto a pessoa fala e respiram no silêncio.
+// (Não abro o microfone uma segunda vez para medir a voz: em alguns navegadores isso fazia o ditado parar de escrever.)
 function abrirGravando(o) {
   const el = $('#' + o.id); if (!el) return;
   const f = document.createElement('div'), N = 44;
@@ -428,19 +430,14 @@ function abrirGravando(o) {
   f.innerHTML = `<span class="grav-ondas" aria-hidden="true">${'<i></i>'.repeat(N)}</span><span class="grav-tempo">0:00</span><button type="button" class="btn icone" data-act="ditadoCancelar" aria-label="Cancelar" title="Cancelar">${ic('fechar', 17)}</button><button type="button" class="btn icone pri" data-act="ditadoPronto" aria-label="Pronto" title="Pronto">${ic('check', 17)}</button>`;
   o.antes = el.value; o.inicio = Date.now(); o.faixa = f; el.hidden = el.tagName !== 'TEXTAREA'; el.after(f); // no texto longo, o que já foi escrito continua à vista
   const barras = [...f.querySelectorAll('.grav-ondas i')], niveis = Array(N).fill(0.08), tempo = f.querySelector('.grav-tempo');
-  if (matchMedia('(pointer:fine)').matches && navigator.mediaDevices?.getUserMedia) navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
-    if (ouvindo !== o) return s.getTracks().forEach(t => t.stop());
-    const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(s).connect(an);
-    Object.assign(o, { stream: s, ctx, an, amostra: new Uint8Array(an.fftSize) });
-  }).catch(() => { /* sem o nível da voz, as ondas só respiram */ });
+  o.energia = 0;
   let ultimo = 0;
   const passo = agora => {
     if (ouvindo !== o) return;
     o.quadro = requestAnimationFrame(passo);
     if (agora - ultimo < 70) return; ultimo = agora;
-    let n;
-    if (o.an) { o.an.getByteTimeDomainData(o.amostra); let soma = 0; for (const v of o.amostra) soma += ((v - 128) / 128) ** 2; n = Math.min(1, Math.sqrt(soma / o.amostra.length) * 4); }
-    else n = 0.18 + 0.14 * Math.sin(agora / 260) + 0.08 * Math.sin(agora / 97);
+    o.energia = Math.max(o.falando ? 0.45 : 0, o.energia * 0.86);
+    const n = 0.12 + 0.06 * Math.sin(agora / 260) + o.energia * (0.35 + 0.65 * Math.random());
     niveis.shift(); niveis.push(Math.max(0.08, n));
     barras.forEach((b, i) => { b.style.transform = `scaleY(${niveis[i]})`; });
     const s = Math.floor((Date.now() - o.inicio) / 1000); tempo.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -448,7 +445,7 @@ function abrirGravando(o) {
   o.quadro = requestAnimationFrame(passo);
 }
 function fecharGravando(o) {
-  cancelAnimationFrame(o.quadro); o.stream?.getTracks().forEach(t => t.stop()); o.ctx?.close().catch(() => {});
+  cancelAnimationFrame(o.quadro);
   o.faixa?.remove(); const el = $('#' + o.id); if (el && o.faixa) { el.hidden = false; el.focus(); }
 }
 acoes.ditadoPronto = () => pararDitado();
@@ -457,7 +454,7 @@ acoes.ditar = id => {
   if (ouvindo) { const este = ouvindo.id === id; pararDitado(); if (este) return; }
   const campo = () => $('#' + id);
   let atual = null; // o ditado desta vez: se a pessoa cancelar, o que chegar depois não entra
-  const escrever = t => { if (atual?.cancelado) return; const el = campo(); if (!el) return pararDitado(); el.value = (el.value.trim() ? el.value.trimEnd() + ' ' : '') + t.trim(); el.dispatchEvent(new Event('input', { bubbles: true })); };
+  const escrever = t => { if (atual?.cancelado) return; const el = campo(); if (!el) return pararDitado(); el.value = (el.value.trim() ? el.value.trimEnd() + ' ' : '') + t.trim(); ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); };
   if (typeof capDitado !== 'undefined' && capDitado) { // hospedada no Claude: o ditado vem do próprio Claude
     if (!capDitado.ligado) { capDitado.ligado = true; capDitado.onFinal(({ text }) => capDitado.escrever(text)); }
     capDitado.escrever = escrever;
@@ -467,8 +464,9 @@ acoes.ditar = id => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return toast('Este navegador não deixa ditar. No Chrome funciona, ou escreve aqui mesmo.');
   const r = new SR(), longo = campo().tagName === 'TEXTAREA', o = atual = ouvindo = { id, r }; let silencio = 0;
-  r.lang = 'pt-BR'; r.interimResults = false;
-  r.onresult = e => { silencio = 0; escrever(e.results[e.results.length - 1][0].transcript); };
+  r.lang = 'pt-BR'; r.interimResults = true; // o parcial só mexe as ondas; no campo entra só a frase pronta
+  r.onresult = e => { silencio = 0; o.energia = 1; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) escrever(e.results[i][0].transcript); };
+  r.onspeechstart = () => { o.falando = true; }; r.onspeechend = () => { o.falando = false; };
   r.onerror = e => {
     if (ouvindo !== o) return;
     if (longo && e.error === 'no-speech' && ++silencio < 3) return; // uma pausa para pensar não encerra

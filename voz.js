@@ -15,7 +15,7 @@ function vozDoAparelho() {
 if ('speechSynthesis' in window) speechSynthesis.getVoices(); // o Chrome carrega a lista de vozes na primeira pergunta
 
 function vozMostrar(estado) {
-  voz.estado = estado;
+  voz.estado = estado; if (voz.ativa) sindiHumor(sv.humor === 'tristinha' && estado !== 'falando' ? 'tristinha' : { ouvindo: 'padrao', pensando: 'pensando', falando: 'falando' }[estado] || 'padrao');
   for (const f of $$('.voz-faixa')) { f.hidden = !voz.ativa; f.className = `voz-faixa ${estado}`; f.querySelector('.voz-txt').textContent = VOZ_ESTADOS[estado] || ''; }
 }
 
