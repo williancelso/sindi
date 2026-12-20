@@ -47,14 +47,12 @@ function faltaNoCadastro(d) {
   if (String(d.telefone).replace(/\D/g, '').length < 10) return 'Confira o WhatsApp, com o DDD.';
   return '';
 }
-const CHAVE_DEMO = 'sindi-demo'; // quem escolheu ver a demonstração não cai de novo na tela de entrada
-acoes.comecarGratis = () => { if (podeCadastrarGratis()) { guardado.gravar(CHAVE_DEMO, ''); location.hash = ''; telaDeEntrada(); } };
+acoes.comecarGratis = () => { if (podeCadastrarGratis()) { location.hash = ''; telaDeEntrada(); } };
 
 // ---------- a tela de entrada: o cadastro vem antes do sistema ----------
 // Aparece para quem abre a Sindi sem um link de espaço. Devolve true quando aparece (o sistema espera).
 function telaDeEntrada() {
   if (!podeCadastrarGratis() || ESPACO) return false;
-  if (guardado.ler(CHAVE_DEMO) === '1' && location.hash !== '#comecar') return false;
   fecharModal(); document.body.classList.add('fechado');
   $('#entrada')?.remove();
   document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada entrada-cadastro"><div class="cartao">
@@ -64,7 +62,7 @@ function telaDeEntrada() {
       <form class="grid g2" id="formEntrada" onsubmit="return false">${CAMPOS_CADASTRO.map(f => `<div class="${f.inteiro ? 'linha-inteira' : ''}">${campo(f, '')}</div>`).join('')}</form>
       <p id="msgEntrada" role="status" aria-live="polite"></p>
       <button class="btn pri" id="btnEntrar">Criar meu espaço</button>
-      <p class="small muted centro acima-12">Já tem o seu link? Abra o link que você recebeu.<br><a href="#" id="verDemo">Só quero conhecer: ver a demonstração</a></p>
+      <p class="small muted centro acima-12">Já tem o seu link? Abra o link que você recebeu.</p>
     </div></div></div>`);
   const raiz = $('#entrada'), msg = t => { $('#msgEntrada').textContent = t; };
   $('#formEntrada').addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
@@ -75,7 +73,6 @@ function telaDeEntrada() {
     const erro = faltaNoCadastro(d); if (erro) return msg(erro);
     msg(''); criarEspacoGratis(d);
   };
-  $('#verDemo').onclick = e => { e.preventDefault(); guardado.gravar(CHAVE_DEMO, '1'); raiz.remove(); document.body.classList.remove('fechado'); history.replaceState(null, '', location.pathname + location.search + '#/home'); render(); comecarExperiencia(); };
   setTimeout(() => $('[name="nome"]', raiz)?.focus(), 50);
   return true;
 }
