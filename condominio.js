@@ -173,7 +173,7 @@ rotas.condominio = (id, sec) => {
     fichaVista = location.hash;
   });
   return `<div class="row mb no-print"><button class="btn sm" data-go="#/condominios">← Condomínios</button></div>
-  <div class="row"><h1 style="margin:0;flex:1" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Painel</button></div>
+  <div class="row"><h1 style="margin:0;flex:1" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-go="#/manual/${id}">Manual do morador</button><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Painel</button></div>
   <p class="sub">Preencha o que souber. Eu guardo na hora e respondo quando você precisar.</p>
   <div class="row mb"><p class="small muted" style="flex:1;margin:0;min-width:220px"><b>Interno:</b> só a equipe do síndico. <b>Público:</b> eu também posso contar aos moradores.</p><button type="button" class="btn sm" data-act="verComoMorador" data-arg="${id}">O que o morador pode saber</button></div>
   <div class="ficha">

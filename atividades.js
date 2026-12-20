@@ -136,6 +136,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Manual do morador: na ficha do prédio, a Sindi monta as regras de convivência a partir da ficha, da convenção e do regimento. Você revisa cada parte e imprime um PDF bonito para entregar a cada morador.'],
   ['dez/2026', 'Agora dá para mandar foto ou PDF na conversa com a Sindi, pelo clipe ao lado do microfone (ou colando e arrastando). Ela lê boleto, contrato, orçamento ou foto de problema e responde. O arquivo não fica guardado no sistema.'],
   ['dez/2026', 'A Sindi agora age por você, com confirmação: muda situação, prazo ou quem cuida, anota andamento, conclui, responde o morador, marca e remarca compromissos, abre orçamento e pede proposta. Cada ação vem num cartão com o antes e o depois; só muda quando você toca em Confirmar, e dá para desfazer.'],
   ['dez/2026', 'A Sindi agora busca na internet o que não está no sistema. Fornecedor achado vem num cartão com Ligar, WhatsApp, Site e Cadastrar. O que ela consultou fica recolhido numa linha só, e as respostas ficaram mais curtas.'],

@@ -8,8 +8,8 @@ const MOTIVOS_IA = {
 };
 const motivoIA = e => MOTIVOS_IA[e?.motivo] || 'A IA não respondeu agora.';
 
-async function pedirIA(tarefa, dados) {
-  const r = await fetch(`${SUPABASE.url}/functions/v1/sindi-ia`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chave: ESPACO, tarefa, ...dados }), signal: AbortSignal.timeout(100000) });
+async function pedirIA(tarefa, dados, espera = 100000) {
+  const r = await fetch(`${SUPABASE.url}/functions/v1/sindi-ia`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: JSON.stringify({ chave: ESPACO, tarefa, ...dados }), signal: AbortSignal.timeout(espera) });
   const corpo = await r.json().catch(() => ({}));
   if (r.ok) return corpo;
   if (corpo.motivo === 'desligada') ia.ligada = false;

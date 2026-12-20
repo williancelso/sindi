@@ -64,6 +64,7 @@ O visual segue o brand book da Sindi (cores "Céu e jardim", Nunito e Lora itál
 | `predios.js` | Meus prédios e o Resumo do mês |
 | `agenda.js` | Agenda do síndico: o calendário do mês e os compromissos, com uma cor por tipo, e o e-mail pronto para a gerência. Também o “Meu dia” (cada compromisso com a pauta, os documentos e o que está pendente no prédio, e a pauta sugerida) e as respostas da conversa sobre a agenda |
 | `visitas.js` | Visita do síndico: áreas do prédio, anotações, fotos e relatório com as partes que entram. No PDF, o relatório abre com uma capa só com a marca do prédio (logo, nome, data, endereço e síndico) |
+| `manual.js` | Manual do morador: as regras de convivência de cada prédio, tiradas da ficha, da convenção e do regimento (pela IA), revisadas pelo síndico e impressas num PDF com a cara da Sindi |
 | `notificacoes.js` | Notificações a moradores, as regras de cada prédio lidas do regimento e o envio por e-mail |
 | `conselho.js` | Conselho: quem é, o que foi mandado e as respostas |
 | `conselho.html`, `conselho-pagina.js` | A página que o conselheiro abre pelo link dele. O subsíndico acompanha também os checklists do prédio |

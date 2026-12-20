@@ -792,3 +792,74 @@ details.visao .secao{margin-top:16px}
 .anexo-chip{display:inline-flex;align-items:center;gap:6px;max-width:240px;padding:4px 6px 4px 10px;border-radius:999px;background:var(--ceu-t);color:var(--texto);font-size:13px}
 .anexo-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.anexo-chip .btn.icone{width:24px;height:24px;min-height:0;padding:0}
 .anexos-msg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.anexos-msg .anexo-chip{background:rgba(255,255,255,.55);padding-right:10px}
+
+/* ---------- Manual do morador (manual.js): a tela de revisão e o papel ---------- */
+.m-ico-sm svg{width:26px;height:26px;display:block}
+.m-parte{padding:0;margin-bottom:10px}
+.m-parte>summary{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.m-parte>summary::-webkit-details-marker{display:none}
+.m-parte>summary b{flex:1;min-width:180px;font-weight:600}
+.m-parte.apagada>summary{opacity:.6}
+.m-edita{padding:0 18px 16px}
+.m-cad{background:var(--ceu-t);border-radius:var(--raio-m);padding:8px 12px;display:flex;gap:8px;align-items:flex-start}
+
+.manual-papel{--m-ceu:#8FB3D1;--m-salvia:#7A9A7E;--m-pessego:#E9B99C;--m-telhado:#5B7DA3;--m-noite:#2E3A4F;--m-nuvem:#F5F8FB;--m-claro:#E7EFF6;
+  font-family:'Nunito',sans-serif;color:var(--m-noite);max-width:210mm;margin:0 auto}
+.manual-papel .m-etq{font-size:8.5pt;letter-spacing:.32em;text-transform:uppercase;font-weight:700;color:var(--m-telhado)}
+.manual-papel h1::after{content:none}
+.m-predinho{display:inline-block;height:.7em;width:.56em;margin-left:.16em;vertical-align:baseline}
+.m-predinho svg{display:block;width:100%;height:100%}
+.m-folha{position:relative;width:210mm;max-width:100%;aspect-ratio:210/297;overflow:hidden;border-radius:6px;box-shadow:0 2px 14px rgba(46,58,79,.12);margin-bottom:18px}
+.m-capa{background:var(--m-salvia);color:var(--m-nuvem);padding:12% 11%}
+.m-capa .m-etq{color:var(--m-nuvem);opacity:.85}
+.m-capa h1{font-weight:400;font-size:clamp(30px,6.4vw,52pt);line-height:1.02;margin:24% 0 0;letter-spacing:-.01em;color:var(--m-nuvem)}
+.m-capa .m-lema{font-family:'Lora',serif;font-style:italic;font-size:clamp(13px,1.8vw,15pt);margin-top:4%;opacity:.92;max-width:62%;line-height:1.45}
+.m-capa .m-sindi{position:absolute;right:9.5%;bottom:17.5%;width:27%}
+.m-capa .m-pe{position:absolute;left:11%;right:11%;bottom:7.5%;border-top:1px solid rgba(245,248,251,.35);padding-top:3.2%;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.m-condo{font-weight:700;font-size:clamp(13px,1.8vw,15pt)}
+.m-end{font-size:9.5pt;opacity:.85;margin-top:1.5mm}
+.m-logo{height:12mm;max-width:40mm;object-fit:contain;margin-bottom:3mm;background:var(--m-nuvem);border-radius:3mm;padding:1.5mm}
+.m-feito{font-size:8.5pt;opacity:.85;display:flex;align-items:center;gap:2.5mm;white-space:nowrap}
+.m-feito svg{height:7mm}
+.m-fim .m-lema{position:absolute;top:38%;left:11%;right:11%;max-width:none;font-size:clamp(16px,2.6vw,20pt)}
+.m-miolo{background:var(--m-nuvem);border-radius:6px;box-shadow:0 2px 14px rgba(46,58,79,.12);padding:16mm 18mm;margin-bottom:18px}
+.m-abre p{font-size:11pt;line-height:1.65;margin:4mm 0 0;max-width:150mm}
+.m-indice{display:grid;grid-template-columns:1fr 1fr;gap:2mm 8mm;margin-top:7mm;font-size:10pt}
+.m-indice b{color:var(--m-telhado);font-weight:700;margin-right:2mm}
+.m-secao{margin-top:14mm}
+.m-cab{display:flex;gap:6mm;align-items:center;break-after:avoid}
+.m-ico{width:17mm;height:17mm;flex:none;border-radius:6mm;background:var(--m-claro);display:grid;place-items:center}
+.m-ico svg{width:11mm;height:11mm}
+.m-secao h2{font-weight:400;font-size:24pt;line-height:1.1;margin:1.5mm 0 0;letter-spacing:-.005em;color:var(--m-noite)}
+.m-horas{display:grid;gap:4mm;margin-top:7mm;break-inside:avoid}
+.m-hora{border-radius:5mm;padding:5mm 5.5mm;background:#fff;border:1px solid rgba(143,179,209,.55)}
+.m-dia{font-size:7.5pt;letter-spacing:.22em;text-transform:uppercase;font-weight:700;color:var(--m-telhado)}
+.m-h{font-size:17pt;font-weight:600;margin-top:2.5mm;line-height:1.15}
+.m-hora.nao{background:var(--m-pessego);border-color:var(--m-pessego)}
+.m-hora.nao .m-dia{color:var(--m-noite);opacity:.75}
+.m-numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin-top:8mm;break-inside:avoid}
+.m-num{border-radius:5mm;background:var(--m-claro);padding:6mm 5mm 5mm}
+.m-num b{display:block;font-size:28pt;font-weight:400;line-height:1}
+.m-num span{display:block;font-size:8.5pt;margin-top:2.5mm;color:var(--m-telhado);font-weight:600;line-height:1.35}
+.m-tipos{margin-top:5mm;border-radius:5mm;background:#fff;border:1px solid rgba(143,179,209,.55);overflow:hidden;break-inside:avoid}
+.m-tipos div{display:flex;justify-content:space-between;padding:3.4mm 6mm;font-size:10.5pt}
+.m-tipos div+div{border-top:1px solid rgba(143,179,209,.35)}
+.m-areas{display:flex;flex-wrap:wrap;gap:2.5mm;margin-top:7mm}
+.m-areas span{background:var(--m-claro);border-radius:20mm;padding:2mm 4.5mm;font-size:10pt}
+.m-lista{list-style:none;margin:5mm 0 0;padding:0}
+.m-lista li{font-size:10.5pt;line-height:1.55;padding-left:7mm;position:relative;margin-top:2.6mm;break-inside:avoid}
+.m-lista li::before{content:"";position:absolute;left:0;top:1.6mm;width:2.6mm;height:3.25mm;background:var(--m-telhado);clip-path:polygon(50% 0,100% 34%,100% 100%,0 100%,0 34%)}
+.m-cuidado{font-family:'Lora',serif;font-style:italic;font-size:14pt;line-height:1.45;color:var(--m-salvia);margin:8mm 0 0;padding-left:6mm;border-left:2px solid var(--m-salvia);max-width:140mm}
+.m-nota{font-size:9.5pt;line-height:1.55;margin:5mm 0 0;color:var(--m-telhado)}
+.m-destaque{margin-top:7mm;border-radius:5mm;background:var(--m-pessego);padding:5mm 6mm;font-size:10.5pt;line-height:1.55;font-weight:600;break-inside:avoid}
+.m-base{display:inline-block;margin-top:6mm;font-size:8pt;color:var(--m-telhado);font-weight:600;border-radius:20mm;padding:1.6mm 4mm;background:var(--m-claro)}
+@media (max-width:640px){.m-numeros{grid-template-columns:1fr 1fr}.m-miolo{padding:8mm 6mm}.m-indice{grid-template-columns:1fr}}
+@media print{
+  body[data-rota="manual-pdf"],body[data-rota="manual-pdf"] :is(.app,.main,.content){background:#fff!important}
+  .manual-papel{max-width:none;margin:0}
+  .m-folha{page:capa;width:210mm;height:297mm;aspect-ratio:auto;border-radius:0;box-shadow:none;margin:0;break-after:page}
+  .m-fim{break-before:page;break-after:auto}
+  .m-capa h1{font-size:52pt;margin-top:58mm}.m-capa .m-lema{font-size:15pt}.m-condo{font-size:15pt}.m-fim .m-lema{font-size:20pt}
+  .m-miolo{border-radius:0;box-shadow:none;padding:0;margin:0;background:none}
+  .m-secao:first-of-type{margin-top:10mm}
+}
