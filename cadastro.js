@@ -47,17 +47,30 @@ function faltaNoCadastro(d) {
   if (String(d.telefone).replace(/\D/g, '').length < 10) return 'Confira o WhatsApp, com o DDD.';
   return '';
 }
-acoes.comecarGratis = () => { if (podeCadastrarGratis()) { location.hash = ''; telaDeEntrada(); } };
+// quem já trabalhou na Sindi deste navegador (antes de existir o cadastro) continua com o que preencheu
+const CHAVE_LOCAL = 'sindi-local';
+function trabalhoNoNavegador() {
+  const semente = new Set(); const d0 = criarDadosIniciais();
+  for (const k of Object.keys(d0)) if (Array.isArray(d0[k])) for (const x of d0[k]) if (x && x.id) semente.add(k + ':' + x.id);
+  let novos = 0; for (const k of Object.keys(db)) if (Array.isArray(db[k])) for (const x of db[k]) if (x && x.id && !semente.has(k + ':' + x.id)) novos++;
+  const mudancas = historicoLocal().length;
+  return novos || mudancas ? { novos, mudancas, predios: db.condominios.filter(c => c.criadoEm).map(c => c.nome) } : null;
+}
+acoes.comecarGratis = () => { if (podeCadastrarGratis()) { guardado.gravar(CHAVE_LOCAL, ''); location.hash = ''; telaDeEntrada(); } };
 
 // ---------- a tela de entrada: o cadastro vem antes do sistema ----------
 // Aparece para quem abre a Sindi sem um link de espaço. Devolve true quando aparece (o sistema espera).
 function telaDeEntrada() {
   if (!podeCadastrarGratis() || ESPACO) return false;
+  if (guardado.ler(CHAVE_LOCAL) === '1' && location.hash !== '#comecar') return false;
+  const meu = trabalhoNoNavegador();
   fecharModal(); document.body.classList.add('fechado');
   $('#entrada')?.remove();
   document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada entrada-cadastro"><div class="cartao">
     <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio">
-    <div class="miolo"><div class="etiqueta">Sindi · Gestão de condomínio</div><h1 class="titulo-calmo">Comece a usar a <span class="junto">Sindi <span class="predinho" aria-hidden="true"></span></span></h1>
+    <div class="miolo">${meu ? `<div class="aviso-pauta abaixo-10"><b>Neste navegador está o que você já preencheu na Sindi</b>${meu.predios.length ? `: ${esc(meu.predios.join(', '))}` : ''}.
+      <p class="small sem-margem">Nada foi apagado. Abra para continuar de onde parou.</p><button class="btn pri acima-8" id="btnMeuTrabalho">Abrir o que eu já preenchi</button></div>` : ''}
+      <div class="etiqueta">Sindi · Gestão de condomínio</div><h1 class="titulo-calmo">Comece a usar a <span class="junto">Sindi <span class="predinho" aria-hidden="true"></span></span></h1>
       <p class="muted sem-margem-topo">Grátis para cuidar de um condomínio. Sem senha: você recebe um link só seu e entra por ele.</p>
       <form class="grid g2" id="formEntrada" onsubmit="return false">${CAMPOS_CADASTRO.map(f => `<div class="${f.inteiro ? 'linha-inteira' : ''}">${campo(f, '')}</div>`).join('')}</form>
       <p id="msgEntrada" role="status" aria-live="polite"></p>
@@ -80,7 +93,8 @@ function telaDeEntrada() {
     b.disabled = true; b.textContent = 'Criando o seu espaço…'; msg('');
     criarEspacoGratis(d).finally(() => { if (document.contains(b)) { b.disabled = false; b.textContent = 'Criar meu espaço'; } });
   };
-  setTimeout(() => $('[name="nome"]', raiz)?.focus(), 50);
+  if (meu) $('#btnMeuTrabalho').onclick = () => { guardado.gravar(CHAVE_LOCAL, '1'); raiz.remove(); document.body.classList.remove('fechado'); history.replaceState(null, '', location.pathname + location.search + '#/home'); render(); comecarExperiencia(); };
+  else setTimeout(() => $('[name="nome"]', raiz)?.focus(), 50);
   return true;
 }
 
