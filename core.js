@@ -1,4 +1,7 @@
 // Núcleo: dados, utilidades, modal, formulários, rotas e IA local.
+// para celulares e navegadores mais antigos (iPhone com iOS 15, por exemplo), que ainda não têm estes recursos
+if (!Array.prototype.at) for (const T of [Array, String]) Object.defineProperty(T.prototype, 'at', { configurable: true, writable: true, value(i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return this[i]; } });
+if (typeof AbortSignal !== 'undefined' && !AbortSignal.timeout) AbortSignal.timeout = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 let CHAVE = 'sindi-v1'; // com o espaço por link, nuvem.js troca por outra
 let db;
 function carregar() {

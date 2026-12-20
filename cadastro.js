@@ -57,7 +57,7 @@ function telaDeEntrada() {
   $('#entrada')?.remove();
   document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada entrada-cadastro"><div class="cartao">
     <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio">
-    <div class="miolo"><div class="etiqueta">Sindi · Gestão de condomínio</div><h1 class="titulo-calmo">Comece a usar a Sindi <span class="predinho" aria-hidden="true"></span></h1>
+    <div class="miolo"><div class="etiqueta">Sindi · Gestão de condomínio</div><h1 class="titulo-calmo">Comece a usar a <span class="junto">Sindi <span class="predinho" aria-hidden="true"></span></span></h1>
       <p class="muted sem-margem-topo">Grátis para cuidar de um condomínio. Sem senha: você recebe um link só seu e entra por ele.</p>
       <form class="grid g2" id="formEntrada" onsubmit="return false">${CAMPOS_CADASTRO.map(f => `<div class="${f.inteiro ? 'linha-inteira' : ''}">${campo(f, '')}</div>`).join('')}</form>
       <p id="msgEntrada" role="status" aria-live="polite"></p>
@@ -65,13 +65,20 @@ function telaDeEntrada() {
       <p class="small muted centro acima-12">Já tem o seu link? Abra o link que você recebeu.</p>
     </div></div></div>`);
   const raiz = $('#entrada'), msg = t => { $('#msgEntrada').textContent = t; };
+  // o celular sugere nome, telefone e e-mail, e abre o teclado certo em cada campo
+  for (const [k, auto, modo] of [['nome', 'name'], ['telefone', 'tel', 'tel'], ['email', 'email', 'email'], ['cidade', 'address-level2'], ['unidades', 'off', 'numeric']]) {
+    const el = $(`[name="${k}"]`, raiz); if (!el) continue; el.autocomplete = auto; if (modo) el.inputMode = modo;
+  }
   $('#formEntrada').addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
   $('#formEntrada').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#btnEntrar').click(); } });
   $('#btnEntrar').onclick = () => {
     const d = lerCampos(CAMPOS_CADASTRO, raiz), falta = CAMPOS_CADASTRO.filter(f => f.obrig && !d[f.k]);
     if (falta.length) { falta.forEach(f => $(`[name="${f.k}"]`, raiz)?.closest('.f')?.classList.add('falta')); $(`[name="${falta[0].k}"]`, raiz)?.focus(); return msg('Falta só: ' + falta.map(f => f.rotulo).join(', ')); }
     const erro = faltaNoCadastro(d); if (erro) return msg(erro);
-    msg(''); criarEspacoGratis(d);
+    // um toque só: com a internet lenta, o segundo toque não cria outro espaço
+    const b = $('#btnEntrar'); if (b.disabled) return;
+    b.disabled = true; b.textContent = 'Criando o seu espaço…'; msg('');
+    criarEspacoGratis(d).finally(() => { if (document.contains(b)) { b.disabled = false; b.textContent = 'Criar meu espaço'; } });
   };
   setTimeout(() => $('[name="nome"]', raiz)?.focus(), 50);
   return true;
