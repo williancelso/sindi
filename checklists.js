@@ -8,6 +8,9 @@
 // Lugar de festa confere duas vezes: na entrada (check-in, ck_) e na saída (checkout, co_). Com o termo,
 // a entrega e a devolução da chave ficam em termo_entrega e termo_devolucao, com as assinaturas.
 // Cada item pode ter um grupo (Móveis, Eletros...) e uma foto de como ele é, para quem confere tirar a dúvida.
+// Checklist único do zelador: cada área pode ter os próprios dias e uma hora para estar pronta (ck.areas[nome] = {dias, hora}).
+// No dia, a conferência traz só as áreas daquele dia. A área "Depois de cada uso" fica à parte e não conta para finalizar.
+// Cada área tem a foto do local (local_<área>), que é opcional.
 const REPETE = ['Não se repete', 'Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Trimestral', 'Semestral', 'Anual', 'Personalizada']; // Personalizada: a pessoa escolhe os dias da semana
 const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const checklist = id => db.checklists.find(c => c.id === id);
@@ -15,6 +18,18 @@ const checklist = id => db.checklists.find(c => c.id === id);
 const diasDe = ck => ck.dias?.length ? ck.dias : [String(dataDe(ck.inicio || hojeIso()).getDay())];
 const porSemana = ck => ['Semanal', 'Personalizada'].includes(ck.recorrencia);
 const repete = ck => !!ck && ck.recorrencia !== 'Não se repete' && !!ck.condoId;
+const APOS_USO = 'Depois de cada uso';
+const deUso = x => (x.grupo || '') === APOS_USO;
+// os itens que entram num dia: a área sem dias marcados entra em todos os dias do checklist
+function itensDoDia(ck, data) {
+  const L = itensCopia(ck); if (!data || !ck.areas) return L;
+  const dia = String(dataDe(data).getDay());
+  return L.filter(i => deUso(i) || !ck.areas[i.grupo]?.dias?.length || ck.areas[i.grupo].dias.includes(dia));
+}
+const temNoDia = (ck, data) => !ck.areas || itensDoDia(ck, data).some(i => !deUso(i));
+const horaDaArea = (ck, g) => ck?.areas?.[g]?.hora || '';
+const diasDaArea = (ck, g) => (ck?.areas?.[g]?.dias || []).slice().sort((a, b) => ((+a || 7) - (+b || 7)));
+const quandoArea = (ck, g) => [diasDaArea(ck, g).length && diasDaArea(ck, g).map(d => DIAS_SEMANA[d]).join(', '), horaDaArea(ck, g) && 'até ' + horaDaArea(ck, g).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')].filter(Boolean).join(' · ');
 
 // até 15/12/2026 eram os modelos da Vistoria guiada, com os itens num texto só
 const deModeloAntigo = m => ({ id: m.id, nome: m.nome, condoId: m.condoId || '', local: '', categoria: m.categoria || '', comando: m.comando || '', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
@@ -53,13 +68,13 @@ function criarOcorrencia(ck, data, condoId = ck.condoId) {
   const fixo = `${ck.id}-${data}`; // o mesmo dia tem sempre o mesmo id: duas pessoas finalizando juntas não criam duas
   const livre = ck.condoId && !ativ(fixo) && !db.lixeira.some(l => l.item.id === fixo);
   return criarAtividade({ id: livre ? fixo : uid('a'), checklistId: ck.id, condoId, tipo: 'Vistoria', categoria: ck.categoria || 'Áreas comuns', assunto: ck.nome, prioridade: 'Normal', origem: 'Interno', solicitante: 'Equipe',
-    responsavel: ck.responsavel || db.ui.userId, abertura: data, prazo: data, descricao: '', checklist: itensCopia(ck), ...jeitoDe(ck) });
+    responsavel: ck.responsavel || db.ui.userId, abertura: data, prazo: data, descricao: '', checklist: itensDoDia(ck, data), ...jeitoDe(ck) });
 }
 // o próximo dia livre do checklist; dia já feito ou tirado da agenda não volta
 function diaLivre(ck, depoisDe, menos) {
   let s = dataDoChecklist(ck, depoisDe && somaDias(depoisDe, 1) > hojeIso() ? somaDias(depoisDe, 1) : hojeIso());
   const ocupado = id => db.atividades.some(a => a.id === id && a !== menos) || db.lixeira.some(l => l.item.id === id);
-  while (s && ocupado(`${ck.id}-${s}`)) s = dataDoChecklist(ck, somaDias(s, 1));
+  for (let n = 0; s && (ocupado(`${ck.id}-${s}`) || !temNoDia(ck, s)) && n < 800; n++) s = dataDoChecklist(ck, somaDias(s, 1));
   return s;
 }
 // garante a próxima conferência depois de um dia
@@ -74,14 +89,14 @@ function agendadas(ck, ate) {
   if (!repete(ck)) return [];
   const ab = ultimaAberta(ck), L = [];
   let s = dataDoChecklist(ck, ab && ab.prazo >= hojeIso() ? somaDias(ab.prazo, 1) : hojeIso());
-  while (s && s <= ate && L.length < 400) { if (!ativ(`${ck.id}-${s}`)) L.push(s); s = dataDoChecklist(ck, somaDias(s, 1)); }
+  while (s && s <= ate && L.length < 400) { if (!ativ(`${ck.id}-${s}`) && temNoDia(ck, s)) L.push(s); s = dataDoChecklist(ck, somaDias(s, 1)); }
   return L;
 }
 // depois de mudar o modelo: a conferência aberta acompanha, se ninguém começou a marcar
 function acertarAberta(ck) {
   for (const a of ocorrencias(ck).filter(x => aberta(x) && !comecou(x))) {
     const serve = (!ck.condoId || a.condoId === ck.condoId) && (a.prazo <= hojeIso() || (repete(ck) && diaLivre(ck, '', a) === a.prazo));
-    if (serve) Object.assign(a, { assunto: ck.nome, categoria: ck.categoria || a.categoria, responsavel: ck.responsavel || a.responsavel, checklist: itensCopia(ck) });
+    if (serve) Object.assign(a, { assunto: ck.nome, categoria: ck.categoria || a.categoria, responsavel: ck.responsavel || a.responsavel, checklist: itensDoDia(ck, a.prazo) });
     else db.atividades = db.atividades.filter(x => x !== a);
   }
   // a que já começou ganha o jeito novo de conferir e a foto de referência, sem perder as marcações
@@ -99,16 +114,20 @@ const fasesDe = a => a.etapas ? ['ck', 'co'] : ['ck'];
 const respostas = (a, fase = 'ck') => (a.checklist || []).map((c, i) => ({ ...c, k: chaveItem(c, i, fase), fase, ...(a[chaveItem(c, i, fase)] || { sit: fase === 'ck' && c.ok ? 'Conforme' : '' }) }));
 const todasRespostas = a => fasesDe(a).flatMap(f => respostas(a, f));
 const naoConformes = a => todasRespostas(a).filter(x => x.sit === 'Não conforme');
+// o que conta para o dia: o de depois do uso só entra quando alguém marcou
+const contaveis = a => todasRespostas(a).filter(x => !deUso(x) || x.sit);
 // o nome do item com a fase, quando a conferência tem entrada e saída
 const nomeConferido = (a, x) => a.etapas ? `${x.texto}, no ${FASES[x.fase].toLowerCase()}` : x.texto;
 // os itens na ordem, cada grupo junto, com o título antes do primeiro
 const gruposDe = L => [...new Set(L.map(x => x.grupo || ''))];
 // envolve recebe também o grupo e a posição dele, para pôr algo no fim de cada grupo
-function emGrupos(L, linha, envolve = s => s) {
-  return gruposDe(L).map((g, gi) => `${g ? `<h4 class="ck-grupo">${esc(g)}</h4>` : ''}${envolve(L.filter(x => (x.grupo || '') === g).map(linha).join(''), g, gi)}`).join('');
+function emGrupos(L, linha, envolve = s => s, titulo = g => esc(g)) {
+  return gruposDe(L).map((g, gi) => `${g ? `<h4 class="ck-grupo">${titulo(g)}</h4>` : ''}${envolve(L.filter(x => (x.grupo || '') === g).map(linha).join(''), g, gi)}`).join('');
 }
+// o título da área: os dias e a hora dela, em letra menor
+const tituloArea = ck => g => `${esc(g)}${g !== APOS_USO && quandoArea(ck, g) ? ` <span class="ck-quando">${esc(quandoArea(ck, g))}</span>` : ''}`;
 function resultado(a) {
-  const r = todasRespostas(a), ruins = naoConformes(a).length, feitos = r.filter(x => x.sit).length;
+  const r = contaveis(a), ruins = naoConformes(a).length, feitos = r.filter(x => x.sit).length;
   if (a.status !== 'Resolvido') return feitos ? tag(`${feitos} de ${r.length}`, 'azul') : '—';
   return ruins ? tag(`${ruins} não conforme${ruins > 1 ? 's' : ''}`, 'laranja') : tag('Tudo conforme', 'verde');
 }
@@ -162,7 +181,7 @@ rotas.checklist = id => {
     <div><div class="card"><h3>Série</h3><div class="info ck-info">${info('Repetição', esc(quandoRepete(ck)))}${info('Responsável', esc(ck.responsavel ? nomeUser(ck.responsavel) : '—'))}${repete(ck) ? info('Início', fmt(ck.inicio)) + info('Término', ck.fim ? fmt(ck.fim) : 'Sem término') : ''}${info('Pendentes', ab.length)}${info('Concluídas', feitas.length)}</div>
       ${repete(ck) ? `<p class="small muted" style="margin:12px 0 0">Mais ${contadas} agendada${contadas === 1 ? '' : 's'} até ${fmt(ck.fim && ck.fim < emSeisMeses ? ck.fim : emSeisMeses)}.</p>` : ''}</div>
       <div class="card mt"><h3>Itens (${ck.itens.length})</h3>${[ck.etapas && 'Confere na entrada e na saída (check-in e checkout).', ck.termo && 'Pede o termo de entrega e devolução da chave, com assinatura.'].filter(Boolean).map(x => `<p class="small muted">${x}</p>`).join('')}
-        <div class="ck-itens">${emGrupos(ck.itens, itemDaSerie, s => `<ul>${s}</ul>`)}</div><p class="small muted" style="margin:10px 0 0">A foto de como é o item ajuda quem confere a tirar a dúvida.</p></div></div></div>`;
+        <div class="ck-itens">${emGrupos(ck.itens, itemDaSerie, s => `<ul>${s}</ul>`, tituloArea(ck))}</div><p class="small muted" style="margin:10px 0 0">A foto de como é o item ajuda quem confere a tirar a dúvida.</p></div></div></div>`;
 };
 acoes.fckStatus = (_, el) => { fck.status = el.value; fck.mais = 20; render(); };
 acoes.fckDe = (_, el) => { fck.de = el.value; fck.mais = 20; render(); };
@@ -195,13 +214,13 @@ acoes.copiarChecklist = id => { const { id: _, ...ck } = checklist(id); montarCh
 // as áreas que um condomínio pode ter, cada uma com o que olhar de forma geral (sem descer ao detalhe)
 const AREAS_CONDOMINIO = [
   ['Portaria', ['Limpeza', 'Iluminação', 'Interfone e controle de acesso', 'Câmeras', 'Livro de ocorrências']],
-  ['Entrada e calçadas', ['Limpeza', 'Iluminação', 'Rampa, escadas e corrimão', 'Jardins']],
-  ['Hall de entrada', ['Limpeza', 'Iluminação', 'Piso, paredes e teto', 'Portas e vidros']],
+  ['Entrada e calçadas', ['Limpeza de rampa, escadas, corrimão e calçadas', 'Jardins', 'Iluminação']],
+  ['Hall de entrada', ['Limpeza de piso, paredes, teto e rodapé', 'Portas e vidros', 'Iluminação']],
   ['Hall dos andares', ['Limpeza', 'Iluminação', 'Piso, paredes e teto']],
   ['Escadas', ['Limpeza', 'Iluminação', 'Corrimão', 'Portas corta-fogo fechadas']],
-  ['Elevadores', ['Limpeza', 'Funcionamento', 'Portas, espelhos e painel']],
-  ['Garagem', ['Limpeza', 'Iluminação', 'Piso e faixas', 'Portões']],
-  ['Jardins', ['Plantas regadas e podadas', 'Limpeza', 'Iluminação', 'Bancos']],
+  ['Elevadores', ['Limpeza das portas por dentro e por fora', 'Espelhos, trilhos e telas', 'Funcionamento']],
+  ['Garagem', ['Piso sem manchas de óleo', 'Paredes e teto', 'Iluminação', 'Portões']],
+  ['Jardins', ['Irrigação por 30 minutos (menos em dia de chuva)', 'Plantas podadas', 'Limpeza e bancos', 'Iluminação']],
   ['Piscina', ['Água limpa', 'Limpeza', 'Iluminação', 'Mobiliário', 'Banheiros e vestiários']],
   ['Salão de festas', ['Limpeza', 'Iluminação', 'Mobiliário', 'Cozinha e eletrodomésticos', 'Banheiros']],
   ['Churrasqueira', ['Limpeza', 'Iluminação', 'Mobiliário', 'Churrasqueira e utensílios', 'Eletrodomésticos']],
@@ -223,7 +242,9 @@ const AREAS_CONDOMINIO = [
   ['Casa de máquinas e barrilete', ['Bombas', 'Quadro de energia', 'Limpeza', 'Iluminação']],
   ['Caixas d’água', ['Tampas fechadas', 'Sem vazamento']],
   ['Gerador', ['Funcionamento', 'Combustível']],
-  ['Segurança contra incêndio', ['Extintores no lugar e na validade', 'Hidrantes e mangueiras', 'Portas corta-fogo', 'Iluminação de emergência', 'Sinalização de saída']]];
+  ['Segurança contra incêndio', ['Extintores no lugar e na validade', 'Hidrantes, mangueiras, bicos e chaves', 'Portas corta-fogo', 'Iluminação de emergência', 'Sinalização de saída']],
+  ['Barrilete e casa de máquinas', ['Bombas', 'Quadro de energia', 'Portas corta-fogo', 'Janelas', 'Iluminação']],
+  [APOS_USO, ['Churrasqueira', 'Aspirador de pó', 'Lavadora de alta pressão', 'Salão de festas']]];
 const areaDoCatalogo = nome => AREAS_CONDOMINIO.find(([a]) => semAcento(a) === semAcento(nome));
 
 function montarChecklist(ck) {
@@ -240,7 +261,7 @@ function montarChecklist(ck) {
   // os itens escritos: os de um grupo vão para as áreas (com o que o catálogo sugere, desmarcado se não estava); os soltos, para a caixa de texto
   const escritosAntes = itens.filter(i => !i.itemId || !existe(i.itemId));
   const areas = gruposDe(escritosAntes.filter(i => i.grupo)).map(nome => { const tem = escritosAntes.filter(i => i.grupo === nome).map(i => i.texto), cat = areaDoCatalogo(nome)?.[1] || [];
-    return { nome, itens: [...cat.filter(x => !tem.some(y => semAcento(y) === semAcento(x))).map(texto => ({ texto, on: false })), ...tem.map(texto => ({ texto, on: true }))] }; });
+    return { nome, dias: [...(ck.areas?.[nome]?.dias || [])], hora: ck.areas?.[nome]?.hora || '', itens: [...cat.filter(x => !tem.some(y => semAcento(y) === semAcento(x))).map(texto => ({ texto, on: false })), ...tem.map(texto => ({ texto, on: true }))] }; });
   const textoAntes = escritosAntes.filter(i => !i.grupo).map(i => i.texto).join('\n');
   abrirModal({ titulo: novo ? 'Novo checklist' : 'Editar checklist', largo: true,
     corpo: `<form id="frmCk" onsubmit="return false"><div class="grid g2">${campos1.map(f => `<div>${C[f.k]}</div>`).join('')}</div>${C.recorrencia}<div class="ck-dias">${C.dias}</div><div class="grid g2 ck-prazos"><div>${C.inicio}</div><div>${C.fim}</div></div>
@@ -280,19 +301,23 @@ function montarChecklist(ck) {
           <div class="row">${nomes.map(n => chip(`data-area="${esc(n)}"`, tem(n), n)).join('')}</div>
           <div class="row mt"><input id="ckNovaArea" placeholder="Outra área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir-area>Incluir área</button></div></fieldset>
           ${areas.map((a, ai) => `<fieldset class="f opcoes"><legend>${esc(a.nome)}</legend><div class="row">${a.itens.map((x, xi) => chip(`data-a="${ai}" data-i="${xi}"`, x.on, x.texto)).join('')}</div>
+            ${a.nome === APOS_USO ? '<p class="small muted" style="margin:8px 0 0">Fica à parte na conferência, para marcar quando alguém usar.</p>' : `<div class="row mt ck-quando-area"><span class="small muted">Dias desta área</span>${[1, 2, 3, 4, 5, 6, 0].map(d => chip(`data-dia="${ai}" value="${d}"`, a.dias.includes(String(d)), DIAS_SEMANA[d])).join('')}
+              <label class="small muted ck-ate">Pronta até <input type="time" data-hora="${ai}" value="${esc(a.hora)}"></label></div>`}
             <div class="row mt"><input data-novo="${ai}" placeholder="Algo específico desta área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir="${ai}">Incluir</button></div></fieldset>`).join('')}`;
         if (foco) $(foco, bg)?.focus();
       };
       const incluir = ai => { const c = $(`[data-novo="${ai}"]`, bg), t = limpa(c.value); if (!t) return;
         const a = areas[ai], ja = a.itens.find(x => semAcento(x.texto) === semAcento(t)); if (ja) ja.on = true; else a.itens.push({ texto: t, on: true }); desenharAreas(`[data-novo="${ai}"]`); };
       const incluirArea = () => { const t = limpa($('#ckNovaArea').value); if (!t) return; const cat = areaDoCatalogo(t);
-        if (!areas.some(a => semAcento(a.nome) === semAcento(t))) areas.push({ nome: cat?.[0] || t, itens: (cat?.[1] || []).map(texto => ({ texto, on: true })) }); desenharAreas('#ckNovaArea'); };
+        if (!areas.some(a => semAcento(a.nome) === semAcento(t))) areas.push({ nome: cat?.[0] || t, dias: [], hora: '', itens: (cat?.[1] || []).map(texto => ({ texto, on: true })) }); desenharAreas('#ckNovaArea'); };
       desenharAreas();
       $('#ckAreas').addEventListener('change', e => { const x = e.target;
         if (x.dataset.area) { const n = x.dataset.area, i = areas.findIndex(a => a.nome === n);
-          if (x.checked && i < 0) areas.push({ nome: n, itens: (areaDoCatalogo(n)?.[1] || []).map(texto => ({ texto, on: true })) }); else if (!x.checked && i >= 0) areas.splice(i, 1);
+          if (x.checked && i < 0) areas.push({ nome: n, dias: [], hora: '', itens: (areaDoCatalogo(n)?.[1] || []).map(texto => ({ texto, on: true })) }); else if (!x.checked && i >= 0) areas.splice(i, 1);
           desenharAreas(); }
-        else if (x.dataset.a) areas[x.dataset.a].itens[x.dataset.i].on = x.checked; });
+        else if (x.dataset.a) areas[x.dataset.a].itens[x.dataset.i].on = x.checked;
+        else if (x.dataset.dia) { const L = areas[x.dataset.dia].dias, d = x.value; if (x.checked) { if (!L.includes(d)) L.push(d); } else L.splice(L.indexOf(d), 1); }
+        else if (x.dataset.hora) areas[x.dataset.hora].hora = x.value; });
       $('#ckAreas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('incluirArea' in b.dataset) incluirArea(); else if (b.dataset.incluir) incluir(b.dataset.incluir); });
       $('#ckAreas').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (e.target.id === 'ckNovaArea') incluirArea(); else if (e.target.dataset.novo) incluir(e.target.dataset.novo); });
       $('#btnSalvar').onclick = () => {
@@ -310,6 +335,9 @@ function montarChecklist(ck) {
           if (!escritos.some(e => semAcento(e.texto) === semAcento(linha) && e.grupo === grupoAgora)) escritos.push({ texto: linha, grupo: grupoAgora });
         }
         if (!lista.length && !escritos.length) return toast('Diz pelo menos um item para conferir.');
+        // os dias e a hora de cada área; sem dias, a área entra em todos os dias do checklist
+        const quando = Object.fromEntries(areas.filter(a => a.nome !== APOS_USO && (a.dias.length || a.hora)).map(a => [a.nome, { dias: a.dias, hora: a.hora }]));
+        d.areas = Object.keys(quando).length ? quando : null;
         if (d.recorrencia !== 'Não se repete') {
           if (!d.condoId) return toast('Para repetir, escolha o condomínio.');
           if (d.recorrencia === 'Personalizada' && !d.dias.length) return toast('Escolha os dias da semana.');
@@ -343,7 +371,7 @@ function montarChecklist(ck) {
 // ================= CONFERIR (dentro da atividade) =================
 // naSerie: a mesma conferência, mostrada na página do checklist. naPortaria: pela página da portaria, que não finaliza
 function cartaoChecklist(a, naSerie, naPortaria) {
-  const ab = aberta(a), F = fasesDe(a), R = todasRespostas(a), feitos = R.filter(x => x.sit).length, ck = checklist(a.checklistId);
+  const ab = aberta(a), F = fasesDe(a), R = contaveis(a), feitos = R.filter(x => x.sit).length, ck = checklist(a.checklistId);
   if (!(a.checklist || []).length) return `<div class="card mt"><div class="row"><h3 style="flex:1">Checklist da vistoria</h3><button class="btn sm ia" data-act="checklist" data-arg="${a.id}">Montar checklist com a Sindi</button></div><p class="muted small">Eu monto os itens a partir do assunto e da descrição.</p></div>`;
   depois(() => carregarFotos());
   const porFase = F.map(f => respostas(a, f));
@@ -357,17 +385,24 @@ function cartaoChecklist(a, naSerie, naPortaria) {
     return `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${x.foto && x.id ? ` <button class="link" data-act="comoE" data-arg="${a.id}|${x.id}">Ver como é</button>` : ''}${ab ? '' : ' ' + P.map(marca).join(' ')}${notas}${G.map(g => `<div class="small"><a href="#/atividade/${g.id}">#${g.num} ${esc(g.status)}</a></div>`).join('')}</div>
       ${botoes}${P.map(y => fotosHtml(a, y.k)).join('')}</div>`;
   };
-  const faltaEm = F.find(f => respostas(a, f).some(x => !x.sit));
+  const faltaEm = F.find(f => respostas(a, f).some(x => !x.sit && !deUso(x)));
+  // cada área fecha com a foto do local (opcional) e avisa, sem alarme, quando passou da hora dela
+  const todos = respostas(a).map((x, i) => ({ ...x, i })), doDia = todos.filter(x => !deUso(x)), uso = todos.filter(deUso);
+  const passou = g => ab && a.prazo === hojeIso() && horaDaArea(ck, g) && horaAgora() > horaDaArea(ck, g) && doDia.some(x => (x.grupo || '') === g && !x.sit);
+  const tituloG = g => tituloArea(ck)(g) + (passou(g) ? ' ' + tag('Passou da hora', 'laranja') : '');
+  const fimArea = (html, g) => { if (!g || !ck?.areas) return html; const k = 'local_' + emLink(g);
+    return html + `<div class="ck-local">${ab && !naPortaria ? `<button class="btn sm" data-act="ckFoto" data-arg="${a.id}|${k}">${ic('camera', 16)} Foto do local</button>` : ''}${fotosHtml(a, k)}</div>`; };
   const titulo = `${naSerie ? `Conferência de ${fmt(a.prazo)}` : 'Checklist'} · ${feitos} de ${R.length}`;
   return `<div class="card ${naSerie ? '' : 'mt'}"><div class="row"><h3 style="flex:1">${titulo}</h3>${naPortaria ? '' : naSerie ? `<button class="link" data-go="#/atividade/${a.id}">Abrir a atividade #${a.num}</button>` : ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
     ${a.etapas && ab ? '<p class="small muted">Marque cada item na entrada (check-in) e de novo na saída (checkout).</p>' : ''}
-    ${emGrupos(respostas(a).map((x, i) => ({ ...x, i })), linha)}
+    ${emGrupos(doDia, linha, fimArea, tituloG)}
+    ${uso.length ? `<div class="ck-uso"><h4 class="ck-grupo">${APOS_USO}</h4><p class="small muted" style="margin:0 0 6px">Confira quando alguém usar. Não conta para finalizar o dia.</p>${uso.map(linha).join('')}</div>` : ''}
     ${ab ? `<div class="row mt">${faltaEm ? `<button class="btn" data-act="ckResto" data-arg="${a.id}|${faltaEm}">${ic('check', 16)} ${a.etapas ? `O resto do ${FASES[faltaEm].toLowerCase()} está conforme` : 'O resto está conforme'}</button>` : naPortaria ? '<p class="small muted" style="margin:0">Tudo marcado. A equipe finaliza.</p>' : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}${naPortaria ? '' : `<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button>`}</div>` : ''}</div>
   ${a.termo ? cartaoTermo(a) : ''}`;
 }
 const respostaDe_ = (a, k) => todasRespostas(a).find(x => x.k === k);
 acoes.ckConforme = arg => { const [a, k] = doArg(arg), era = respostaDe_(a, k), obs = era.sit !== 'Não conforme' && era.obs; a[k] = { sit: era.sit === 'Conforme' ? '' : 'Conforme', ...(obs ? { obs } : {}) }; salvar(); render(); };
-acoes.ckResto = arg => { const [id, fase = 'ck'] = arg.split('|'), a = ativ(id); respostas(a, fase).filter(x => !x.sit).forEach(x => { a[x.k] = { sit: 'Conforme' }; }); salvar(); render(); };
+acoes.ckResto = arg => { const [id, fase = 'ck'] = arg.split('|'), a = ativ(id); respostas(a, fase).filter(x => !x.sit && !deUso(x)).forEach(x => { a[x.k] = { sit: 'Conforme' }; }); salvar(); render(); };
 acoes.ckMaisItem = id => formulario({ titulo: 'Mais um item', campos: [{ k: 'texto', rotulo: 'O que conferir', obrig: true }], aoSalvar: d => { const a = ativ(id); a.checklist = [...a.checklist, { id: uid('t'), texto: d.texto }]; } });
 // não conforme pede o motivo; "Obs. e foto" guarda uma nota e fotos sem mudar a marcação
 function anotarItem(arg, naoConforme) {
@@ -462,7 +497,7 @@ acoes.preencherTermo = arg => {
 
 // ---------- finalizar ----------
 function finalizarChecklist(a, semTermo) {
-  const R = todasRespostas(a), faltam = R.filter(x => !x.sit).length, ruins = naoConformes(a), n = a.checklist.length;
+  const R = contaveis(a), faltam = R.filter(x => !x.sit).length, ruins = naoConformes(a), n = R.length / fasesDe(a).length;
   if (faltam) { render(); return toast(faltam === 1 ? 'Falta 1 item para conferir.' : `Faltam ${faltam} itens para conferir.`); }
   if (a.termo && !a.termo_devolucao && !semTermo) return abrirModal({ titulo: 'Falta o termo', corpo: `<p>${a.termo_entrega ? 'A devolução da chave ainda não foi assinada.' : 'O termo da chave ainda não foi preenchido.'} Quer finalizar assim mesmo?</p>`,
     rodape: '<button class="btn" data-fechar>Voltar</button><button class="btn" id="btnSemTermo">Finalizar assim mesmo</button>', aoAbrir: () => { $('#btnSemTermo').onclick = () => finalizarChecklist(a, true); } });

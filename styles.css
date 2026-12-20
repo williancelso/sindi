@@ -863,3 +863,12 @@ details.visao .secao{margin-top:16px}
   .m-miolo{border-radius:0;box-shadow:none;padding:0;margin:0;background:none}
   .m-secao:first-of-type{margin-top:10mm}
 }
+
+/* checklist do zelador: dias e hora de cada área, foto do local, depois do uso */
+.ck-quando{margin-left:8px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--telhado)}
+.ck-quando-area{align-items:center;gap:6px}
+.ck-ate{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.ck-ate input{width:auto}
+.ck-local{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 4px}
+.ck-local .ck-fotos{margin:0}
+.ck-uso{margin-top:18px;padding-top:6px;border-top:1px solid rgba(91,125,163,.18)}

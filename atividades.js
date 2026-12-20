@@ -136,6 +136,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Checklist do zelador: num checklist só, cada área pode ter os próprios dias e uma hora para estar pronta. No dia, aparecem só as áreas daquele dia, cada uma com a foto do local. O que se confere depois de cada uso (churrasqueira, aspirador) fica à parte e não atrasa o dia.'],
   ['dez/2026', 'Manual do morador: na ficha do prédio, a Sindi monta as regras de convivência a partir da ficha, da convenção e do regimento. Você revisa cada parte e imprime um PDF bonito para entregar a cada morador.'],
   ['dez/2026', 'Agora dá para mandar foto ou PDF na conversa com a Sindi, pelo clipe ao lado do microfone (ou colando e arrastando). Ela lê boleto, contrato, orçamento ou foto de problema e responde. O arquivo não fica guardado no sistema.'],
   ['dez/2026', 'A Sindi agora age por você, com confirmação: muda situação, prazo ou quem cuida, anota andamento, conclui, responde o morador, marca e remarca compromissos, abre orçamento e pede proposta. Cada ação vem num cartão com o antes e o depois; só muda quando você toca em Confirmar, e dá para desfazer.'],
