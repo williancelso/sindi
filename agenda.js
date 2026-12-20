@@ -110,6 +110,7 @@ rotas.dia = (q = 'hoje') => {
   const fala = !L.length ? 'Nada marcado. Dá para cuidar do que está pendente com calma.' : `${nome === 'Hoje' ? 'Hoje você tem' : nome === 'Amanhã' ? 'Amanhã você tem' : 'Nos próximos 7 dias você tem'} ${conta(L.length, 'compromisso', 'compromissos')}${L[0].hora && a === b ? `, o primeiro às ${L[0].hora}` : ''}.${falta ? ` ${falta === 1 ? 'Um ainda está' : falta + ' ainda estão'} sem pauta: eu já separei o que pode entrar.` : ''}`;
   return `<div class="row"><div><div class="etiqueta">${esc(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h1>Meu dia</h1></div><span class="spacer"></span><button class="btn" data-go="#/agenda">Ver a agenda</button></div>
   <div class="fala-sindi mb"><img class="av" src="img/sindi-icone.png" alt="" style="width:36px;height:36px;border-radius:11px"><div class="msg ia">${fala}</div></div>
+  ${avisosDoDia()}
   <div class="row mb" role="group" aria-label="Quando">${Object.entries(QUANDO_DIA).map(([k, [t]]) => `<button class="btn sm ${k === q || (!QUANDO_DIA[q] && k === 'hoje') ? 'on' : ''}" data-go="#/dia/${k}">${t}</button>`).join('')}</div>
   ${L.map(e => cartaoPreparo(e, a !== b)).join('') || `<div class="card vazio"><button class="btn pri" data-act="novoCompromisso">+ Compromisso</button></div>`}`;
 };

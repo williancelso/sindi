@@ -138,7 +138,8 @@ let modalVoltaFoco = null, modalMexido = false;
 // para: [{ rotulo, de ('do jurídico'), valor, nota, guardar(lista) }]. Com mais de um destino, cada um tem a sua caixa de marcar.
 // O endereço que ainda não estava guardado é guardado por guardar(), na primeira vez.
 const listaDeEmails = t => String(t || '').split(/[,;\s]+/).filter(Boolean);
-function janelaEmail({ titulo, para, assunto, texto, rodapeTexto = 'O e-mail abre pronto. Falta só você tocar em enviar.' }) {
+// aoMandar: o que fazer depois que o e-mail abriu pronto (a notificação muda de etapa, a atividade anota o envio)
+function janelaEmail({ titulo, para, assunto, texto, rodapeTexto = 'O e-mail abre pronto. Falta só você tocar em enviar.', aoMandar }) {
   const varios = para.length > 1;
   const destinos = () => {
     const todos = [];
@@ -159,8 +160,8 @@ function janelaEmail({ titulo, para, assunto, texto, rodapeTexto = 'O e-mail abr
     aoAbrir: () => {
       const partes = t => encodeURIComponent(t.replace(/\n/g, '\r\n'));
       $('#copiarRecado').onclick = () => copiar(texto, 'Texto copiado. Agora é só colar.');
-      $('#noGmail').onclick = () => { const to = destinos(); if (!to) return; window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${partes(assunto)}&body=${partes(texto)}`, '_blank', 'noopener'); fecharModal(); };
-      $('#noEmail').onclick = () => { const to = destinos(); if (!to) return; window.open(`mailto:${to}?subject=${partes(assunto)}&body=${partes(texto)}`, '_self'); fecharModal(); };
+      $('#noGmail').onclick = () => { const to = destinos(); if (!to) return; window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${partes(assunto)}&body=${partes(texto)}`, '_blank', 'noopener'); fecharModal(); aoMandar && aoMandar(); };
+      $('#noEmail').onclick = () => { const to = destinos(); if (!to) return; window.open(`mailto:${to}?subject=${partes(assunto)}&body=${partes(texto)}`, '_self'); fecharModal(); aoMandar && aoMandar(); };
     } });
 }
 // tocar fora ou apertar Esc não joga fora o que a pessoa já escreveu

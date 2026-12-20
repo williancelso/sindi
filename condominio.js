@@ -8,7 +8,7 @@ const CARGOS_PREST = { Portaria: ['Diretor', 'Gerente', 'Supervisor', 'Financeir
 for (const s of ['Portaria remota', 'Garantidora', 'Engenharia', 'Assessoria jurídica', 'Jurídico de cobrança']) CARGOS_PREST[s] = ['Comercial', 'Financeiro', 'SAC'];
 for (const s of ['Mercadinho', 'Lavanderia']) CARGOS_PREST[s] = ['Comercial', 'Financeiro', 'Abertura de chamado', 'SAC'];
 const cargosDe = servico => CARGOS_PREST[servico] || ['Comercial', 'Financeiro', 'Abertura de chamado'];
-const SETORES_ADM = ['SAC', 'Gerente', 'Assistente', 'Financeiro', 'Notificações', 'Outro'];
+const SETORES_ADM = ['SAC', 'Gerente', 'Assistente', 'Financeiro', 'Notificações e infrações', 'Outro'];
 const TELEFONES = { k: 'telefone', rotulo: 'Telefone', tipo: 'tel', varios: true }, EMAILS = { k: 'email', rotulo: 'E-mail', tipo: 'email', varios: true };
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 const qtd = (k, rotulo) => ({ k, rotulo, tipo: 'number', dica: '0' });

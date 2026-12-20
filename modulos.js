@@ -286,7 +286,7 @@ rotas.conta = () => {
   return `<h1>Minha conta</h1><p class="sub">Empresa, equipe e preferências.</p>${abas([['dados', 'Dados'], ['usuarios', 'Usuários'], ['categorias', 'Categorias'], ['preferencias', 'Preferências'], ['dadosapp', 'Backup']], abaConta, 'abaConta')}${corpo}`;
 };
 const CAMPOS_EMP = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'email', rotulo: 'E-mail principal' }, { k: 'telefone', rotulo: 'Telefone principal' }, { k: 'grupoWhats', rotulo: 'Grupo de WhatsApp da empresa' }];
-const CAMPOS_USER = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail', obrig: true }, { k: 'papel', rotulo: 'Papel', tipo: 'select', opcoes: ['Síndica profissional', 'Síndico profissional', 'Gerente predial', 'Assistente', 'Zelador'] }, { k: 'status', rotulo: 'Status', tipo: 'select', opcoes: ['Ativo', 'Inativo'], semVazio: true }];
+const CAMPOS_USER = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail', obrig: true }, { k: 'celular', rotulo: 'WhatsApp', dica: 'Para receber os avisos das atividades' }, { k: 'papel', rotulo: 'Papel', tipo: 'select', opcoes: ['Síndica profissional', 'Síndico profissional', 'Gerente predial', 'Assistente', 'Zelador'] }, { k: 'status', rotulo: 'Status', tipo: 'select', opcoes: ['Ativo', 'Inativo'], semVazio: true }];
 acoes.abaConta = a => { abaConta = a; render(); if (a === 'preferencias') verIA(); };
 acoes.salvarEmp = () => { Object.assign(db.empresa, lerCampos(CAMPOS_EMP, $('#frmEmp')), { corPrincipal: $('#corPri').value, corSecundaria: $('#corSec').value }); salvar(); render(); toast('Dados atualizados'); };
 let abaCat = 'atividades';

@@ -39,16 +39,19 @@ function montarRoteiro(cid) {
     ...vencimentos(cid).filter(v => v.tipo === 'Obrigação legal' && v.perto && !v.ativ).map((v, i) => ({ id: 'v' + i, t: v.titulo, d: `${v.detalhe ? v.detalhe + ' · ' : ''}${v.falta < 0 ? 'venceu' : 'vence'} ${faltam(v.data)}` }))].slice(0, 15);
 }
 acoes.chegar = cid => {
-  const atual = minhaVisita(); if (atual) { location.hash = '#/visita/' + atual.id; return toast(`Você já está em visita no ${nomeCondo(atual.condoId)}.`); }
+  // uma visita por vez: com outra aberta, a pessoa escolhe voltar a ela ou terminá-la antes
+  const atual = minhaVisita(); if (atual) return abrirModal({ titulo: 'Você ainda está em outra visita', corpo: `<p>A visita no <b>${esc(nomeCondo(atual.condoId))}</b>, de ${fmt(iso(atual.chegouEm))} às ${horaDe(atual.chegouEm)}, ainda está aberta. Termine aquela para começar outra.</p>`,
+    rodape: `<button class="btn" id="vsVoltar">Voltar para ela</button><button class="btn pri" id="vsTerminar">Terminar aquela</button>`,
+    aoAbrir: () => { $('#vsVoltar').onclick = () => { fecharModal(); location.hash = '#/visita/' + atual.id; }; $('#vsTerminar').onclick = () => { fecharModal(); setTimeout(() => acoes.visitaSair(atual.id), 60); }; } });
   const comecar = condoId => { const v = { id: uid('v'), condoId, autor: db.ui.userId, chegouEm: new Date().toISOString(), saiuEm: '', recado: '', roteiro: montarRoteiro(condoId) }; db.visitas.unshift(v); salvar(); setTimeout(() => { location.hash = '#/visita/' + v.id; }); };
   cid = cid || db.ui.condo; if (cid) return comecar(cid);
   formulario({ titulo: 'Começar a visita', textoSalvar: 'Começar', campos: [{ k: 'condoId', rotulo: 'Em qual?', tipo: 'select', opcoes: optCondos, obrig: true }], aoSalvar: d => comecar(d.condoId) });
 };
 
 rotas.visitas = () => {
-  const L = doCondo(db.visitas), agora = L.filter(v => !v.saiuEm), feitas = L.filter(v => v.saiuEm).sort((a, b) => b.chegouEm.localeCompare(a.chegouEm));
-  return `<div class="row"><div><h1>Visitas</h1><p class="sub">Você olha o prédio. Eu monto o relatório.</p></div><span class="spacer"></span>${minhaVisita() ? '' : '<button class="btn pri" data-act="chegar">Começar a visita</button>'}</div>
-  ${agora.map(v => `<div class="card chama mb row"><div style="flex:1"><b>${esc(nomeCondo(v.condoId))}</b><div class="small muted">${esc(nomeUser(v.autor))} chegou às ${horaDe(v.chegouEm)}${iso(v.chegouEm) === hojeIso() ? '' : ' de ' + fmt(iso(v.chegouEm))}</div></div><button class="btn pri" data-go="#/visita/${v.id}">${v.autor === db.ui.userId ? 'Continuar a visita' : 'Acompanhar'}</button></div>`).join('')}
+  const L = doCondo(db.visitas), minha = minhaVisita(), agora = [...(minha && !L.includes(minha) ? [minha] : []), ...L.filter(v => !v.saiuEm)], feitas = L.filter(v => v.saiuEm).sort((a, b) => b.chegouEm.localeCompare(a.chegouEm));
+  return `<div class="row"><div><h1>Visitas</h1><p class="sub">Você olha o prédio. Eu monto o relatório.</p></div><span class="spacer"></span><button class="btn ${minha ? '' : 'pri'}" data-act="chegar">Começar a visita</button></div>
+  ${agora.map(v => `<div class="card chama mb row"><div style="flex:1"><b>${esc(nomeCondo(v.condoId))}</b><div class="small muted">${esc(nomeUser(v.autor))} chegou às ${horaDe(v.chegouEm)}${iso(v.chegouEm) === hojeIso() ? '' : ' de ' + fmt(iso(v.chegouEm))}</div></div>${v === minha ? `<button class="btn" data-act="visitaSair" data-arg="${v.id}">Terminar</button>` : ''}<button class="btn pri" data-go="#/visita/${v.id}">${v.autor === db.ui.userId ? 'Continuar a visita' : 'Acompanhar'}</button></div>`).join('')}
   ${tabela([{ t: 'Prédio', f: v => `<b>${esc(nomeCondo(v.condoId))}</b><div class="small muted">${esc(nomeUser(v.autor))}</div>` }, { t: 'Dia', f: v => `<span class="nq">${fmt(iso(v.chegouEm))}</span><div class="small muted">${horaDe(v.chegouEm)} às ${horaDe(v.saiuEm)}</div>` }, { t: 'Tempo', f: duracao },
     { t: 'Conferidos', f: v => `${vistos(v).filter(x => x.sit).length} de ${v.roteiro.length}` }, { t: 'Fotos', f: nFotos }, { t: 'Atenção', f: v => { const n = [...vistos(v), ...anotacoes(v)].filter(x => x.sit === 'Atenção').length; return n ? tag(n, 'laranja') : '—'; } }], feitas, { busca: 'visita', vazio: 'Nenhuma visita ainda. Quando chegar no prédio, toque em “Começar a visita”.', attrs: v => `data-go="#/visita/${v.id}"` })}`;
 };

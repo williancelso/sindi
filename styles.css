@@ -872,3 +872,63 @@ details.visao .secao{margin-top:16px}
 .ck-local{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 4px}
 .ck-local .ck-fotos{margin:0}
 .ck-uso{margin-top:18px;padding-top:6px;border-top:1px solid rgba(91,125,163,.18)}
+
+/* anexos (foto ou PDF) e avisos do acompanhamento */
+.anexos{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.anexo-foto{width:64px;height:64px;border-radius:12px;overflow:hidden;border:0;padding:0;background:var(--ceu-t);cursor:pointer}
+.anexo-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.anexo-doc{display:inline-flex;align-items:center;gap:8px;background:var(--ceu-t);border-radius:999px;padding:6px 12px}
+.anexo-doc .link{display:inline-flex;align-items:center;gap:6px}
+.avisar .row{align-items:center;gap:6px}
+.aviso-linha{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--telhado)}
+
+/* relatório da atividade: um documento, não a tela */
+.relatorio-papel{--r-ceu:#8FB3D1;--r-salvia:#7A9A7E;--r-pessego:#E9B99C;--r-telhado:#5B7DA3;--r-noite:#2E3A4F;--r-claro:#EEF3F8;
+  font-family:'Nunito',sans-serif;color:var(--r-noite);background:#fff;max-width:210mm;margin:0 auto 24px;padding:18mm 20mm;border-radius:6px;box-shadow:0 2px 14px rgba(46,58,79,.12)}
+.relatorio-papel h1::after{content:none}
+.r-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12mm;padding-bottom:6mm;border-bottom:1px solid rgba(91,125,163,.22)}
+.r-etq{font-size:8pt;letter-spacing:.3em;text-transform:uppercase;font-weight:700;color:var(--r-telhado)}
+.r-condo{font-size:13pt;font-weight:700;margin-top:2.5mm}
+.r-end{font-size:9pt;color:var(--r-telhado);margin-top:1mm}
+.r-logo{height:14mm;max-width:42mm;object-fit:contain}
+.r-sindi{display:flex;align-items:center;gap:2mm;font-weight:700;font-size:11pt}
+.r-sindi svg{height:9mm}
+.relatorio-papel h1{font-weight:400;font-size:24pt;line-height:1.15;margin:9mm 0 0;letter-spacing:-.005em}
+.r-faixa{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-top:7mm;break-inside:avoid}
+.r-faixa div{background:var(--r-claro);border-radius:4mm;padding:4mm 4.5mm}
+.r-faixa span,.r-dados span{display:block;font-size:7pt;letter-spacing:.22em;text-transform:uppercase;font-weight:700;color:var(--r-telhado)}
+.r-faixa b{display:block;font-size:12pt;font-weight:600;margin-top:1.8mm}
+.r-faixa .ok{background:rgba(122,154,126,.18)}
+.r-faixa .atraso{background:var(--r-pessego)}
+.r-dados{display:grid;grid-template-columns:repeat(4,1fr);gap:4.5mm 5mm;margin-top:6mm;break-inside:avoid}
+.r-dados b{display:block;font-size:10pt;font-weight:600;margin-top:1.2mm}
+.r-secao{margin-top:9mm}
+.r-secao h2{font-size:8pt;letter-spacing:.3em;text-transform:uppercase;font-weight:700;color:var(--r-telhado);margin:0 0 3mm;padding-bottom:2mm;border-bottom:1px solid rgba(91,125,163,.18);break-after:avoid}
+.r-texto{font-size:10.5pt;line-height:1.6;margin:0;white-space:pre-wrap}
+.r-fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.r-fotos figure{margin:0;break-inside:avoid}
+.r-fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:3mm;background:var(--r-claro);display:block}
+.r-fotos figcaption{font-size:8pt;color:var(--r-telhado);margin-top:1.5mm}
+.r-ck div,.r-linha{display:flex;justify-content:space-between;gap:6mm;padding:2.2mm 0;font-size:10pt;border-bottom:1px solid rgba(91,125,163,.12);break-inside:avoid}
+.r-ck small{display:block;color:var(--r-telhado);font-size:8.5pt;margin-top:.6mm}
+.r-ck b{font-weight:600;white-space:nowrap}
+.r-ck b.nao{background:var(--r-pessego);border-radius:2mm;padding:0 2mm}
+.r-orc{margin-bottom:4mm;break-inside:avoid}
+.r-orc-cab{display:flex;justify-content:space-between;font-size:10.5pt}
+.r-orc-cab span{color:var(--r-telhado);font-size:9pt}
+.r-nada{font-size:9pt;color:var(--r-telhado);margin:1.5mm 0 0}
+.r-linha-tempo{list-style:none;margin:0 0 0 2mm;padding:0 0 0 5mm;border-left:2px solid var(--r-claro)}
+.r-linha-tempo li{position:relative;padding:0 0 4mm 3mm;break-inside:avoid}
+.r-linha-tempo li::before{content:"";position:absolute;left:-6.6mm;top:1.2mm;width:2.4mm;height:2.4mm;border-radius:50%;background:var(--r-ceu)}
+.r-quando{font-size:8pt;color:var(--r-telhado);font-weight:600}
+.r-linha-tempo p{font-size:10pt;line-height:1.5;margin:1mm 0 0;white-space:pre-wrap}
+.r-solucao{background:rgba(122,154,126,.12);border-radius:4mm;padding:5mm 6mm;break-inside:avoid}
+.r-solucao h2{border:0;padding:0;color:var(--r-salvia)}
+.r-anexos{font-size:9pt;color:var(--r-telhado);margin:3mm 0 0}
+.r-fim{margin-top:9mm;padding-top:4mm;border-top:1px solid rgba(91,125,163,.22);font-size:9pt;color:var(--r-telhado)}
+@media (max-width:640px){.relatorio-papel{padding:8mm 6mm}.r-faixa,.r-dados{grid-template-columns:1fr 1fr}.r-fotos{grid-template-columns:1fr 1fr}}
+@media print{
+  body[data-rota="atividade-pdf"],body[data-rota="atividade-pdf"] :is(.app,.main,.content){background:#fff!important}
+  .relatorio-papel{max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0}
+}
+.aviso-quando{display:inline-flex;align-items:center;gap:6px}.aviso-quando select{width:auto}
