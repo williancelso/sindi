@@ -376,7 +376,7 @@ async function buscarNovidades() {
 }
 // o link deixou de valer (cortado ou trocado): a Sindi fecha e o aparelho esquece os dados da equipe
 function esquecerEspaco() {
-  for (const k of [CHAVE_ESPACO, CHAVE_ESPACO + '-pessoa', CHAVE_PENDENTE, CHAVE_ESPACO + '-trouxe', CHAVE_ESPACO + '-quem']) guardado.gravar(k, '');
+  for (const k of [CHAVE_ESPACO, CHAVE_ESPACO + '-pessoa', CHAVE_PENDENTE, CHAVE_ESPACO + '-trouxe', CHAVE_ESPACO + '-ficou', CHAVE_ESPACO + '-quem']) guardado.gravar(k, '');
 }
 function linkCortado() {
   if (!nuvem.pronto) return;
@@ -394,14 +394,16 @@ document.addEventListener('visibilitychange', () => {
 });
 // quem já testava sem o link pode levar para o espaço os condomínios que cadastrou, com tudo o que é deles.
 // Pergunta antes: quem tem o link vai ver tudo. A pergunta aparece uma vez só por espaço
+// pergunta de novo sempre que há prédio deste navegador que ainda não foi para o espaço nem ficou de fora por escolha
+// (antes perguntava uma vez só, e o que a pessoa cadastrava depois ficava preso no navegador)
 function oferecerTrazer() {
-  const marca = CHAVE_ESPACO + '-trouxe';
-  if (guardado.ler(marca) === ESPACO) return;
+  const marca = CHAVE_ESPACO + '-trouxe', ficou = CHAVE_ESPACO + '-ficou';
   if (planoGratis()) return guardado.gravar(marca, ESPACO); // o espaço grátis começa limpo, com um condomínio
-  let meu; try { meu = JSON.parse(guardado.ler('sindi-v1')); } catch (e) { meu = null; }
-  const novos = Array.isArray(meu?.condominios) ? meu.condominios.filter(c => c.criadoEm && !condo(c.id)) : [];
+  let meu, deixados; try { meu = JSON.parse(guardado.ler('sindi-v1')); } catch (e) { meu = null; }
+  try { deixados = new Set(JSON.parse(guardado.ler(ficou) || '[]')); } catch (e) { deixados = new Set(); }
+  const novos = Array.isArray(meu?.condominios) ? meu.condominios.filter(c => c.criadoEm && !condo(c.id) && !deixados.has(c.id)) : [];
   if (!novos.length) return guardado.gravar(marca, ESPACO);
-  const decidir = trazer => { guardado.gravar(marca, ESPACO); fecharModal(); if (trazer) { trazerDesteNavegador(meu, novos); salvar(); render(); } };
+  const decidir = trazer => { guardado.gravar(marca, ESPACO); if (!trazer) guardado.gravar(ficou, JSON.stringify([...deixados, ...novos.map(c => c.id)])); fecharModal(); if (trazer) { trazerDesteNavegador(meu, novos); salvar(); render(); } };
   abrirModal({ titulo: 'Trazer seus prédios para a equipe?', corpo: `<p>Neste navegador há ${novos.length > 1 ? 'prédios que você cadastrou' : 'um prédio que você cadastrou'} na demonstração: <b>${esc(novos.map(c => c.nome).join(', '))}</b>.</p>
       <p class="muted">Se trouxer, ${novos.length > 1 ? 'eles vêm' : 'ele vem'} com as atividades, fotos e documentos, e todos que têm o link da equipe passam a ver. Se não, ${novos.length > 1 ? 'ficam' : 'fica'} só aqui.</p>`,
     rodape: '<button class="btn" id="btnNaoTrazer">Deixar só aqui</button><button class="btn pri" id="btnTrazer">Trazer para a equipe</button>',
