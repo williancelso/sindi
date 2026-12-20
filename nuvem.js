@@ -170,6 +170,7 @@ function avisoDoErro(e) {
   const msg = String(e?.message || '');
   if (e?.codigo === 'P0002') { nuvem.parado = Infinity; return 'Esse link não vale mais. O que você fez agora ficou guardado neste aparelho. Peça o link novo para a equipe.'; }
   if (/espaço cheio/.test(msg)) { nuvem.parado = Date.now(); return 'O espaço da equipe chegou ao limite. O que você fez ficou guardado neste aparelho. Fale com quem cuida da Sindi.'; }
+  if (/plano grátis/.test(msg)) { nuvem.parado = Date.now(); return 'No plano grátis eu cuido de um condomínio. O segundo ficou só neste aparelho: apague um dos dois para eu guardar o resto.'; }
   if (/ação desconhecida|lote grande/.test(msg)) { nuvem.parado = Date.now(); return 'Não consegui guardar uma mudança no banco. Ela ficou neste aparelho, e eu tento de novo daqui a pouco.'; }
   return ESPACO ? 'Sem conexão com o banco agora. O que você fez ficou guardado neste aparelho e sobe quando a conexão voltar.' : 'Não consegui salvar online agora. Tento de novo na próxima mudança.';
 }
@@ -347,7 +348,7 @@ async function conectarEspaco() {
     nuvem.versao = r.versao; nuvem.tipo = 'espaco'; nuvem.eu = r.eu || null;
     montar(r.linhas); // espaço ainda vazio: começa com os dados de exemplo
     abrindo(false); primeiraCarga();
-    oferecerTrazer();
+    oferecerTrazer(); mostrarLinkNovo();
     carregarPessoas().then(() => { if (location.hash.startsWith('#/conta')) redesenharQuandoPuder(); });
     nuvem.relogio = setInterval(buscarNovidades, 3000);
   } catch (e) {
@@ -396,6 +397,7 @@ document.addEventListener('visibilitychange', () => {
 function oferecerTrazer() {
   const marca = CHAVE_ESPACO + '-trouxe';
   if (guardado.ler(marca) === ESPACO) return;
+  if (planoGratis()) return guardado.gravar(marca, ESPACO); // o espaço grátis começa limpo, com um condomínio
   let meu; try { meu = JSON.parse(guardado.ler('sindi-v1')); } catch (e) { meu = null; }
   const novos = Array.isArray(meu?.condominios) ? meu.condominios.filter(c => c.criadoEm && !condo(c.id)) : [];
   if (!novos.length) return guardado.gravar(marca, ESPACO);

@@ -1037,3 +1037,5 @@ span.num-chip{cursor:default}span.num-chip:hover{border-color:var(--linha)}
 .nota-salvia{color:var(--salvia)}
 .nota-pessego{color:var(--pessego)}
 .nota-telhado{color:var(--telhado)}
+/* cadastro grátis: o botão do topo só aparece na demonstração */
+.btn[hidden]{display:none}#btnGratis{white-space:nowrap}

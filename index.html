@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Lora:ital,wght@1,400;1,500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=da2555e7c4">
+  <link rel="stylesheet" href="styles.css?v=090cda243e">
 </head>
 <body>
   <a class="pular" href="#content">Ir para o conteúdo</a>
@@ -26,6 +26,7 @@
         <button class="btn icone so-celular" data-act="abrirMenu" aria-label="Abrir o menu"></button>
         <button class="busca-gatilho" data-act="busca" aria-label="Buscar ou perguntar à Sindi"><span class="ic-busca"></span><span class="txt">Buscar ou perguntar à Sindi</span><kbd>⌘K</kbd></button>
         <span class="spacer"></span>
+        <button class="btn sm pri" id="btnGratis" data-act="comecarGratis" hidden>Começar grátis</button>
         <label class="sel-condo"><span class="vis-oculto">Condomínio</span><select id="selCondo" data-chg="trocarCondo"></select></label>
         <span id="usuario"></span>
       </header>
@@ -54,45 +55,47 @@
   <div class="paleta-bg" id="paleta" role="dialog" aria-modal="true" aria-label="Busca"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="icones.js?v=da2555e7c4"></script>
-  <script src="seed.js?v=da2555e7c4"></script>
-  <script src="core.js?v=da2555e7c4"></script>
-  <script src="atividades.js?v=da2555e7c4"></script>
-  <script src="nova-atividade.js?v=da2555e7c4"></script>
-  <script src="whatsapp.js?v=da2555e7c4"></script>
-  <script src="modulos.js?v=da2555e7c4"></script>
-  <script src="notificacoes.js?v=da2555e7c4"></script>
-  <script src="prazos.js?v=da2555e7c4"></script>
-  <script src="obrigacoes.js?v=da2555e7c4"></script>
-  <script src="pedidos.js?v=da2555e7c4"></script>
-  <script src="predios.js?v=da2555e7c4"></script>
-  <script src="condominio.js?v=da2555e7c4"></script>
-  <script src="arquivos.js?v=da2555e7c4"></script>
-  <script src="checklists.js?v=da2555e7c4"></script>
-  <script src="agenda.js?v=da2555e7c4"></script>
-  <script src="visitas.js?v=da2555e7c4"></script>
-  <script src="manual.js?v=da2555e7c4"></script>
-  <script src="relatorio-atividade.js?v=da2555e7c4"></script>
-  <script src="avisos.js?v=da2555e7c4"></script>
-  <script src="conselho.js?v=da2555e7c4"></script>
-  <script src="terceiros.js?v=da2555e7c4"></script>
-  <script src="historico.js?v=da2555e7c4"></script>
-  <script src="ia.js?v=da2555e7c4"></script>
-  <script src="ia-consultas.js?v=da2555e7c4"></script>
-  <script src="ia-acoes.js?v=da2555e7c4"></script>
-  <script src="ia-anexos.js?v=da2555e7c4"></script>
-  <script src="sindi-viva.js?v=da2555e7c4"></script>
-  <script src="voz.js?v=da2555e7c4"></script>
-  <script src="experiencia.js?v=da2555e7c4"></script>
-  <script src="config.js?v=da2555e7c4"></script>
-  <script src="nuvem.js?v=da2555e7c4"></script>
-  <script src="atualizacao.js?v=da2555e7c4"></script>
+  <script src="icones.js?v=090cda243e"></script>
+  <script src="seed.js?v=090cda243e"></script>
+  <script src="core.js?v=090cda243e"></script>
+  <script src="atividades.js?v=090cda243e"></script>
+  <script src="nova-atividade.js?v=090cda243e"></script>
+  <script src="whatsapp.js?v=090cda243e"></script>
+  <script src="modulos.js?v=090cda243e"></script>
+  <script src="notificacoes.js?v=090cda243e"></script>
+  <script src="prazos.js?v=090cda243e"></script>
+  <script src="obrigacoes.js?v=090cda243e"></script>
+  <script src="pedidos.js?v=090cda243e"></script>
+  <script src="predios.js?v=090cda243e"></script>
+  <script src="condominio.js?v=090cda243e"></script>
+  <script src="arquivos.js?v=090cda243e"></script>
+  <script src="checklists.js?v=090cda243e"></script>
+  <script src="agenda.js?v=090cda243e"></script>
+  <script src="visitas.js?v=090cda243e"></script>
+  <script src="manual.js?v=090cda243e"></script>
+  <script src="relatorio-atividade.js?v=090cda243e"></script>
+  <script src="avisos.js?v=090cda243e"></script>
+  <script src="conselho.js?v=090cda243e"></script>
+  <script src="terceiros.js?v=090cda243e"></script>
+  <script src="historico.js?v=090cda243e"></script>
+  <script src="ia.js?v=090cda243e"></script>
+  <script src="ia-consultas.js?v=090cda243e"></script>
+  <script src="ia-acoes.js?v=090cda243e"></script>
+  <script src="ia-anexos.js?v=090cda243e"></script>
+  <script src="sindi-viva.js?v=090cda243e"></script>
+  <script src="voz.js?v=090cda243e"></script>
+  <script src="experiencia.js?v=090cda243e"></script>
+  <script src="config.js?v=090cda243e"></script>
+  <script src="nuvem.js?v=090cda243e"></script>
+  <script src="cadastro.js?v=090cda243e"></script>
+  <script src="atualizacao.js?v=090cda243e"></script>
   <script>
     carregar();
     comecarHistorico();
     window.addEventListener('hashchange', trocouDeTela);
     if (!fecharAteEntrar()) { render(); comecarExperiencia(); }
     conectarNuvem();
+    prepararCadastro();
   </script>
 </body>
 </html>

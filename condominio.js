@@ -134,7 +134,7 @@ acoes.abrirCondo = id => { db.ui.condo = id; salvar(); location.hash = '#/home';
 acoes.copiarCondo = id => { const c = condo(id); copiar([c.nome, `CNPJ: ${c.cnpj || '—'}`, `Endereço: ${enderecoDe(c) || '—'}`, `Apartamentos: ${c.unidades || '—'}`, `Síndico: ${c.sindico || '—'}`, `Mandato até: ${fmt(c.mandato)}`].join('\n'), 'Dados do condomínio copiados.'); };
 acoes.copiarBanco = id => { const c = condo(id); copiar([c.titular || c.nome, `CNPJ: ${c.cnpj || '—'}`, `Banco: ${[c.bancoNum, c.banco].filter(Boolean).join(' · ') || '—'}`, `Agência: ${c.agencia || '—'}`, `Conta${c.tipoConta ? ' ' + c.tipoConta.toLowerCase() : ''}: ${c.conta || '—'}`, `Pix: ${c.pix || '—'}`].join('\n'), 'Dados da conta copiados.'); };
 // cadastrar pede só o nome e já abre a ficha
-acoes.novoCondo = () => formulario({ titulo: 'Novo condomínio', campos: [{ k: 'nome', rotulo: 'Nome', obrig: true, dica: 'Ex.: Residencial das Palmeiras', nota: 'Só isso para começar. O resto você preenche na ficha, com calma.' }], textoSalvar: 'Cadastrar', aoSalvar: d => {
+acoes.novoCondo = () => barrarNoGratis() || formulario({ titulo: 'Novo condomínio', campos: [{ k: 'nome', rotulo: 'Nome', obrig: true, dica: 'Ex.: Residencial das Palmeiras', nota: 'Só isso para começar. O resto você preenche na ficha, com calma.' }], textoSalvar: 'Cadastrar', aoSalvar: d => {
   if (nomeRepetido(d.nome)) return false;
   const id = uid('c');
   db.condominios.push({ id, nome: d.nome, slug: linkLivre(d.nome, id), fluxoMorador: 'Aprovação', criadoEm: hojeIso() });

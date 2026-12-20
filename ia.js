@@ -304,5 +304,5 @@ function lembretesHtml() {
 const PRIVACIDADE_IA = 'Com a IA ligada, o que você escreve, as fotos e os dados dos prédios passam pela Anthropic, a empresa da IA. Isso inclui nomes da ficha, como os do conselho, e números de unidade. Telefone, e-mail, CPF e conta de banco das fichas não vão.';
 function cartaoIA() {
   return `<div class="card mt"><b>IA da Sindi</b><p class="small muted">${!ESPACO ? 'Na demonstração eu trabalho por regras. A IA funciona no espaço da equipe.'
-    : ia.ligada ? `Ligada. Hoje já usei ${ia.usadas} de ${ia.limite} pedidos. ${PRIVACIDADE_IA}` : ia.semResposta ? 'Agora não consegui me conectar. Enquanto isso, eu trabalho por regras.' : 'Ainda desligada: falta a chave no servidor. Enquanto isso, eu trabalho por regras.'}</p></div>`;
+    : ia.ligada ? `Ligada. Hoje já usei ${ia.usadas} de ${planoGratis() ? Math.min(ia.limite, LIMITES_GRATIS.iaPedidos) : ia.limite} pedidos. ${PRIVACIDADE_IA}` : ia.semResposta ? 'Agora não consegui me conectar. Enquanto isso, eu trabalho por regras.' : 'Ainda desligada: falta a chave no servidor. Enquanto isso, eu trabalho por regras.'}</p></div>`;
 }
