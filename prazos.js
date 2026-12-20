@@ -91,7 +91,7 @@ function agendar(x) {
     recorrencia: PASSOS[x.meses] || 'Não se repete', itens: [x.i.id], obrig: x.o.id });
   mudarDoItem(inv(x.cid).itens.find(i => i.id === x.i.id), x.o, { atividadeId: a.id });
 }
-acoes.agendarItem = arg => { agendar(acharObrig(arg)); salvar(); render(); toast('Manutenção agendada'); };
+acoes.agendarItem = arg => { agendar(acharObrig(arg)); salvar(); render(); toast('Pronto, agendei a manutenção.'); };
 acoes.agendarTodos = cid => { const L = valem(cid).filter(x => !x.a); L.forEach(agendar); salvar(); render(); toast(`${L.length} manutenções agendadas`); };
 // terminou uma manutenção que nasceu do inventário: o item guarda a data e passa a apontar para a próxima
 function manutencaoFeita(a, proxima) {
@@ -146,12 +146,12 @@ rotas.vencimentos = () => {
   if (!tipos.includes(filtroVenc)) filtroVenc = 'Todos';
   const L = tudo.filter(v => filtroVenc === 'Todos' || v.tipo === filtroVenc), incompletos = filtroVenc === 'Todos' ? db.condominios.filter(c => !db.ui.condo || c.id === db.ui.condo).map(c => [c, semData(c)]).filter(x => x[1].length) : [];
   const parte = (t, itens, cor, vazio) => itens.length || vazio ? `<section class="secao"><div class="etiqueta">${t} · ${itens.length}</div>${itens.length ? tabela([{ t: 'O que', f: v => `<b>${esc(v.titulo)}</b><div class="small muted">${[nomeCondo(v.condoId), v.detalhe].filter(Boolean).map(esc).join(' · ')}</div>` }, { t: 'Tipo', f: v => tag(v.tipo) },
-    { t: 'Vence', f: v => `<span class="${cor ? 'tag ' + cor : ''}">${fmt(v.data)}</span><div class="small muted">${faltam(v.data)}</div>` }, { t: 'Comprovante', f: v => v.prova || '—' }], itens, { attrs: v => v.abre }) : `<div class="card vazio"><img src="img/sindi-resolvido.png" alt=""><span>${vazio}</span></div>`}</section>` : '';
+    { t: 'Vence', f: v => `<span class="${cor ? 'tag ' + cor : ''}">${fmt(v.data)}</span><div class="small muted">${faltam(v.data)}</div>` }, { t: 'Comprovante', f: v => v.prova || '—' }], itens, { attrs: v => v.abre }) : `<div class="card vazio"><img src="img/sindi-resolvido.png" alt=""><span class="cuidado">${vazio}</span></div>`}</section>` : '';
   return `<div class="row"><div><h1>Vencimentos</h1><p class="sub">Tudo o que tem data para vencer, com o comprovante junto.</p></div><span class="spacer"></span><div class="row"><button class="btn" data-act="novoDoc">+ Documento</button><button class="btn pri" data-act="novoContrato">+ Contrato</button></div></div>
   <div class="modos mb" role="group" aria-label="Tipo de vencimento">${['Todos', ...tipos].map(t => `<button class="btn sm ${t === filtroVenc ? 'on' : ''}" aria-pressed="${t === filtroVenc}" data-act="filtroVenc" data-arg="${t}">${ROTULO_VENC[t] || t} <b>${t === 'Todos' ? tudo.length : tudo.filter(v => v.tipo === t).length}</b></button>`).join('')}</div>
   <p class="small muted">Eu aviso 60 dias antes. Nos contratos são 90, para dar tempo de renegociar ou cancelar, e no mandato também, porque precisa de assembleia. Nas obrigações legais, 60, nas manutenções que vêm do inventário, 30, e nos prazos das notificações, 5. As contas a pagar ficam em <a href="#/pagamentos">Pagamentos</a>.</p>
   ${parte('Já venceu', L.filter(v => v.falta < 0), 'vermelho')}
   ${parte('Perto de vencer', L.filter(v => v.falta >= 0 && v.perto), 'laranja', 'Nada perto de vencer. Pode respirar.')}
   ${parte('Em dia', L.filter(v => !v.perto), '')}
-  ${incompletos.length ? `<section class="secao"><div class="etiqueta">Ainda sem data</div><div class="card"><p class="small muted" style="margin-top:0">Sem a data, eu não consigo avisar. Toque para preencher.</p>${incompletos.map(([c, f]) => `<div class="row fileira"><b style="flex:1 1 220px">${esc(c.nome)}</b><div class="row">${f.join('')}</div></div>`).join('')}</div></section>` : ''}`;
+  ${incompletos.length ? `<section class="secao"><div class="etiqueta">Ainda sem data</div><div class="card"><p class="small muted sem-margem-topo">Sem a data, eu não consigo avisar. Toque para preencher.</p>${incompletos.map(([c, f]) => `<div class="row fileira"><b style="flex:1 1 220px">${esc(c.nome)}</b><div class="row">${f.join('')}</div></div>`).join('')}</div></section>` : ''}`;
 };

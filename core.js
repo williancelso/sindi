@@ -36,7 +36,6 @@ function completarDados() {
   }
   for (const a of db.atividades) {
     if (!a.solicitante) a.solicitante = ['WhatsApp', 'App do morador', 'Morador'].includes(a.origem) ? 'Morador' : 'Equipe';
-    if (!a.seguidores) a.seguidores = a.responsavel ? [a.responsavel] : [];
     if (a.recorrencia && a.recorrencia !== 'Não se repete' && !a.serieId && a.status !== 'Resolvido') { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
   }
   for (const c of db.conversas) { if (!c.tipo) c.tipo = { Fornecedores: 'Fornecedor', Grupos: 'Grupo' }[c.fila] || 'Morador'; if (!c.ultimaEm) c.ultimaEm = new Date().toISOString(); }
@@ -74,6 +73,11 @@ const ajusteFimDeSemana = s => { // sábado vai para sexta, domingo para segunda
   if (x < hoje() && dataDe(s) >= hoje()) x.setDate(x.getDate() + 3);
   return iso(x);
 };
+// 57: o prazo que caiu no fim de semana muda, e a pessoa fica sabendo
+const NOME_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const prazoUtil = s => { const p = ajusteFimDeSemana(s);
+  if (p !== s) { const de = NOME_DIA[dataDe(s).getDay()]; setTimeout(() => toast(`${de[0].toUpperCase() + de.slice(1)}: passei para ${NOME_DIA[dataDe(p).getDay()]}, ${fmt(p).slice(0, 5)}.`), 400); }
+  return p; };
 
 // nomes
 const condo = id => db.condominios.find(c => c.id === id);
@@ -105,13 +109,13 @@ function toast(msg, { desfazer } = {}) {
 }
 function baixar(nome, conteudo, tipo = 'text/plain') {
   // hospedada no Claude, a página não baixa arquivos sozinha: pede ao Claude, que confirma com a pessoa
-  if (typeof capDownloads !== 'undefined' && capDownloads) return capDownloads.save({ filename: nome, data: conteudo }).then(() => toast('Arquivo salvo.'), e => { if (e && e.code !== 'declined') mostrarParaCopiar(nome, conteudo); });
+  if (typeof capDownloads !== 'undefined' && capDownloads) return capDownloads.save({ filename: nome, data: conteudo }).then(() => toast('Pronto, guardei o arquivo.'), e => { if (e && e.code !== 'declined') mostrarParaCopiar(nome, conteudo); });
   if (typeof HOSPEDADO !== 'undefined' && HOSPEDADO) return mostrarParaCopiar(nome, conteudo);
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo + ';charset=utf-8' }));
   a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function mostrarParaCopiar(nome, conteudo) {
-  abrirModal({ titulo: nome, largo: true, corpo: `<p class="muted" style="margin-top:0">Aqui não dá para baixar o arquivo. Copie o conteúdo e cole onde precisar.</p><textarea readonly style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(conteudo)}</textarea>`,
+  abrirModal({ titulo: nome, largo: true, corpo: `<p class="muted sem-margem-topo">Aqui não dá para baixar o arquivo. Copie o conteúdo e cole onde precisar.</p><textarea readonly style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(conteudo)}</textarea>`,
     rodape: `<button class="btn" data-fechar>Fechar</button><button class="btn pri" id="btnCopiarArq">Copiar</button>`,
     aoAbrir: () => { $('#btnCopiarArq').onclick = () => navigator.clipboard.writeText(conteudo).then(() => toast('Copiado.'), () => toast('Não consegui copiar. Selecione o texto e copie.')); } });
 }
@@ -120,7 +124,16 @@ function imprimir() {
   if (typeof HOSPEDADO !== 'undefined' && HOSPEDADO) return toast('Aqui não dá para imprimir. Gere o relatório em Word ou Excel e imprima por lá.');
   setTimeout(() => window.print(), 300);
 }
-function csv(linhas) { return '﻿' + linhas.map(l => l.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n'); }
+// a célula que começa com = + - @ vira texto: a planilha não roda fórmula vinda de um campo
+const semFormula = v => { const s = String(v ?? ''); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+function csv(linhas) { return '﻿' + linhas.map(l => l.map(c => `"${semFormula(c).replace(/"/g, '""')}"`).join(';')).join('\n'); }
+// 63: imprime só uma tabela (a mesma do Excel), sem a tela em volta
+function imprimirTabela(html) {
+  if (typeof HOSPEDADO !== 'undefined' && HOSPEDADO) return toast('Aqui não dá para imprimir. Gere o relatório em Word ou Excel e imprima por lá.');
+  const d = document.createElement('div'); d.id = 'soImprimir'; d.innerHTML = html; document.body.append(d); document.body.classList.add('imprime-so');
+  const fim = () => { d.remove(); document.body.classList.remove('imprime-so'); removeEventListener('afterprint', fim); };
+  addEventListener('afterprint', fim); setTimeout(() => window.print(), 100);
+}
 
 // ---------- modal e formulários ----------
 function abrirModal({ titulo, corpo, rodape, largo, aoAbrir }) {
@@ -133,6 +146,8 @@ function abrirModal({ titulo, corpo, rodape, largo, aoAbrir }) {
   modalMexido = false;
   bg.oninput = e => { if (e.target.matches('textarea,input:not([type=checkbox]):not([type=radio])')) modalMexido = true; };
   bg.onclick = e => { if (e.target === bg) return fecharSeVazio(); if (e.target.closest('[data-fechar]')) fecharModal(); };
+  bg.onkeydown = e => { if (e.key !== 'Tab') return; const f = $$('button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),select,textarea,[tabindex]:not([tabindex="-1"])', bg).filter(x => x.offsetParent !== null); if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); } };
   aoAbrir && aoAbrir(bg);
   // o foco vai para o primeiro campo; sem campo, para o botão principal
   setTimeout(() => { const f = $('.modal .body input:not([type=checkbox]):not([type=radio]):not([type=color]), .modal .body select, .modal .body textarea', bg) || $('.modal footer .pri, .modal footer .ok', bg); f && f.focus(); }, 30);
@@ -151,7 +166,7 @@ function janelaEmail({ titulo, para, assunto, texto, rodapeTexto = 'O e-mail abr
     for (const [i, d] of para.entries()) {
       if (varios && !$('#emailMarca' + i).checked) continue;
       const L = listaDeEmails($('#emailPara' + i).value);
-      if (!L.length || L.some(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { toast(L.length ? `Confere o e-mail${varios ? ' ' + d.de : ''}? Parece que falta um pedaço.` : `Falta o e-mail${varios ? ` ${d.de}. Escreva ou desmarque.` : ' para mandar.'}`); $('#emailPara' + i).focus(); return ''; }
+      if (!L.length || L.some(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))) { toast(L.length ? `Pode conferir o e-mail${varios ? ' ' + d.de : ''}? Parece que falta um pedaço.` : `Falta o e-mail${varios ? ` ${d.de}. Escreva ou desmarque.` : ' para mandar.'}`); $('#emailPara' + i).focus(); return ''; }
       if (!d.valor && d.guardar) { d.guardar(L.join(', ')); salvar(); }
       todos.push(...L);
     }
@@ -178,12 +193,12 @@ function trocouDeTela() {
   if (fechado()) return;
   if ($('#modal').classList.contains('show') && modalMexido) {
     voltandoTela = true; location.hash = telaAnterior;
-    return toast('Você já começou a escrever aqui. Salve ou feche no X antes de sair.');
+    return toast('Você já começou a escrever aqui. Guarde ou feche no X antes de sair.');
   }
   telaAnterior = location.hash;
   fecharModal(); render(); $('#content').scrollTop = 0;
 }
-function fecharSeVazio() { if (modalMexido) return toast('Você já começou a escrever aqui. Salve ou feche no X.'); fecharModal(); }
+function fecharSeVazio() { if (modalMexido) return toast('Você já começou a escrever aqui. Guarde ou feche no X.'); fecharModal(); }
 function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('show')) return; bg.classList.remove('show'); bg.innerHTML = ''; modalVoltaFoco && modalVoltaFoco.focus && document.contains(modalVoltaFoco) && modalVoltaFoco.focus(); }
 
 const opcoes = o => (typeof o === 'function' ? o() : o).map(x => typeof x === 'object' ? x : { v: x, t: x });
@@ -216,11 +231,11 @@ function lerCampos(campos, raiz = document) {
   return r;
 }
 // historico: 'parte|id' mostra o caminho para o que já mudou neste registro
-function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar', historico }) {
+function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar', historico, esquerda = '' }) { // esquerda: um botão a mais no rodapé, à esquerda
   abrirModal({
     titulo, largo,
     corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k], valores)}</div>`).join('')}</form>`,
-    rodape: `${historico ? `<button class="btn esquerda" data-act="historicoDe" data-arg="${historico}">Histórico</button>` : ''}<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
+    rodape: `${historico ? `<button class="btn esquerda" data-act="historicoDe" data-arg="${historico}">Histórico</button>` : ''}${esquerda}<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
     aoAbrir: bg => {
       $('form', bg).addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
       $('form', bg).addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); $('#btnSalvar').click(); } });
@@ -260,11 +275,11 @@ function filtrarTabela(qual) {
   const q = semAcento(buscaTabela[qual] = campo.value.trim()), T = campo.nextElementSibling; let achou = 0;
   for (const tr of $$('tbody tr', T)) { tr.hidden = !semAcento(tr.textContent).includes(q); if (!tr.hidden) achou++; }
   $('.nada', T)?.remove();
-  if (!achou) T.insertAdjacentHTML('beforeend', '<p class="empty nada">Não achei nada com isso. Tenta outra palavra?</p>');
+  if (!achou) T.insertAdjacentHTML('beforeend', '<p class="empty nada">Não achei nada com isso. Quer tentar outra palavra?</p>');
 }
 document.addEventListener('input', e => { if (e.target.dataset.busca) filtrarTabela(e.target.dataset.busca); });
 function abas(lista, atual, acao) {
-  return `<div class="tabs">${lista.map(a => { const [k, t] = Array.isArray(a) ? a : [a, a]; return `<button class="${k === atual ? 'on' : ''}" data-act="${acao}" data-arg="${esc(k)}">${esc(t)}</button>`; }).join('')}</div>`;
+  return `<div class="tabs" role="tablist">${lista.map(a => { const [k, t] = Array.isArray(a) ? a : [a, a]; return `<button role="tab" aria-selected="${k === atual}" class="${k === atual ? 'on' : ''}" data-act="${acao}" data-arg="${esc(k)}">${esc(t)}</button>`; }).join('')}</div>`;
 }
 function barras(pares) {
   const max = Math.max(1, ...pares.map(p => p[1]));
@@ -288,23 +303,27 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) location.hash = g.dataset.go;
 });
+// 80: linha, cartão ou conversa que abre com o toque também abre com Enter ou espaço
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches?.('[role="button"][tabindex]:not(button), [role="link"][tabindex]:not(a)')) return;
+  e.preventDefault(); e.target.click();
+});
 document.addEventListener('change', e => {
   const a = e.target.closest('[data-chg]');
   if (a && acoes[a.dataset.chg]) acoes[a.dataset.chg](a.dataset.arg, a, e);
 });
 
 // [rota, ícone, nome, etiqueta da página]
+// o menu pela rotina (decisão de Willian, 20/12/2026). O quarto campo é a etiqueta acima do título da tela
 const MENU = [
-  ['home', 'painel', 'Painel', 'Hoje'], ['predios', 'nuvem', 'Meus prédios', 'Visão geral'],
-  ['grp', 'Organização'], ['condominios', 'predinho', 'Condomínios', 'Organização'], ['documentos', 'pasta', 'Documentos', 'Organização'], ['contratos', 'chaves', 'Contratos', 'Organização'], ['obrigacoes', 'guarda-chuva', 'Obrigações legais', 'Organização'], ['vencimentos', 'calendario', 'Vencimentos', 'Organização'], ['inventario', 'caixa', 'Inventário', 'Organização'],
-  ['grp', 'Operacional'], ['visitas', 'visita', 'Visitas', 'Operacional'], ['checklists', 'lupa', 'Checklists', 'Operacional'], ['atividades', 'prancheta', 'Atividades', 'Operacional'], ['notificacoes', 'correio', 'Notificações', 'Operacional'],
-  ['grp', 'Comunicação'], ['agenda', 'agenda', 'Agenda do síndico', 'Comunicação'], ['resumo', 'balao', 'Resumo do mês', 'Comunicação'], ['conselho', 'conselho', 'Conselho', 'Comunicação'], ['terceiros', 'interfone', 'Terceiros', 'Comunicação'],
-  ['grp', 'WhatsApp'], ['whatsapp', 'interfone', 'Conversas', 'WhatsApp'], ['ia', 'plantinha', 'O que a Sindi sabe', 'WhatsApp'], ['gatilhos', 'regador', 'Mensagens automáticas', 'WhatsApp'],
-  ['whatsapp-config', 'ajustes', 'Configurações', 'WhatsApp'],
-  ['grp', 'Financeiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Financeiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Financeiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Financeiro'],
-  ['grp', 'Conta'], ['historico', 'historico', 'Histórico', 'Conta'], ['conta', 'chaves', 'Minha conta', 'Conta'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Conta'],
+  ['grp', 'Hoje'], ['home', 'painel', 'Painel', 'Hoje'], ['agenda', 'agenda', 'Agenda do síndico', 'Hoje'],
+  ['grp', 'Prédios'], ['predios', 'predinho', 'Meus prédios', 'Prédios'], ['documentos', 'pasta', 'Documentos', 'Prédios'], ['contratos', 'chaves', 'Contratos', 'Prédios'], ['obrigacoes', 'guarda-chuva', 'Obrigações legais', 'Prédios'], ['vencimentos', 'calendario', 'Vencimentos', 'Prédios'], ['inventario', 'caixa', 'Inventário', 'Prédios'], ['resumo', 'balao', 'Resumo do mês', 'Prédios'],
+  ['grp', 'Operação'], ['atividades', 'prancheta', 'Atividades', 'Operação'], ['visitas', 'visita', 'Visitas', 'Operação'], ['checklists', 'lupa', 'Checklists', 'Operação'],
+  ['grp', 'Dinheiro'], ['orcamentos', 'orcamento', 'Orçamentos', 'Dinheiro'], ['pagamentos', 'carteira', 'Pagamentos', 'Dinheiro'], ['fornecedores', 'ferramentas', 'Fornecedores', 'Dinheiro'],
+  ['grp', 'Moradores'], ['whatsapp', 'interfone', 'Conversas', 'Moradores'], ['notificacoes', 'correio', 'Notificações', 'Moradores'], ['conselho', 'conselho', 'Conselho', 'Moradores'], ['terceiros', 'chaves', 'Terceiros', 'Moradores'], ['ia', 'plantinha', 'O que a Sindi sabe', 'Moradores'], ['gatilhos', 'regador', 'Mensagens automáticas', 'Moradores'],
+  ['grp', 'Ajustes'], ['whatsapp-config', 'ajustes', 'WhatsApp', 'Ajustes'], ['historico', 'historico', 'Histórico', 'Ajustes'], ['conta', 'nuvem', 'Minha conta', 'Ajustes'], ['ajuda', 'guarda-chuva', 'Central de Ajuda', 'Ajustes'],
 ];
-const ROTA_MENU = { dia: 'agenda', atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominio: 'condominios' };
+const ROTA_MENU = { dia: 'agenda', atividade: 'atividades', nova: 'atividades', estatisticas: 'atividades', checklist: 'checklists', vistorias: 'checklists', visita: 'visitas', orcamento: 'orcamentos', notificacao: 'notificacoes', condominios: 'predios', condominio: 'predios' };
 
 function render() {
   const partes = (location.hash || '#/home').slice(2).split('/');
@@ -332,13 +351,16 @@ function render() {
   }
   if (nome !== render._ultima) { ct.classList.remove('entra'); void ct.offsetWidth; ct.classList.add('entra'); render._ultima = nome; }
   faixaVisita(nome);
-  document.title = (m ? m[2] + ' · ' : '') + 'Sindi';
+  const titulo = h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : m ? m[2] : '';
+  document.title = (titulo ? titulo + ' · ' : '') + 'Sindi';
+  // 80: linha ou cartão que abre algo também abre pelo teclado
+  $$('[data-act]:not(button):not(a):not(input):not(select):not(textarea):not(label):not([tabindex]), [data-go]:not(button):not(a):not([tabindex])', ct).forEach(el => { el.tabIndex = 0; if (!el.getAttribute('role')) el.setAttribute('role', 'button'); });
   depoisRender.forEach(f => f());
   if (ouvindo?.faixa && !ouvindo.faixa.isConnected) { const el = $('#' + ouvindo.id); if (el) { el.hidden = el.tagName !== 'TEXTAREA'; el.after(ouvindo.faixa); } else pararDitado(); }
 }
 acoes.verTodos = () => { db.ui.condo = ''; salvar(); render(); };
 acoes.trocarCondo = (_, el) => { if (el.value === '+novo') { el.value = db.ui.condo; return acoes.novoCondo(); } db.ui.condo = el.value; salvar(); render(); };
-acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted" style="margin-top:0">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
+acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted sem-margem-topo">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
   <div class="menu-lista"><a href="#/conta" data-fechar>${ic('chaves', 22)}<span>Minha conta</span></a><a href="#" data-act="atalhos">${ic('teclado', 20)}<span>Atalhos do teclado</span></a><a href="#" data-act="boasVindas">${ic('sol', 22)}<span>Rever as boas-vindas</span></a></div>
   ${typeof nuvem !== 'undefined' && (nuvem.tipo === 'supabase' || nuvem.eu?.usuario) ? '' : `<div class="etiqueta mt">Entrar como</div><div class="menu-lista">${db.usuarios.filter(u => u.id !== db.ui.userId && u.status === 'Ativo').map(u => `<a href="#" data-act="entrarComo" data-arg="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel)}</span></span></a>`).join('')}</div>`}
   ${typeof nuvem !== 'undefined' && nuvem.tipo === 'supabase' ? `<div class="menu-lista mt"><a href="#" data-act="sair">${ic('sair', 20)}<span>Sair <span class="small muted">· ${esc(nuvem.email)}</span></span></a></div>` : typeof ESPACO !== 'undefined' && ESPACO ? `<div class="menu-lista mt"><a href="#" data-act="copiarEspaco">${ic('copiar', 20)}<span>${nuvem.eu?.usuario ? 'Copiar o meu link <span class="small muted">· só para você</span>' : 'Copiar o link para entrar aqui'}</span></a></div>` : '<p class="small muted mt">Neste protótipo não há login: trocar de usuário mostra o sistema do jeito que cada pessoa da equipe vê.</p>'}` });
@@ -484,7 +506,7 @@ acoes.ditar = id => {
   if (typeof capDitado !== 'undefined' && capDitado) { // hospedada no Claude: o ditado vem do próprio Claude
     if (!capDitado.ligado) { capDitado.ligado = true; capDitado.onFinal(({ text }) => capDitado.escrever(text)); }
     capDitado.escrever = escrever;
-    capDitado.start().then(() => toast('Pode falar, estou ouvindo.'), () => toast('Não consegui ouvir. Escreve aqui mesmo?'));
+    capDitado.start().then(() => toast('Pode falar, estou ouvindo.'), () => toast('Não consegui ouvir. Pode escrever aqui mesmo?'));
     return;
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -498,7 +520,7 @@ acoes.ditar = id => {
   r.onerror = e => {
     if (ouvindo !== o) return;
     if (longo && e.error === 'no-speech' && ++silencio < 3) return; // uma pausa para pensar não encerra
-    pararDitado(); toast(e.error === 'not-allowed' ? 'O navegador não me deixou usar o microfone. Libera nas permissões do site?' : silencio ? 'Parei de ouvir.' : 'Não consegui ouvir. Tenta de novo ou escreve?');
+    pararDitado(); toast(e.error === 'not-allowed' ? 'O navegador não me deixou usar o microfone. Libera nas permissões do site?' : silencio ? 'Parei de ouvir.' : 'Não consegui ouvir. Quer tentar de novo ou escrever?');
   };
   r.onend = () => { if (ouvindo !== o) return; if (!longo || !campo()) return pararDitado(); try { r.start(); } catch (e) { pararDitado(); } };
   r.start(); marcarDitado(id, true); abrirGravando(o);

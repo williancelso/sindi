@@ -3,7 +3,7 @@
 // Cada visita é um registro em db.visitas. Ao chegar, ela guarda o roteiro: o que vale olhar naquele dia.
 // As respostas ficam em campos próprios, como nos checklists: ver_<item>, reg_<anotação> e foto_<arquivo>.
 // A visita é do síndico, e checklist é do zelador (Checklists). Na visita aparecem as áreas da ficha do prédio,
-// mais Portaria, Garagem e Fachada: cada área abre com a observação (reg_ com area) ou a tarefa, que já vira atividade.
+// mais Portaria, Garagem e Fachada: cada área abre com a observação (reg_ com area) ou a atividade, criada na hora.
 // Visitas de antes de 19/12/2026 podem ter checklist: lista_<checklist> com os itens e vl_<checklist>-<item> com a marcação
 // e a hora (corrigir deixa rastro em antes[]); a foto de cada área fica no item vf_<checklist>-<área>. O relatório mostra tudo.
 // No relatório, cada parte pode ficar de fora (v.fora).
@@ -51,7 +51,7 @@ acoes.chegar = cid => {
 rotas.visitas = () => {
   const L = doCondo(db.visitas), minha = minhaVisita(), agora = [...(minha && !L.includes(minha) ? [minha] : []), ...L.filter(v => !v.saiuEm)], feitas = L.filter(v => v.saiuEm).sort((a, b) => b.chegouEm.localeCompare(a.chegouEm));
   return `<div class="row"><div><h1>Visitas</h1><p class="sub">Você olha o prédio. Eu monto o relatório.</p></div><span class="spacer"></span><button class="btn ${minha ? '' : 'pri'}" data-act="chegar">Começar a visita</button></div>
-  ${agora.map(v => `<div class="card chama mb row"><div style="flex:1"><b>${esc(nomeCondo(v.condoId))}</b><div class="small muted">${esc(nomeUser(v.autor))} chegou às ${horaDe(v.chegouEm)}${iso(v.chegouEm) === hojeIso() ? '' : ' de ' + fmt(iso(v.chegouEm))}</div></div>${v === minha ? `<button class="btn" data-act="visitaSair" data-arg="${v.id}">Terminar</button>` : ''}<button class="btn pri" data-go="#/visita/${v.id}">${v.autor === db.ui.userId ? 'Continuar a visita' : 'Acompanhar'}</button></div>`).join('')}
+  ${agora.map(v => `<div class="card chama mb row"><div class="cresce"><b>${esc(nomeCondo(v.condoId))}</b><div class="small muted">${esc(nomeUser(v.autor))} chegou às ${horaDe(v.chegouEm)}${iso(v.chegouEm) === hojeIso() ? '' : ' de ' + fmt(iso(v.chegouEm))}</div></div>${v === minha ? `<button class="btn" data-act="visitaSair" data-arg="${v.id}">Terminar</button>` : ''}<button class="btn pri" data-go="#/visita/${v.id}">${v.autor === db.ui.userId ? 'Continuar a visita' : 'Acompanhar'}</button></div>`).join('')}
   ${tabela([{ t: 'Prédio', f: v => `<b>${esc(nomeCondo(v.condoId))}</b><div class="small muted">${esc(nomeUser(v.autor))}</div>` }, { t: 'Dia', f: v => `<span class="nq">${fmt(iso(v.chegouEm))}</span><div class="small muted">${horaDe(v.chegouEm)} às ${horaDe(v.saiuEm)}</div>` }, { t: 'Tempo', f: duracao },
     { t: 'Conferidos', f: v => `${vistos(v).filter(x => x.sit).length} de ${v.roteiro.length}` }, { t: 'Fotos', f: nFotos }, { t: 'Atenção', f: v => { const n = [...vistos(v), ...anotacoes(v)].filter(x => x.sit === 'Atenção').length; return n ? tag(n, 'laranja') : '—'; } }], feitas, { busca: 'visita', vazio: 'Nenhuma visita ainda. Quando chegar no prédio, toque em “Começar a visita”.', attrs: v => `data-go="#/visita/${v.id}"` })}`;
 };
@@ -68,8 +68,8 @@ function visitaAberta(v) {
   <div class="row mb acoes-visita"><button class="btn pri" data-act="visitaFoto" data-arg="${v.id}">Tirar foto</button><button class="btn" data-act="visitaNota" data-arg="${v.id}">Anotar</button><span class="spacer"></span><button class="btn ok" data-act="visitaSair" data-arg="${v.id}">${ic('check', 17)} Terminar a visita</button></div>
   ${areasHtml(v)}
   <section class="card mb"><h3>Para olhar hoje · ${L.filter(x => x.sit).length} de ${L.length}</h3>${L.length ? L.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b><div class="small muted">${esc(x.d)}</div>${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}</div>
-      <div class="ck-botoes">${lista(x) ? `<button class="btn sm" data-go="#/atividade/${x.ativ}">Fazer o checklist</button>` : ''}${bt(x, 'Certo', 'Está certo')}${bt(x, 'Atenção', 'Precisa de atenção')}<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${x.k}">+ Foto</button></div>${fotosHtml(v, x.k)}</div>`).join('') : '<p class="muted" style="margin:0">Nada pendente por aqui. Dê uma volta e me conte o que viu.</p>'}</section>
-  <section class="card"><h3>O que você anotou</h3>${N.length ? N.map(x => notaVisita(v, x, true)).join('') : '<p class="muted" style="margin:0">Uma foto e uma frase já bastam.</p>'}</section>`;
+      <div class="ck-botoes">${lista(x) ? `<button class="btn sm" data-go="#/atividade/${x.ativ}">Fazer o checklist</button>` : ''}${bt(x, 'Certo', 'Está certo')}${bt(x, 'Atenção', 'Precisa de atenção')}<button class="btn sm" data-act="ckFoto" data-arg="${v.id}|${x.k}">+ Foto</button></div>${fotosHtml(v, x.k)}</div>`).join('') : '<p class="muted sem-margem">Nada pendente por aqui. Dê uma volta e me conte o que viu.</p>'}</section>
+  <section class="card"><h3>O que você anotou</h3>${N.length ? N.map(x => notaVisita(v, x, true)).join('') : '<p class="muted sem-margem">Uma foto e uma frase já bastam.</p>'}</section>`;
 }
 // ---------- as áreas na visita ----------
 let areaAberta = null; // { vid: a visita, nome: a área, k: a anotação que está sendo escrita, texto }
@@ -82,19 +82,19 @@ function situacaoArea(v, nome) {
 // na visita aberta, as áreas do prédio em blocos: um toque abre a área
 function areasHtml(v) {
   const A = areasDoPredio(v.condoId).map(nome => ({ nome, s: situacaoArea(v, nome) }));
-  return `<section class="card mb"><div class="row"><h3 style="flex:1">Áreas do prédio</h3><span class="small muted nq">${A.filter(a => a.s.visitada).length} de ${A.length} visitadas</span></div>
-    <p class="small muted" style="margin-top:0">Toque na área para anotar o que viu ou criar uma tarefa.</p>
+  return `<section class="card mb"><div class="row"><h3 class="cresce">Áreas do prédio</h3><span class="small muted nq">${A.filter(a => a.s.visitada).length} de ${A.length} visitadas</span></div>
+    <p class="small muted sem-margem-topo">Toque na área para anotar o que viu ou criar uma atividade.</p>
     <div class="areas-grade">${A.map(({ nome, s }) => `<button class="area-bloco ${s.tarefas ? 'ruim' : s.visitada ? 'pronta' : ''}" data-act="abrirArea" data-arg="${v.id}|${esc(nome)}"><b>${esc(nome)}</b><span>${s.tarefas ? conta(s.tarefas, 'tarefa', 'tarefas') : s.visitada ? 'Visitada às ' + horaDe(s.ultima) : 'Ainda não'}</span></button>`).join('')}
       <button class="area-bloco outra" data-act="outraArea" data-arg="${v.id}"><b>+ Outra área</b><span>Fica na ficha do prédio</span></button></div></section>`;
 }
-// a área aberta: a observação e os dois caminhos, salvar ou criar a tarefa
+// a área aberta: a observação e os dois caminhos, guardar ou criar a atividade
 function areaVista(v) {
   const { nome, k } = areaAberta, N = notasDaArea(v, nome).filter(n => n.k !== k).reverse();
   return `<div class="row mb"><button class="btn sm" data-act="fecharArea">← Todas as áreas</button></div>
   <div class="etiqueta">${esc(nomeCondo(v.condoId))}</div><h1>${esc(nome)}</h1>
   <section class="card mb"><label class="f"><span>Observação</span><textarea id="arTexto" data-chg="areaTexto" placeholder="O que você viu nesta área? Ex.: lâmpada queimada perto do elevador">${esc(areaAberta.texto || '')}</textarea></label>
     <div class="row"><button class="btn sm" data-act="ditar" data-arg="arTexto">${ic('microfone', 16)} Falar</button><button class="btn sm" data-act="areaFoto">${ic('camera', 16)} Tirar foto</button></div>${v[k] ? fotosHtml(v, k) : ''}
-    <div class="row mt"><button class="btn" data-act="areaTarefa">Criar tarefa</button><button class="btn pri" data-act="areaSalvar">Salvar observação</button></div></section>
+    <div class="row mt"><button class="btn" data-act="areaTarefa">Criar atividade</button><button class="btn pri" data-act="areaSalvar">Guardar observação</button></div></section>
   ${N.length ? `<section class="card mb"><h3>Anotado nesta área</h3>${N.map(n => notaVisita(v, n, true)).join('')}</section>` : ''}`;
 }
 acoes.abrirArea = arg => { const [v, nome] = naVisita(arg); areaAberta = { vid: v.id, nome, k: 'reg_' + uid('r'), texto: '' }; render(); $('#content').scrollTop = 0; scrollTo(0, 0); };
@@ -114,7 +114,7 @@ function guardarNotaArea(comTarefa) {
   if (!texto) return toast(comTarefa ? 'Escreva o que precisa ser feito.' : 'Escreva o que você viu.');
   const n = v[k] = { ...(v[k] || {}), texto, sit: comTarefa ? 'Atenção' : '', em: v[k]?.em || new Date().toISOString(), area: nome };
   if (comTarefa) { const a = criarAtividade({ condoId: v.condoId, tipo: 'Manutenção corretiva', ...classificarVisita(texto, v.condoId), assunto: `${nome}: ${texto}`, origem: 'Visita', solicitante: 'Equipe', responsavel: v.autor, descricao: `Visto na visita de ${fmt(iso(v.chegouEm))}, em ${nome}.`, visitaId: v.id, visitaItem: k });
-    n.ativ = a.id; toast(`Pode deixar. Criei a tarefa #${a.num}.`); } else toast('Anotei.');
+    n.ativ = a.id; toast(`Pode deixar. Criei a atividade #${a.num}.`); } else toast('Anotei.');
   areaAberta = null; salvar(); render();
 }
 acoes.areaSalvar = () => guardarNotaArea(false);
@@ -166,7 +166,7 @@ acoes.visitaSair = id => {
     <label class="f mt"><span>Recado para o relatório (opcional)</span><textarea id="vsRecado" placeholder="Ex.: prédio limpo, portaria em ordem"></textarea></label>`,
     rodape: `<button class="btn" data-fechar>Voltar</button><button class="btn ok" id="btnFin">${ic('check', 17)} Terminar</button>`,
     aoAbrir: bg => { $('#btnFin').onclick = () => {
-      const saida = esqueceu ? new Date($('#vsSaida').value) : new Date(); if (!(saida >= new Date(v.chegouEm)) || saida > Date.now() + 60000) return toast('Essa hora não fecha com a chegada. Confere?');
+      const saida = esqueceu ? new Date($('#vsSaida').value) : new Date(); if (!(saida >= new Date(v.chegouEm)) || saida > Date.now() + 60000) return toast('Essa hora não fecha com a chegada. Pode conferir?');
       const abrir = $$('.ck-abrir input:checked', bg).map(i => i.value), dia = fmt(iso(v.chegouEm));
       for (const x of ruins) if (abrir.includes(x.k)) { const a = criarAtividade({ condoId: v.condoId, tipo: 'Manutenção corretiva', ...classificarVisita(x.t, v.condoId), assunto: x.t, origem: 'Visita', solicitante: 'Equipe', responsavel: v.autor, descricao: `Visto na visita de ${dia}.`, visitaId: v.id, visitaItem: x.k }); v[x.k] = { ...v[x.k], ativ: a.id }; }
       for (const x of L) if (x.sit && x.ativ && ativ(x.ativ)) ativ(x.ativ).acompanhamentos.push({ data: hojeIso(), autor: v.autor, texto: `Visto na visita de ${dia}: ${x.sit === 'Certo' ? 'está certo' : x.obs}.`, publico: false });
@@ -186,12 +186,12 @@ const rodapeVisita = v => v.saidaDepois ? 'A hora da chegada foi marcada na hora
 function relatorioVisita(v) {
   const c = condo(v.condoId), P = partesDaVisita(v), info = (t, x) => `<div><b>${t}</b>${x}</div>`, fora = new Set(v.fora || []);
   // cada parte pode ficar de fora do relatório: na tela ela fica apagada, na impressão e no texto copiado some
-  const caixa = (s, t, corpo) => corpo ? `<section class="card mb parte ${fora.has(s) ? 'fora' : ''}"><div class="row"><h3 style="flex:1">${t}</h3><label class="chk no-print entra"><input type="checkbox" data-chg="visitaParte" data-arg="${v.id}|${s}" ${fora.has(s) ? '' : 'checked'}> No relatório</label></div>${corpo}</section>` : '';
+  const caixa = (s, t, corpo) => corpo ? `<section class="card mb parte ${fora.has(s) ? 'fora' : ''}"><div class="row"><h3 class="cresce">${t}</h3><label class="chk no-print entra"><input type="checkbox" data-chg="visitaParte" data-arg="${v.id}|${s}" ${fora.has(s) ? '' : 'checked'}> No relatório</label></div>${corpo}</section>` : '';
   return `<div class="row no-print mb"><button class="btn sm" data-go="#/visitas">← Visitas</button><span class="spacer"></span><button class="btn" data-act="copiarVisita" data-arg="${v.id}">Copiar em texto</button><button class="btn pri" data-act="imprimirResumo">Imprimir ou salvar em PDF</button>${menuMais([`<button data-act="excluirVisita" data-arg="${v.id}">Excluir a visita</button>`])}</div>
   ${c.logo ? '' : `<p class="no-print aviso-logo">O prédio ainda não tem logo. <a href="#/condominio/${c.id}">Coloque a logo na ficha do prédio</a> e ela sai na capa do relatório.</p>`}
   <article class="resumo">${capaVisita(v, c)}<div class="row rel-topo">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(c.nome)}</div><h2>Como foi a visita</h2></div></div>
     <div class="info mb quatro">${info('Chegada', horaDe(v.chegouEm))}${info('Saída', horaDe(v.saiuEm))}${info('Tempo no prédio', duracao(v))}${info('Quem foi', esc(nomeUser(v.autor)))}</div>
-    ${caixa('recado', 'Recado', v.recado && `<p style="white-space:pre-wrap;margin:0">${esc(v.recado)}</p>`)}
+    ${caixa('recado', 'Recado', v.recado && `<p class="quebra-linhas sem-margem">${esc(v.recado)}</p>`)}
     ${caixa('conferido', 'O que foi conferido', P.feitos.map(x => `<div class="ck-item"><div class="ck-texto"><b>${esc(x.t)}</b> ${tag(x.sit === 'Certo' ? 'Está certo' : 'Precisa de atenção', x.sit === 'Certo' ? 'verde' : 'laranja')}${x.obs ? `<div class="small">${esc(x.obs)}</div>` : ''}<div class="small muted">${horaDe(x.em)}</div></div>${fotosHtml(v, x.k)}</div>`).join(''))}
     ${listasDa(v).filter(l => itensDaLista(v, l).some(x => x.sit)).map(l => { const I = itensDaLista(v, l); return caixa(l.k, `${esc(l.nome)} · ${I.filter(x => x.sit === 'Conforme').length} de ${I.length} conforme`, itensConferidos(v, l)); }).join('')}
     ${caixa('anotado', 'O que foi anotado', P.N.map(x => notaVisita(v, x)).join(''))}
@@ -217,7 +217,7 @@ acoes.excluirVisita = id => { const v = visita(id); db.visitas = db.visitas.filt
 function cartaoVisita(a) {
   const v = a.visitaId && visita(a.visitaId); if (!v) return '';
   depois(() => carregarFotos());
-  return `<div class="card mt"><div class="row"><h3 style="flex:1">Veio da visita de ${fmt(iso(v.chegouEm))}</h3><button class="btn sm" data-go="#/visita/${v.id}">Abrir a visita</button></div>${fotosHtml(v, a.visitaItem)}</div>`;
+  return `<div class="card mt"><div class="row"><h3 class="cresce">Veio da visita de ${fmt(iso(v.chegouEm))}</h3><button class="btn sm" data-go="#/visita/${v.id}">Abrir a visita</button></div>${fotosHtml(v, a.visitaItem)}</div>`;
 }
 // com uma visita aberta, qualquer outra tela mostra o caminho de volta
 function faixaVisita(rota) {

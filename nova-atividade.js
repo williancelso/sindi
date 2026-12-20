@@ -24,7 +24,7 @@ rotas.nova = () => {
   return `<div class="row"><button class="btn sm" data-go="#/atividades">← Voltar</button></div>
   <div class="nova">
     <img src="img/sindi-pensando.png" alt="Sindi pensando" class="sindi-nova"><h1>O que aconteceu no prédio?</h1>
-    <p class="sub">${ia.ligada ? 'Escreve, fala ou manda uma foto' : 'Escreve ou fala'}. Eu preparo a atividade, com prazo e fornecedor, e você confere antes de salvar.</p>
+    <p class="sub">${ia.ligada ? 'Escreva, fale ou mande uma foto' : 'Escreva ou fale'}. Eu preparo a atividade, com prazo e fornecedor, e você confere antes de salvar.</p>
     ${p.recado ? `<div class="card mb aviso-nova" role="status">${esc(p.recado)}</div>` : ''}
     <div class="card">
       <label class="f"><span>Condomínio</span><select id="novaCondo"><option value="">Deixe a Sindi descobrir pelo texto</option>${db.condominios.map(c => `<option value="${c.id}" ${c.id === escolhido ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>

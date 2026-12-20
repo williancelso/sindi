@@ -38,10 +38,11 @@ function itensBusca(q) {
     ['Novo fornecedor', 'ferramentas', () => { location.hash = '#/fornecedores'; setTimeout(() => acoes.novoForn(), 60); }], ['Nova notificação', 'correio', () => { location.hash = '#/notificacoes'; setTimeout(() => acoes.novaNotif(), 60); }]]
     .filter(([n]) => tem(n)).forEach(([n, i, f]) => add('Fazer agora', i, n, '', f));
   MENU.filter(m => m[0] !== 'grp' && tem(m[2], m[3])).forEach(m => add('Ir para', m[1], m[2], m[3], () => location.hash = '#/' + m[0]));
+  if (t && db.ui.condo) L.unshift({ grupo: 'Só um prédio', icone: 'predinho', titulo: `Buscando só no ${nomeCondo(db.ui.condo)}`, detalhe: 'Ver em todos os prédios', fazer: () => { db.ui.condo = ''; salvar(); render(); const q0 = busca.q; acoes.busca(); $('#buscaTexto').value = busca.q = q0; desenharBusca(); } });
   if (t) {
     doCondo(db.atividades).filter(a => tem('#' + a.num, a.assunto, a.descricao, a.categoria)).slice(0, 6).forEach(a => add('Atividades', 'prancheta', `#${a.num} ${a.assunto}`, `${nomeCondo(a.condoId)} · ${a.status}`, () => location.hash = '#/atividade/' + a.id));
     doCondo(db.checklists).filter(c => tem(c.nome, c.local)).slice(0, 4).forEach(c => add('Checklists', 'lupa', c.nome, quandoRepete(c), () => location.hash = '#/checklist/' + c.id));
-    doCondo(db.conversas).filter(c => tem(c.contato, c.unidade, c.msgs.at(-1)?.texto)).slice(0, 4).forEach(c => add('Conversas', 'interfone', c.contato, c.msgs.at(-1)?.texto || '', () => { wa.conv = c.id; wa.fila = 'Todas'; wa.aba = 'Todas'; location.hash = '#/whatsapp'; render(); }));
+    doCondo(db.conversas).filter(c => tem(c.contato, c.unidade, c.msgs.at(-1)?.texto)).slice(0, 4).forEach(c => add('Conversas', 'interfone', c.contato, c.msgs.at(-1)?.texto || '', () => { wa.conv = c.id; wa.fila = 'Todas'; location.hash = '#/whatsapp'; render(); }));
     db.fornecedores.filter(f => tem(f.nome, f.servicos, f.contato)).slice(0, 4).forEach(f => add('Fornecedores', 'ferramentas', f.nome, `${f.servicos} · ${f.celular || ''}`, () => { location.hash = '#/fornecedores'; setTimeout(() => acoes.editForn(f.id), 60); }));
     doCondo(db.documentos).filter(d => tem(d.titulo, d.tipo)).slice(0, 4).forEach(d => add('Documentos', 'pasta', d.titulo, nomeCondo(d.condoId), () => { location.hash = '#/documentos'; setTimeout(() => acoes.editDoc(d.id), 60); }));
     doCondo(db.orcamentos).filter(o => tem('#' + o.num, o.titulo)).slice(0, 4).forEach(o => add('Orçamentos', 'orcamento', `#${o.num} ${o.titulo}`, nomeCondo(o.condoId), () => location.hash = '#/orcamento/' + o.id));
@@ -58,7 +59,7 @@ function desenharBusca() {
   $('.paleta .res', p).innerHTML = busca.itens.length ? busca.itens.map((x, i) => {
     const cab = x.grupo !== grupo ? `<div class="etiqueta">${esc(grupo = x.grupo)}</div>` : '';
     return `${cab}<button class="item ${i === busca.i ? 'on' : ''}" data-i="${i}" role="option" aria-selected="${i === busca.i}">${ic(x.icone, 22)}<span class="t">${esc(x.titulo)}${x.detalhe ? `<span class="small muted">${esc(x.detalhe)}</span>` : ''}</span>${i === busca.i ? '<kbd>Enter</kbd>' : ''}</button>`;
-  }).join('') : `<div class="vazio"><img src="img/sindi-pensando.png" alt=""><span>Não achei nada com isso. Tenta outra palavra?</span></div>`;
+  }).join('') : `<div class="vazio"><img src="img/sindi-pensando.png" alt=""><span>Não achei nada com isso. Quer tentar outra palavra?</span></div>`;
   const on = $('.paleta .item.on', p); on && on.scrollIntoView({ block: 'nearest' });
 }
 acoes.busca = () => {
@@ -80,7 +81,7 @@ function fecharBusca() { const p = $('#paleta'); p.classList.remove('show'); p.i
 
 // ---------- atalhos do teclado ----------
 const ATALHOS = [['⌘K ou /', 'Buscar ou perguntar à Sindi'], ['N', 'Cadastrar atividade'], ['S', 'Abrir a conversa com a Sindi'], ['G e depois P', 'Ir para o Painel'], ['G e depois A', 'Ir para Atividades'], ['G e depois C', 'Ir para Conversas'], ['?', 'Ver os atalhos'], ['Esc', 'Fechar janela, busca ou conversa']];
-acoes.atalhos = () => abrirModal({ titulo: 'Atalhos do teclado', corpo: `<div class="atalhos">${ATALHOS.map(([k, t]) => `<div class="row"><span style="flex:1">${t}</span>${k.split(' ').map(p => ['e', 'ou', 'depois'].includes(p) ? `<span class="small muted">${p}</span>` : `<kbd>${p}</kbd>`).join(' ')}</div>`).join('')}</div>` });
+acoes.atalhos = () => abrirModal({ titulo: 'Atalhos do teclado', corpo: `<div class="atalhos">${ATALHOS.map(([k, t]) => `<div class="row"><span class="cresce">${t}</span>${k.split(' ').map(p => ['e', 'ou', 'depois'].includes(p) ? `<span class="small muted">${p}</span>` : `<kbd>${p}</kbd>`).join(' ')}</div>`).join('')}</div>` });
 let gEspera = 0;
 document.addEventListener('keydown', e => {
   if (fechado()) return; // antes de entrar, os atalhos não abrem nada

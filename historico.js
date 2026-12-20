@@ -113,7 +113,7 @@ async function buscarHistorico(parte, id, mais) {
 }
 acoes.maisHistorico = () => { const [parte, id] = historicoVisto.chave.split('|'); buscarHistorico(parte, id, true); };
 function desenharHistorico() {
-  const V = historicoVisto; if (V.erro) return '<p class="muted" style="margin:0">Não consegui ler o histórico agora. Confira a internet e recarregue.</p>';
+  const V = historicoVisto; if (V.erro) return '<p class="muted sem-margem">Não consegui ler o histórico agora. Confira a internet e recarregue.</p>';
   let dia = ''; const linhas = V.linhas.map(h => {
     const m = dizerMudanca(h); if (!m) return '';
     const d = iso(h.em), novo = d !== dia; dia = d;
@@ -121,6 +121,6 @@ function desenharHistorico() {
       ${m.mudas.map(x => `<div class="small muda">${x.campo ? `<span class="muted">${esc(x.campo)}:</span> ` : ''}${x.saiu ? `saiu ${esc(x.antes)}` : `${x.antes ? `<s>${esc(x.antes)}</s> → ` : ''}${esc(x.depois)}`}</div>`).join('')}
       <div class="small muted">${horaDe(h.em)}${h.predio && h.colecao !== 'condominios' && condo(h.predio) ? ' · ' + esc(nomeCondo(h.predio)) : ''}</div></div>`;
   }).join('');
-  return (linhas || `<p class="muted" style="margin:0">${V.leu ? 'Nada mudou ainda. Assim que alguém mexer em alguma coisa, aparece aqui.' : 'Buscando…'}</p>`) + (V.leu && !V.acabou && V.linhas.length >= 60 ? '<button class="btn sm mt" data-act="maisHistorico">Mostrar mais</button>' : '');
+  return (linhas || `<p class="muted sem-margem">${V.leu ? 'Nada mudou ainda. Assim que alguém mexer em alguma coisa, aparece aqui.' : 'Buscando…'}</p>`) + (V.leu && !V.acabou && V.linhas.length >= 60 ? '<button class="btn sm mt" data-act="maisHistorico">Mostrar mais</button>' : '');
 }
 const botaoHistorico = (parte, id) => `<button data-act="historicoDe" data-arg="${parte}|${esc(id)}">Histórico</button>`;

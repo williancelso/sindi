@@ -46,21 +46,26 @@ acoes.copiarDadoPredio = arg => {
 };
 // até três atividades pelo nome; o resto abre na lista
 const ativsDoPredio = (c, titulo, L, classe = '') => `<section class="ativs ${classe}"><h3>${titulo}</h3>${L.length ? `<ul class="lista-predinho">${L.slice(0, 3).map(a => `<li><a href="#/atividade/${a.id}">${esc(a.assunto)}</a>${atrasada(a) ? ' <span class="small">· atrasada</span>' : ''}</li>`).join('')}</ul>${L.length > 3 ? `<a class="small" href="#/atividades" data-act="noPredio" data-arg="${c.id}|#/atividades">E mais ${L.length - 3}</a>` : ''}` : '<p class="small muted">Nada com prazo para hoje.</p>'}</section>`;
+let abaPredios = 'situacao';
+acoes.abaPredios = k => { abaPredios = k; if (location.hash !== '#/predios') location.hash = '#/predios'; else render(); };
 rotas.predios = () => {
+  const topo = `<div class="row"><div><h1>Meus prédios</h1><p class="sub">${abaPredios === 'lista' ? 'Todos os prédios, com a ficha de cada um.' : 'Quem precisa de você aparece primeiro.'}</p></div><span class="spacer"></span><button class="btn pri" data-act="novoCondo">+ Cadastrar condomínio</button></div>
+  ${abas([['situacao', 'Situação'], ['lista', 'Lista e fichas']], abaPredios, 'abaPredios')}`;
+  if (abaPredios === 'lista') return topo + listaCondominios();
   const P = db.condominios.map(situacaoDo).sort((a, b) => b.urgente - a.urgente || b.perto - a.perto || a.c.nome.localeCompare(b.c.nome));
   const calmos = P.filter(p => !p.urgente).length;
-  return `<div class="row"><div><h1>Meus prédios</h1><p class="sub">Quem precisa de você aparece primeiro.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoCondo">+ Cadastrar condomínio</button></div>
+  return `${topo}
   <p class="small muted">${P.length ? `${conta(P.length, 'prédio', 'prédios')}, ${calmos ? `${calmos} sem nada urgente` : 'todos com algo urgente'}. A ordem conta as atividades urgentes e o que já passou da hora: emergência, morador esperando, atividade, vencimento e conta.` : ''}</p>
   <div class="grid g3 predios">${P.map(p => `<article class="card predio ${p.urgente ? 'chama' : ''}">
-    <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2>${esc(p.c.nome)}</h2>${botaoCopiar(p.c, 'nome')}</div>
-    ${dadosDoPredio(p.c)}
-    ${topoPedidos(p.pedidos)}
+    <div class="row">${p.c.logo ? `<img src="${esc(p.c.logo)}" alt="" class="logo-mini">` : ic('predinho', 32)}<h2><a href="#/condominio/${p.c.id}" class="sem-sublinhado">${esc(p.c.nome)}</a></h2></div>
     <div>${tag(...p.nivel)} <span class="small muted">${conta(p.abertas, 'atividade aberta', 'atividades abertas')}</span></div>
+    ${topoPedidos(p.pedidos)}
     ${p.urgentes.length ? ativsDoPredio(p.c, 'Urgentes', p.urgentes, 'urgentes') : ''}
     ${ativsDoPredio(p.c, 'Hoje', p.doDia)}
-    ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente || p.falta ? '' : '<p class="muted">Está tudo em dia por aqui.</p>'}
-    <p class="small muted" style="margin:0">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
-    <div class="row pe"><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Painel</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
+    ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente || p.falta ? '' : '<p class="cuidado">Está tudo em dia por aqui.</p>'}
+    <p class="small muted sem-margem">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
+    <details class="dados-predio"><summary class="small">Nome, CNPJ e endereço para copiar</summary><div class="row" style="margin-top:8px"><span class="small muted cresce">${esc(p.c.nome)}</span>${botaoCopiar(p.c, 'nome')}</div>${dadosDoPredio(p.c)}</details>
+    <div class="row pe"><button class="btn sm" data-go="#/condominio/${p.c.id}">Ficha</button><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Painel</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
 };
 // abre a tela já mostrando só este prédio
 acoes.noPredio = arg => { const [id, ir] = arg.split('|'); db.ui.condo = id; salvar(); if (location.hash === ir) render(); else location.hash = ir; };
@@ -114,8 +119,8 @@ rotas.resumo = (cid, mes) => {
   <article class="resumo"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(c.nome)}</div><h1>${nomeMes(mes).replace(/^./, x => x.toUpperCase())}</h1></div></div>
     <p class="sub">${fraseDoResumo(R)}</p>
     <div class="grid g4 numeros mb">${numerosDoResumo(R).map(([v, t]) => `<div class="card"><b>${v}</b><div class="muted">${t}</div></div>`).join('')}</div>
-    <div class="card mb ${R.recado ? '' : 'no-print'}"><h3>Recado do síndico</h3>${R.recado ? `<p style="white-space:pre-wrap;margin:0">${esc(R.recado)}</p>` : '<p class="muted" style="margin:0">Quer dizer alguma coisa ao conselho? Aparece aqui, no começo do resumo.</p>'}<button class="link no-print" data-act="recadoResumo" data-arg="${c.id}|${mes}">${R.recado ? 'Mudar o recado' : 'Escrever um recado'}</button></div>
-    ${partesDoResumo(R).map(([t, L, vazio, pe, fixa]) => `<section class="card mb parte"><h3>${t}</h3>${L.length ? L.map(x => `<div class="fileira row"><div><b>${esc(x.t)}</b>${x.d ? `<div class="small muted">${esc(x.d)}</div>` : ''}</div><span class="${x.cor ? 'tag ' + x.cor : 'nq'}">${esc(x.lado)}</span>${fixa ? '' : `<button class="btn icone no-print" data-act="tirarDoResumo" data-arg="${c.id}|${mes}|${esc(x.id)}" aria-label="Tirar do resumo: ${esc(x.t)}" title="Tirar do resumo">${ic('fechar', 16)}</button>`}</div>`).join('') : `<p class="muted" style="margin:0">${vazio}</p>`}${pe ? `<p class="total">${pe}</p>` : ''}</section>`).join('')}
+    <div class="card mb ${R.recado ? '' : 'no-print'}"><h3>Recado do síndico</h3>${R.recado ? `<p class="quebra-linhas sem-margem">${esc(R.recado)}</p>` : '<p class="muted sem-margem">Quer dizer alguma coisa ao conselho? Aparece aqui, no começo do resumo.</p>'}<button class="link no-print" data-act="recadoResumo" data-arg="${c.id}|${mes}">${R.recado ? 'Mudar o recado' : 'Escrever um recado'}</button></div>
+    ${partesDoResumo(R).map(([t, L, vazio, pe, fixa]) => `<section class="card mb parte"><h3>${t}</h3>${L.length ? L.map(x => `<div class="fileira row"><div><b>${esc(x.t)}</b>${x.d ? `<div class="small muted">${esc(x.d)}</div>` : ''}</div><span class="${x.cor ? 'tag ' + x.cor : 'nq'}">${esc(x.lado)}</span>${fixa ? '' : `<button class="btn icone no-print" data-act="tirarDoResumo" data-arg="${c.id}|${mes}|${esc(x.id)}" aria-label="Tirar do resumo: ${esc(x.t)}" title="Tirar do resumo">${ic('fechar', 16)}</button>`}</div>`).join('') : `<p class="muted sem-margem">${vazio}</p>`}${pe ? `<p class="total">${pe}</p>` : ''}</section>`).join('')}
     <p class="small muted">${esc(rodapeDoResumo(R))}</p>
     ${R.fora.length ? `<button class="link no-print" data-act="voltarAoResumo" data-arg="${c.id}|${mes}">Trazer de volta ${conta(R.fora.length, 'linha que você tirou', 'linhas que você tirou')}</button>` : ''}</article>`;
 };

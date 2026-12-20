@@ -54,7 +54,7 @@ function desenhar() {
       ${meu ? `<p>${tag(meu.voto, meu.voto === 'Não aprovo' ? 'laranja' : 'verde')} <span class="small muted">${horaDoVoto(meu.em)}</span></p>` : ''}
       ${espera(q) ? `<label class="f"><span>${q.tipo === 'resumo' ? 'Quer perguntar ou dizer alguma coisa? (opcional)' : 'Comentário (opcional)'}</span><textarea id="comentario" maxlength="1000">${esc(rascunho || meu?.comentario || '')}</textarea></label>
       <div class="row">${(q.tipo === 'resumo' ? [['Li', meu ? 'Guardar o comentário' : 'Li o resumo', 'pri']] : [['Aprovo', 'Aprovo', 'pri'], ['Não aprovo', 'Não aprovo', '']]).map(([v, t, c]) => `<button class="btn ${c}" data-voto="${v}">${t}</button>`).join('')}</div>
-      ${meu && q.tipo !== 'resumo' ? '<p class="small muted" style="margin:10px 0 0">Dá para mudar enquanto o síndico não encerrar.</p>' : ''}` : meu?.comentario ? `<p class="small" style="white-space:pre-wrap">${esc(meu.comentario)}</p>` : ''}</section>
+      ${meu && q.tipo !== 'resumo' ? '<p class="small muted" style="margin:10px 0 0">Dá para mudar enquanto o síndico não encerrar.</p>' : ''}` : meu?.comentario ? `<p class="small quebra-linhas">${esc(meu.comentario)}</p>` : ''}</section>
     ${outros.length ? `<section class="card mb"><h3>O que o conselho respondeu</h3>${respostasDoConselho(outros)}</section>` : ''}</article>`;
 }
 
@@ -79,7 +79,7 @@ function folhaDoChecklist(ck, P) {
   const bloco = (a, data, lado, abrir) => `<details ${abrir ? 'open' : ''}><summary><div><b>${dia(data)}</b>${quem(a)}</div>${lado}</summary>${itens(a)}</details>`;
   return `<article class="resumo"><button class="btn sm mb" data-voltar>← Voltar</button><div class="etiqueta">Checklist · ${esc(P.nome || '')}</div><h1>${esc(ck.nome)}</h1><p class="sub">${[esc(ck.local), quandoRepete(ck)].filter(Boolean).join(' · ')}</p>
     ${ab.length ? `<section class="card mb conferencias"><h3>${ab.length === 1 ? 'Próxima conferência' : 'Próximas conferências'}</h3>${ab.map(a => bloco(a, a.prazo, `${atrasada(a) ? tag('Atrasada', 'laranja') : ''}${comecou(a) ? resultado(a) : ''}`, comecou(a))).join('')}</section>` : ''}
-    <section class="card mb conferencias"><h3>O que já foi conferido</h3>${feitas.map((a, i) => bloco(a, a.fechamento, resultado(a), !i)).join('') || '<p class="muted" style="margin:0">Nada ainda. Quando alguém conferir, aparece aqui.</p>'}</section></article>`;
+    <section class="card mb conferencias"><h3>O que já foi conferido</h3>${feitas.map((a, i) => bloco(a, a.fechamento, resultado(a), !i)).join('') || '<p class="muted sem-margem">Nada ainda. Quando alguém conferir, aparece aqui.</p>'}</section></article>`;
 }
 // as fotos de um dia só são buscadas quando ele é aberto
 document.addEventListener('toggle', e => { if (e.target.open) carregarFotos(e.target); }, true);

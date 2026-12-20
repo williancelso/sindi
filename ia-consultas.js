@@ -3,7 +3,8 @@
 // navegador, com os mesmos dados que a pessoa vê na tela. Telefone, e-mail, CPF, conta de banco e nome de morador
 // não saem daqui: a IA vê a unidade, não a pessoa.
 const LIMITE_CONSULTA = 30000; // letras por resposta de ferramenta
-const PRIVADOS = new Set(['email', 'telefone', 'celular', 'contato', 'contatos', 'cpf', 'rg', 'banco', 'agencia', 'conta', 'pix', 'chave', 'senha', 'assinatura', 'whats', 'whatsapp']);
+// a conta do prédio sai inteira: banco, número do banco, tipo, agência, conta, titular e Pix
+const PRIVADOS = new Set(['email', 'telefone', 'celular', 'contato', 'contatos', 'cpf', 'rg', 'banco', 'bancoNum', 'tipoConta', 'agencia', 'conta', 'titular', 'pix', 'chave', 'senha', 'assinatura', 'whats', 'whatsapp']);
 const cortaIA = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
 const ondeIA = x => x.condoId ? nomeCondo(x.condoId) : 'todos os prédios';
 const dataIA = s => s ? `${fmt(s)} (${faltam(s)})` : '';

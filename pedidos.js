@@ -36,11 +36,11 @@ function cartaoPedido(a) {
   if (!ehPedido(a)) return '';
   const r = respostaDe(a), c = conversaDe(a), quem = a.morador ? `${esc(a.morador.nome)}${a.morador.unidade ? ' · unidade ' + esc(a.morador.unidade) : ''}` : c ? esc(c.contato) : '';
   const info = (t, v) => `<div><b>${t}</b>${v}</div>`;
-  return `<div class="card mb ${aberta(a) && r.passou ? 'chama' : ''}"><div class="row mb"><h3 style="flex:1;margin:0">${ic('balao', 28)} Pedido do morador</h3>${r.em ? tag('Respondido em ' + fmt(iso(r.em.length > 10 ? r.em : dataDe(r.em))), 'verde') : aberta(a) ? tag(esperaDe(a)[0].toUpperCase() + esperaDe(a).slice(1), r.passou ? 'vermelho' : 'laranja') : ''}</div>
+  return `<div class="card mb ${aberta(a) && r.passou ? 'chama' : ''}"><div class="row mb"><h3 class="cresce sem-margem">${ic('balao', 28)} Pedido do morador</h3>${r.em ? tag('Respondido em ' + fmt(iso(r.em.length > 10 ? r.em : dataDe(r.em))), 'verde') : aberta(a) ? tag(esperaDe(a)[0].toUpperCase() + esperaDe(a).slice(1), r.passou ? 'vermelho' : 'laranja') : ''}</div>
     <div class="info duas">${info('Quem pediu', `${quem} <a href="#" data-act="vincularMorador" data-arg="${a.id}">${quem ? 'trocar' : 'Dizer quem foi'}</a>`)}${info('Quem cuida', a.responsavel ? esc(nomeUser(a.responsavel)) : 'Ninguém ainda')}${info('Próximo passo', esc(a.proximoPasso || '') || '<span class="muted">Ainda não definido</span>')}${info('Previsão', fmt(a.prazo))}</div>
     ${aberta(a) ? `<div class="row mt"><button class="btn ${r.em ? '' : 'pri'}" data-act="responderMorador" data-arg="${a.id}">${r.em ? 'Dar notícia ao morador' : 'Responder ao morador'}</button>${c ? `<button class="btn" data-act="abrirConversa" data-arg="${c.id}">Ver a conversa</button>` : ''}</div>` : ''}</div>`;
 }
-acoes.abrirConversa = id => { wa.conv = id; wa.fila = 'Todas'; wa.aba = 'Todas'; location.hash = '#/whatsapp'; };
+acoes.abrirConversa = id => { wa.conv = id; wa.fila = 'Todas'; location.hash = '#/whatsapp'; };
 
 const primeiroNome = a => (a.morador?.nome || conversaDe(a)?.contato || '').replace(/\(.*\)/, '').trim().split(' ')[0];
 function textoAoMorador(a, d) {

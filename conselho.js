@@ -17,22 +17,44 @@ function placar(q) {
 // acompanha os checklists do prédio: quem tem Sim no cadastro, ou é subsíndico e ninguém disse o contrário (banco/010 faz a mesma conta)
 const ehSub = funcao => /sub[- ]?sindic/.test(semAcento(funcao));
 const acompanha = m => (m.checklists || (ehSub(m.funcao) ? 'Sim' : 'Não')) === 'Sim';
-const linkConselho = m => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}conselho.html#${m.chave}`;
+const linkConselho = m => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}conselho.html#${chaveDe(m)}`;
 const chaveNova = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(30)))).replace(/\+/g, '-').replace(/\//g, '_');
+// A chave dos links do conselho e da portaria: no banco fica só o resumo dela (chaveSha). A chave inteira fica
+// na memória desta página, para mandar o link logo depois de criar. Na demonstração, sem banco, ela fica no registro.
+const chavesNovas = {};
+const resumoDaChave = async k => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const noBanco = () => typeof COMPARTILHADO !== 'undefined' && COMPARTILHADO;
+function darChave(colecao, x) {
+  const k = chaveNova(); chavesNovas[x.id] = k; delete x.chaveSha;
+  if (noBanco()) delete x.chave; else x.chave = k;
+  resumoDaChave(k).then(s => { const y = db[colecao].find(z => z.id === x.id); if (y && chavesNovas[x.id] === k) { y.chaveSha = s; salvar(); } });
+}
+const chaveDe = x => chavesNovas[x.id] || x.chave || '';
+// os links de antes guardavam a chave inteira: no banco passa a ficar só o resumo, e o link continua abrindo
+function resumirChavesAntigas() {
+  if (!noBanco()) return;
+  for (const colecao of ['conselheiros', 'terceiros']) for (const x of db[colecao] || []) if (x.chave) {
+    const k = x.chave; resumoDaChave(k).then(s => { const y = db[colecao].find(z => z.id === x.id); if (y && y.chave === k) { y.chaveSha = s; delete y.chave; salvar(); } });
+  }
+}
+// sem a chave na memória, mandar o link de novo é fazer um novo
+function semChaveGuardada(colecao, x, mandar) {
+  confirmar(`Por segurança, eu não guardo o link de ${x.nome} depois de mandar. Faço um novo? O anterior para de abrir.`, () => { darChave(colecao, x); setTimeout(mandar, 60); }, 'Fazer um link novo');
+}
 
 // ---------- a folha: o mesmo desenho aqui e na página do conselheiro ----------
 function folhaDoConselho(q) {
   const x = q.conteudo;
-  if (q.tipo === 'orcamento') return `${x.texto ? `<p style="white-space:pre-wrap">${esc(x.texto)}</p>` : ''}
+  if (q.tipo === 'orcamento') return `${x.texto ? `<p class="quebra-linhas">${esc(x.texto)}</p>` : ''}
     <div class="card chama mb"><div class="etiqueta">O síndico indica</div><b style="font-size:19px">${esc(x.indicada.nome)}</b><div style="font-size:24px">${brl(x.indicada.valor)}</div>${x.indicada.obs ? `<p class="small" style="margin:6px 0 0">${esc(x.indicada.obs)}</p>` : ''}</div>
     ${x.outras.length ? `<section class="card mb"><h3>As outras propostas</h3>${x.outras.map(p => `<div class="fileira row"><div><b>${esc(p.nome)}</b>${p.obs ? `<div class="small muted">${esc(p.obs)}</div>` : ''}</div><span class="nq">${brl(p.valor)}</span></div>`).join('')}</section>` : '<p class="small muted">Só esta proposta foi recebida.</p>'}`;
   return `<p class="sub">${esc(x.frase)}</p><div class="grid g4 numeros mb">${x.numeros.map(([v, t]) => `<div class="card"><b>${esc(v)}</b><div class="muted">${esc(t)}</div></div>`).join('')}</div>
-    ${x.recado ? `<div class="card mb"><h3>Recado do síndico</h3><p style="white-space:pre-wrap;margin:0">${esc(x.recado)}</p></div>` : ''}
-    ${x.partes.map(p => `<section class="card mb parte"><h3>${esc(p.t)}</h3>${p.linhas.map(l => `<div class="fileira row"><div><b>${esc(l.t)}</b>${l.d ? `<div class="small muted">${esc(l.d)}</div>` : ''}</div>${l.cor ? tag(l.lado, l.cor) : `<span class="nq">${esc(l.lado)}</span>`}</div>`).join('') || `<p class="muted" style="margin:0">${esc(p.vazio)}</p>`}${p.pe ? `<p class="total">${esc(p.pe)}</p>` : ''}</section>`).join('')}
+    ${x.recado ? `<div class="card mb"><h3>Recado do síndico</h3><p class="quebra-linhas sem-margem">${esc(x.recado)}</p></div>` : ''}
+    ${x.partes.map(p => `<section class="card mb parte"><h3>${esc(p.t)}</h3>${p.linhas.map(l => `<div class="fileira row"><div><b>${esc(l.t)}</b>${l.d ? `<div class="small muted">${esc(l.d)}</div>` : ''}</div>${l.cor ? tag(l.lado, l.cor) : `<span class="nq">${esc(l.lado)}</span>`}</div>`).join('') || `<p class="muted sem-margem">${esc(p.vazio)}</p>`}${p.pe ? `<p class="total">${esc(p.pe)}</p>` : ''}</section>`).join('')}
     <p class="small muted">${esc(x.rodape)}</p>`;
 }
 const horaDoVoto = s => `${fmt(iso(s)).slice(0, 5)} às ${new Date(s).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-const respostasDoConselho = V => V.map(v => `<div class="fileira"><b>${esc(v.nome)}</b> ${tag(v.voto, v.voto === 'Não aprovo' ? 'laranja' : 'verde')} <span class="small muted">${horaDoVoto(v.em)}</span>${v.comentario ? `<div class="small" style="white-space:pre-wrap">${esc(v.comentario)}</div>` : ''}</div>`).join('');
+const respostasDoConselho = V => V.map(v => `<div class="fileira"><b>${esc(v.nome)}</b> ${tag(v.voto, v.voto === 'Não aprovo' ? 'laranja' : 'verde')} <span class="small muted">${horaDoVoto(v.em)}</span>${v.comentario ? `<div class="small quebra-linhas">${esc(v.comentario)}</div>` : ''}</div>`).join('');
 
 // ---------- a tela da equipe ----------
 rotas.conselho = cid => {
@@ -42,15 +64,15 @@ rotas.conselho = cid => {
   <section class="card mb"><h3>Quem é do conselho</h3>
     ${M.map(m => `<div class="fileira row"><div><b>${esc(m.nome)}</b>${m.funcao || acompanha(m) ? `<div class="small muted">${[esc(m.funcao), acompanha(m) && 'acompanha os checklists'].filter(Boolean).join(' · ')}</div>` : ''}</div><button class="btn sm" data-act="convidar" data-arg="${m.id}">Mandar o link</button>${menuMais([`<button data-act="editMembro" data-arg="${m.id}">Editar</button>`, `<button data-act="trocarLinkMembro" data-arg="${m.id}">Trocar o link</button>`, `<button data-act="tirarMembro" data-arg="${m.id}">Tirar do conselho</button>`], 'sm')}</div>`).join('') || '<p class="muted">Ninguém ainda. Coloque a primeira pessoa e mande o link para ela.</p>'}
     <div class="row mt">${sug.map(x => `<button class="btn sm" data-act="novoMembro" data-arg="${c.id}|${x.id}">+ ${esc(x.nome)} (${esc(x.funcao.toLowerCase())})</button>`).join('')}<button class="btn ${sug.length ? 'sm' : 'pri'}" data-act="novoMembro" data-arg="${c.id}|">+ ${sug.length ? 'Outra pessoa' : 'Colocar no conselho'}</button></div></section>
-  <section class="card"><h3>O que você mandou</h3>${Q.map(q => { const p = placar(q); return `<div class="fileira row click" data-act="verConsulta" data-arg="${q.id}" tabindex="0"><div><b>${esc(q.titulo)}</b><div class="small muted">${q.tipo === 'resumo' ? 'Resumo do mês' : 'Orçamento'} · mandado em ${fmt(iso(q.criadoEm))} · ${p.texto}</div></div>${q.situacao === 'Aberta' ? tag(q.tipo === 'orcamento' && p.aprovou ? 'Conselho aprova' : 'Aberta', p.aprovou ? 'verde' : 'azul') : tag(q.desfecho || 'Encerrada')}</div>`; }).join('') || `<p class="muted" style="margin:0">Nada ainda. Mande o <a href="#/resumo/${c.id}">resumo do mês</a> ou peça a opinião sobre um <a href="#/orcamentos">orçamento</a>.</p>`}</section>`;
+  <section class="card"><h3>O que você mandou</h3>${Q.map(q => { const p = placar(q); return `<div class="fileira row click" data-act="verConsulta" data-arg="${q.id}" tabindex="0"><div><b>${esc(q.titulo)}</b><div class="small muted">${q.tipo === 'resumo' ? 'Resumo do mês' : 'Orçamento'} · mandado em ${fmt(iso(q.criadoEm))} · ${p.texto}</div></div>${q.situacao === 'Aberta' ? tag(q.tipo === 'orcamento' && p.aprovou ? 'Conselho aprova' : 'Aberta', p.aprovou ? 'verde' : 'azul') : tag(q.desfecho || 'Encerrada')}</div>`; }).join('') || `<p class="muted sem-margem">Nada ainda. Mande o <a href="#/resumo/${c.id}">resumo do mês</a> ou peça a opinião sobre um <a href="#/orcamentos">orçamento</a>.</p>`}</section>`;
 };
 acoes.conselhoDe = (_, el) => { location.hash = '#/conselho/' + el.value; };
 const CAMPOS_MEMBRO = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'funcao', rotulo: 'Função', dica: 'Ex.: Presidente do conselho' }, { k: 'telefone', rotulo: 'WhatsApp (opcional)', tipo: 'tel', nota: 'Com ele, eu abro a conversa com o recado já escrito.' },
   { k: 'checklists', rotulo: 'Acompanha os checklists do prédio?', tipo: 'opcao', opcoes: ['Sim', 'Não'], nota: 'Vê as datas, o resultado e as fotos, sem mudar nada. Para o subsíndico já vale Sim.' }];
-acoes.novoMembro = arg => { const [condoId, x, funcao = ''] = arg.split('|'), de = (condo(condoId).corpo || []).find(y => y.id === x); formulario({ titulo: 'Colocar no conselho', campos: CAMPOS_MEMBRO, valores: de ? { ...de, telefone: String(de.telefone || '').split(',')[0], checklists: ehSub(de.funcao) ? 'Sim' : '' } : { funcao, checklists: ehSub(funcao) ? 'Sim' : '' }, aoSalvar: d => { const m = { id: uid('m'), condoId, ...d, chave: chaveNova(), criadoEm: hojeIso() }; db.conselheiros.push(m); setTimeout(() => acoes.convidar(m.id), 60); } }); };
+acoes.novoMembro = arg => { const [condoId, x, funcao = ''] = arg.split('|'), de = (condo(condoId).corpo || []).find(y => y.id === x); formulario({ titulo: 'Colocar no conselho', campos: CAMPOS_MEMBRO, valores: de ? { ...de, telefone: String(de.telefone || '').split(',')[0], checklists: ehSub(de.funcao) ? 'Sim' : '' } : { funcao, checklists: ehSub(funcao) ? 'Sim' : '' }, aoSalvar: d => { const m = { id: uid('m'), condoId, ...d, criadoEm: hojeIso() }; darChave('conselheiros', m); db.conselheiros.push(m); setTimeout(() => acoes.convidar(m.id), 60); } }); };
 const membro = id => db.conselheiros.find(m => m.id === id);
 acoes.editMembro = id => formulario({ titulo: 'Editar', campos: CAMPOS_MEMBRO, valores: { ...membro(id), checklists: acompanha(membro(id)) ? 'Sim' : membro(id).checklists }, aoSalvar: d => Object.assign(membro(id), d) });
-acoes.trocarLinkMembro = id => confirmar(`Trocar o link de ${membro(id).nome}? O de agora para de abrir, e você manda o novo.`, () => { membro(id).chave = chaveNova(); setTimeout(() => acoes.convidar(id), 60); }, 'Trocar');
+acoes.trocarLinkMembro = id => confirmar(`Trocar o link de ${membro(id).nome}? O de agora para de abrir, e você manda o novo.`, () => { darChave('conselheiros', membro(id)); setTimeout(() => acoes.convidar(id), 60); }, 'Trocar');
 acoes.tirarMembro = id => confirmar(`Tirar ${membro(id).nome} do conselho? O link para de abrir na hora. As respostas que já deu continuam guardadas.`, () => { db.conselheiros = db.conselheiros.filter(m => m.id !== id); }, 'Tirar');
 
 // na tela de Checklists: quem acompanha pelo link, ou o botão para dar o acesso ao subsíndico
@@ -71,7 +93,7 @@ function avisarMembros(titulo, texto, M, intro = '') {
   abrirModal({ titulo, corpo: `${intro}${M.map(m => `<div class="fileira row"><div><b>${esc(m.nome)}</b></div>${zap(m, texto(m))}<button class="btn sm" data-aviso="${m.id}">${ic('copiar', 15)} Copiar o recado</button></div>`).join('')}${soNaDemo()}`, rodape: '<button class="btn pri" data-fechar>Pronto</button>',
     aoAbrir: bg => { $$('[data-aviso]', bg).forEach(b => { b.onclick = () => copiar(texto(membro(b.dataset.aviso)), 'Recado copiado. Agora é só colar.'); }); } });
 }
-acoes.convidar = id => { const m = membro(id); avisarMembros('Mandar o link', x => `Oi, ${x.nome.split(' ')[0]}. Este é o seu acesso ao espaço do conselho do ${nomeCondo(x.condoId)}:\n${linkConselho(x)}\n\n${acompanha(x) ? 'Nele você acompanha os checklists do prédio. ' : ''}É só abrir, sem senha. O link é só seu, por favor não repasse.`, [m], `<p>O link é só de ${esc(m.nome)}: o que for respondido por ele fica nesse nome.</p>`); };
+acoes.convidar = id => { const m = membro(id); if (!chaveDe(m)) return semChaveGuardada('conselheiros', m, () => acoes.convidar(id)); avisarMembros('Mandar o link', x => `Oi, ${x.nome.split(' ')[0]}. Este é o seu acesso ao espaço do conselho do ${nomeCondo(x.condoId)}:\n${linkConselho(x)}\n\n${acompanha(x) ? 'Nele você acompanha os checklists do prédio. ' : ''}É só abrir, sem senha. O link é só seu, por favor não repasse.`, [m], `<p>O link é só de ${esc(m.nome)}: o que for respondido por ele fica nesse nome.</p>`); };
 function avisarConsulta(q) { avisarMembros('Mandei. Agora avise cada um', m => `Oi, ${m.nome.split(' ')[0]}. ${q.tipo === 'resumo' ? `O resumo de ${q.titulo.toLowerCase()} do ${nomeCondo(q.condoId)} está pronto para o conselho ler` : `Preciso da sua opinião sobre um orçamento do ${nomeCondo(q.condoId)}: ${q.titulo}`}. Está aqui:\n${linkConselho(m)}`, membrosDe(q.condoId)); }
 // sem ninguém no conselho, primeiro convida
 function temConselho(cid) { if (membrosDe(cid).length) return true; abrirModal({ titulo: 'Falta colocar o conselho', corpo: `<p>Ainda não tem ninguém no conselho do ${esc(nomeCondo(cid))}. Coloque os nomes, e cada um recebe o próprio link.</p>`, rodape: `<button class="btn" data-fechar>Agora não</button><button class="btn pri" data-go="#/conselho/${cid}">Colocar o conselho</button>` }); return false; }
@@ -119,7 +141,7 @@ acoes.lembrarConselho = id => avisarConsulta(consulta(id));
 function cartaoConselho(o) {
   const q = consulta('o_' + o.id), fechado = ['Aprovado', 'Cancelado'].includes(o.status); if (!q) return '';
   const p = placar(q);
-  return `<div class="card mt ${p.recusou ? 'chama' : ''}"><div class="row"><h3 style="flex:1;margin:0">Conselho · ${p.texto}</h3>${p.aprovou ? tag('Conselho aprova', 'verde') : p.recusou ? tag('Conselho não aprova', 'laranja') : ''}<button class="btn sm" data-act="verConsulta" data-arg="${q.id}">Ver</button></div>
+  return `<div class="card mt ${p.recusou ? 'chama' : ''}"><div class="row"><h3 class="cresce sem-margem">Conselho · ${p.texto}</h3>${p.aprovou ? tag('Conselho aprova', 'verde') : p.recusou ? tag('Conselho não aprova', 'laranja') : ''}<button class="btn sm" data-act="verConsulta" data-arg="${q.id}">Ver</button></div>
     <p class="small muted" style="margin:4px 0 0">Indicada: ${esc(q.conteudo.indicada.nome)}, ${brl(q.conteudo.indicada.valor)}.</p>${respostasDoConselho(p.V)}${fechado || p.V.length ? '' : '<p class="small muted" style="margin:6px 0 0">Quando alguém responder, aparece aqui sozinho.</p>'}</div>`;
 }
 // o conselho aprovou esta proposta, com este valor?

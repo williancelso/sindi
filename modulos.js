@@ -14,7 +14,7 @@ const orcFechado = o => o.status === 'Cancelado' || (o.status === 'Aprovado' && 
 rotas.orcamentos = () => {
   const L = doCondo(db.orcamentos);
   return `<div class="row"><div><h1>Orçamentos</h1><p class="sub">Todo orçamento nasce de uma atividade e é trabalhado dentro dela. Mínimo de 3 cotações.</p></div><span class="spacer"></span><button class="btn pri" data-act="novoOrc">+ Cadastrar</button></div>
-  <div class="grid g3 mb numeros"><div class="card"><b style="font-size:22px">${L.filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length}</b><div class="muted">em aberto</div></div><div class="card"><b style="font-size:22px">${L.filter(o => o.status === 'Aprovado').length}</b><div class="muted">aprovados</div></div><div class="card"><b style="font-size:22px">${brl(L.filter(o => o.status === 'Aprovado').reduce((s, o) => s + valorAprovado(o), 0))}</b><div class="muted">valor aprovado</div></div></div>
+  <div class="nums-linha mb"><span class="num-chip"><b>${L.filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length}</b> em aberto</span><span class="num-chip"><b>${L.filter(o => o.status === 'Aprovado').length}</b> aprovados</span><span class="num-chip"><b>${brl(L.filter(o => o.status === 'Aprovado').reduce((s, o) => s + valorAprovado(o), 0))}</b> valor aprovado</span></div>
   ${tabela([{ t: 'Nº', f: o => '#' + o.num }, { t: 'Título', f: o => `<b>${esc(o.titulo)}</b><div class="small muted">${[esc(nomeCondo(o.condoId)), o.partes?.length && conta(o.partes.length, 'parte', 'partes')].filter(Boolean).join(' · ')}</div>` },
     { t: 'Atividade', f: o => { const a = ativ(o.atividadeId); return a ? `#${a.num}<div class="small muted">${esc(a.assunto)}</div>` : '—'; } },
     { t: 'Cotações', f: o => { const n = cotacoes(o); return `<div class="bar" style="width:90px"><i style="width:${Math.min(100, n / 3 * 100)}%"></i></div><span class="small muted">${n}/3${o.partes?.length ? ' por parte' : ''}</span>`; } }, { t: 'Etapa', f: o => esc(o.etapa || 'Cotação') }, { t: 'Responsável', f: o => esc(nomeUser(o.responsavel)) }, { t: 'Status', f: o => tag(o.status, corOrc(o.status)) + (!['Aprovado', 'Cancelado'].includes(o.status) && diasAte(o.prazo) < 0 ? ' ' + tag('Vencido', 'vermelho') : '') }, { t: 'Prazo', f: o => fmt(o.prazo) }],
@@ -37,18 +37,18 @@ rotas.orcamento = id => {
 };
 // dentro da atividade: o mesmo orçamento, num cartão
 function cartaoOrcamento(o) {
-  return `<div class="card mt orc-na-ativ"><div class="row"><h3 style="flex:1;margin:0">Orçamento #${o.num} · ${esc(o.titulo)}</h3>${tag(o.status, corOrc(o.status))}${!orcFechado(o) ? `<button class="btn sm" data-act="editarOrc" data-arg="${o.id}">Editar</button>` : ''}<button class="btn sm" data-go="#/orcamento/${o.id}">Abrir</button></div>${corpoOrcamento(o, true)}</div>`;
+  return `<div class="card mt orc-na-ativ"><div class="row"><h3 class="cresce sem-margem">Orçamento #${o.num} · ${esc(o.titulo)}</h3>${tag(o.status, corOrc(o.status))}${!orcFechado(o) ? `<button class="btn sm" data-act="editarOrc" data-arg="${o.id}">Editar</button>` : ''}<button class="btn sm" data-go="#/orcamento/${o.id}">Abrir</button></div>${corpoOrcamento(o, true)}</div>`;
 }
 function corpoOrcamento(o, naAtividade) {
   const a = ativ(o.atividadeId), cot = cotacoes(o), fechado = orcFechado(o), P = o.partes || [], F = db.fornecedores.filter(f => P.length || !o.propostas.some(p => p.fornecedorId === f.id));
-  const cartao = p => `<div class="card"><div class="row"><b style="flex:1">${esc(nomeForn(p.fornecedorId))}</b>${tag(p.status, p.status === 'Aprovada' ? 'verde' : p.status === 'Recusada' ? '' : 'laranja')}</div>
+  const cartao = p => `<div class="card"><div class="row"><b class="cresce">${esc(nomeForn(p.fornecedorId))}</b>${tag(p.status, p.status === 'Aprovada' ? 'verde' : p.status === 'Recusada' ? '' : 'laranja')}</div>
     <div style="font-size:22px;font-weight:700;margin:10px 0">${p.valor ? brl(p.valor) : '—'}</div>${p.obs ? `<p class="small">${esc(p.obs)}</p>` : ''}
     ${!fechado && !['Aprovada', 'Recusada'].includes(p.status) ? `<div class="row"><button class="btn sm" data-act="solicitarUm" data-arg="${o.id}|${p.i}">Solicitar</button><button class="btn sm" data-act="preencherProp" data-arg="${o.id}|${p.i}">Preencher</button>${p.valor ? `<button class="btn sm ok" data-act="aprovarProp" data-arg="${o.id}|${p.i}">Aprovar</button>` : ''}<button class="btn sm danger" data-act="removerProp" data-arg="${o.id}|${p.i}" aria-label="Tirar ${esc(nomeForn(p.fornecedorId))}">×</button></div>` : ''}</div>`;
   const grupo = pt => { const L = daParte(o, pt).sort((x, y) => (x.valor || 1e12) - (y.valor || 1e12)), n = L.filter(p => p.valor > 0).length;
     if (P.length && !pt && !L.length) return '';
     return `<h3 class="mt">${P.length ? `${pt ? esc(pt) : 'Sem parte'} <span class="small muted">· ${n}/3 cotações${L.some(p => p.status === 'Aprovada') ? ' · aprovada' : ''}</span>` : 'Propostas (do menor para o maior valor)'}</h3>
       <div class="grid ${naAtividade ? 'g2' : 'g3'}">${L.map(cartao).join('') || `<div class="card empty">${P.length ? 'Nenhum fornecedor nesta parte ainda.' : 'Adicione fornecedores para pedir cotações.'}</div>`}</div>`; };
-  return `<div class="${naAtividade ? 'mt small' : 'card mt row'}"><div style="flex:1">Etapa: <b>${esc(o.etapa || 'Cotação')}</b> · Responsável: <b>${esc(nomeUser(o.responsavel))}</b> · Prazo: ${fmt(o.prazo)}${a && !naAtividade ? ` · Atividade: <a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a>` : ''}${valorAprovado(o) ? ` · Aprovado: <b>${brl(valorAprovado(o))}</b>` : ''}</div>
+  return `<div class="${naAtividade ? 'mt small' : 'card mt row'}"><div class="cresce">Etapa: <b>${esc(o.etapa || 'Cotação')}</b> · Responsável: <b>${esc(nomeUser(o.responsavel))}</b> · Prazo: ${fmt(o.prazo)}${a && !naAtividade ? ` · Atividade: <a href="#/atividade/${a.id}">#${a.num} ${esc(a.assunto)}</a>` : ''}${valorAprovado(o) ? ` · Aprovado: <b>${brl(valorAprovado(o))}</b>` : ''}</div>
     <div class="cotacoes"><div class="small muted">${cot}/3 cotações${P.length ? ' por parte' : ''}</div><div class="bar"><i style="width:${Math.min(100, cot / 3 * 100)}%"></i></div></div></div>
   ${!fechado ? `<div class="row mt"><select id="addForn_${o.id}" aria-label="Adicionar fornecedor" style="max-width:340px"><option value="">+ Adicionar fornecedor…</option>${F.map(f => `<option value="${f.id}">${esc(f.nome)} · ${esc(f.servicos)}</option>`).join('')}</select>${P.length ? `<select id="addParte_${o.id}" aria-label="Parte" style="width:auto"><option value="">Em qual parte?</option>${P.map(pt => `<option>${esc(pt)}</option>`).join('')}</select>` : ''}<button class="btn" data-act="addFornOrc" data-arg="${o.id}">Adicionar</button><span class="spacer"></span>
     <button class="btn ia" data-act="solicitarTodos" data-arg="${o.id}">Enviar solicitação aos fornecedores</button>${o.propostas.some(p => p.valor > 0) ? `<button class="btn" data-act="insightsOrc" data-arg="${o.id}">O que a Sindi viu</button><button class="btn" data-act="mandarOrcamento" data-arg="${o.id}">${consulta('o_' + o.id) ? 'Perguntar de novo ao conselho' : 'Pedir a opinião do conselho'}</button>` : ''}</div>` : ''}
@@ -225,17 +225,17 @@ rotas.inventario = cid => {
 };
 function inventarioCondo(cid) {
   const I = lerInv(cid); const P = passosInv(cid); const sug = sugestoesIA(cid);
-  const passo = (n, titulo, feito, corpo) => `<div class="step ${feito ? 'feito' : ''}"><div class="bola">${feito ? ic('check', 16) : n}</div><div style="flex:1;min-width:0"><h3>${titulo}</h3>${corpo}</div></div>`;
+  const passo = (n, titulo, feito, corpo) => `<div class="step ${feito ? 'feito' : ''}"><div class="bola">${feito ? ic('check', 16) : n}</div><div class="cresce encolhe"><h3>${titulo}</h3>${corpo}</div></div>`;
   const obrig = obrigacoes(cid);
   return `<div class="row no-print"><button class="btn sm" data-go="#/inventario">← Inventário</button></div>
-  <div class="row mt no-print"><h1 style="margin:0;flex:1">${esc(nomeCondo(cid))}</h1><b>${P.filter(x => x[1]).length} de 6</b><button class="btn pri" data-act="novoItem" data-arg="${cid}">+ Adicionar item</button><button class="btn" data-act="lerInventario" data-arg="${cid}">Ler uma lista com a Sindi</button></div>
+  <div class="row mt no-print"><h1 class="sem-margem cresce">${esc(nomeCondo(cid))}</h1><b>${P.filter(x => x[1]).length} de 6</b><button class="btn pri" data-act="novoItem" data-arg="${cid}">+ Adicionar item</button><button class="btn" data-act="lerInventario" data-arg="${cid}">Ler uma lista com a Sindi</button></div>
   <div class="card mt no-print"><h3>Para que serve o inventário</h3><div class="grid g3 small"><div><b>Nada vence sem aviso.</b> Cada equipamento traz as manutenções dele, com o prazo de referência.</div><div><b>A história de cada equipamento.</b> Quem fez, quando e com qual documento: prova no AVCB, no seguro e na assembleia.</div><div><b>Garantia e fornecedor à mão.</b> Até quando vale a garantia e quem chamar.</div></div></div>
   <div class="card mt steps no-print">
   ${passo(1, 'Locais', P[0][1], `<p class="small muted">Onde ficam as coisas. Clique nas sugestões para adicionar.</p><div class="row">${I.locais.map(l => `<span class="tag azul">${esc(l)} <a href="#" data-act="delLocal" data-arg="${cid}|${esc(l)}">×</a></span>`).join('')}</div>
     <div class="row mt small">${[...new Set([...SUG_LOCAIS, ...areasDe(condo(cid) || {})])].filter(l => !I.locais.includes(l)).map(l => `<button class="btn sm" data-act="addLocal" data-arg="${cid}|${esc(l)}">+ ${esc(l)}</button>`).join('')}<button class="btn sm" data-act="outroLocal" data-arg="${cid}">Outro…</button></div>`)}
   ${passo(2, 'Itens', P[1][1], I.itens.length ? tabela([{ t: 'Item', f: i => `<b>${esc(i.nome)}</b>` }, { t: 'Categoria', f: i => esc(i.categoria) }, { t: 'Qtd.', f: i => i.qtd || 1 }, { t: 'Local', f: i => esc(i.local || '—') }, { t: 'Garantia até', f: i => fmt(i.garantia) }, { t: 'Conferido em', f: i => { const u = ultimaConferencia(i.id); return u ? `<button class="link" data-act="irAtividade" data-arg="${u.a.id}">${fmt(u.a.fechamento)}</button> ${tag(u.x.sit, u.x.sit === 'Conforme' ? 'verde' : 'laranja')}` : '—'; } }, { t: 'Código', f: i => `<code>${codigo(cid, i)}</code>` }], I.itens, { attrs: i => `data-act="editItem" data-arg="${cid}|${i.id}"` }) + `<button class="btn mt" data-act="novoChecklist" data-arg="${cid}">Montar checklist com estes itens</button>` : '<p class="small muted">Nenhum item ainda. Use “Adicionar item”.</p>')}
-  ${passo(3, 'Revisar o que a Sindi encontrou', P[2][1], sug.length ? `<p class="small muted">Já vi aqui a ficha e o histórico de atividades. Parece que o condomínio tem estes itens:</p>${sug.map(([nome, cat, n]) => `<div class="row" style="padding:4px 0"><span style="flex:1">${n ? n + ' × ' : ''}${esc(nome)} <span class="small muted">(${cat})</span></span><button class="btn sm ok" data-act="aceitarSug" data-arg="${cid}|${nome}|${cat}|${n || ''}">Confirmar</button><button class="btn sm" data-act="descartarSug" data-arg="${cid}|${n ? nome : cat}">Não existe</button></div>`).join('')}` : '<p class="small muted">Nada para revisar.</p>')}
-  ${passo(4, 'Distribuir pelos locais', P[3][1], I.itens.filter(i => !i.local).map(i => `<div class="row" style="padding:3px 0"><span style="flex:1">${esc(i.nome)}</span><select data-chg="localItem" data-arg="${cid}|${i.id}" style="width:auto"><option value="">Escolher local…</option>${I.locais.map(l => `<option>${esc(l)}</option>`).join('')}</select></div>`).join('') || '<p class="small muted">Todos os itens têm local.</p>')}
+  ${passo(3, 'Revisar o que a Sindi encontrou', P[2][1], sug.length ? `<p class="small muted">Já vi aqui a ficha e o histórico de atividades. Parece que o condomínio tem estes itens:</p>${sug.map(([nome, cat, n]) => `<div class="row" style="padding:4px 0"><span class="cresce">${n ? n + ' × ' : ''}${esc(nome)} <span class="small muted">(${cat})</span></span><button class="btn sm ok" data-act="aceitarSug" data-arg="${cid}|${nome}|${cat}|${n || ''}">Confirmar</button><button class="btn sm" data-act="descartarSug" data-arg="${cid}|${n ? nome : cat}">Não existe</button></div>`).join('')}` : '<p class="small muted">Nada para revisar.</p>')}
+  ${passo(4, 'Distribuir pelos locais', P[3][1], I.itens.filter(i => !i.local).map(i => `<div class="row" style="padding:3px 0"><span class="cresce">${esc(i.nome)}</span><select data-chg="localItem" data-arg="${cid}|${i.id}" style="width:auto"><option value="">Escolher local…</option>${I.locais.map(l => `<option>${esc(l)}</option>`).join('')}</select></div>`).join('') || '<p class="small muted">Todos os itens têm local.</p>')}
   ${passo(5, 'Manutenções obrigatórias', P[4][1], obrig.length ? '<p class="small muted">O selo diz de onde vem cada prazo. Toque na linha para mudar o prazo neste prédio, dizer quando foi feita ou guardar o comprovante.</p>' + tabelaObrigacoes(cid) + (valem(cid).some(x => !x.a) ? `<button class="btn ia mt" data-act="agendarTodos" data-arg="${cid}">Agendar todas</button>` : '') : '<p class="small muted">Itens como extintor, elevador, caixa d’água e bombas geram obrigações automaticamente.</p>')}
   ${passo(6, 'Etiquetas', P[5][1], `<p class="small muted">Imprima uma etiqueta com o código de cada item para colar no equipamento.</p><button class="btn" data-act="etiquetas" data-arg="${cid}" ${I.itens.length ? '' : 'disabled'}>Imprimir etiquetas</button>`)}
   </div><div id="areaEtiquetas"></div>`;
@@ -245,7 +245,11 @@ const codigo = (cid, i) => `CS-${cid.toUpperCase()}-${String(inv(cid).itens.inde
 const CAMPOS_ITEM = cid => [{ k: 'nome', rotulo: 'Nome do item', obrig: true }, { k: 'categoria', rotulo: 'Categoria', tipo: 'select', opcoes: Object.keys(NORMAS), obrig: true, semVazio: true }, { k: 'qtd', rotulo: 'Quantidade', tipo: 'number', padrao: 1 },
   { k: 'local', rotulo: 'Local', tipo: 'select', opcoes: lerInv(cid).locais }, { k: 'ultimaManut', rotulo: 'Última manutenção', tipo: 'date' }, { k: 'garantia', rotulo: 'Garantia até', tipo: 'date' }, { k: 'fornecedorId', rotulo: 'Fornecedor', tipo: 'select', opcoes: optForns }];
 acoes.novoItem = cid => formulario({ titulo: 'Adicionar item', campos: CAMPOS_ITEM(cid), largo: true, aoSalvar: d => { inv(cid).itens.push({ id: uid('i'), ...d }); } });
-acoes.editItem = arg => { const [cid, id] = arg.split('|'); const i = inv(cid).itens.find(x => x.id === id); formulario({ titulo: 'Editar item', campos: CAMPOS_ITEM(cid), largo: true, valores: i, aoSalvar: d => Object.assign(i, d) }); };
+acoes.editItem = arg => { const [cid, id] = arg.split('|'); const i = inv(cid).itens.find(x => x.id === id); formulario({ titulo: 'Editar item', campos: CAMPOS_ITEM(cid), largo: true, valores: i, aoSalvar: d => Object.assign(i, d), esquerda: `<button class="btn esquerda danger" data-act="tirarItem" data-arg="${cid}|${id}">Tirar item</button>` }); };
+// 58: tirar um item do inventário, com desfazer
+acoes.tirarItem = arg => { const [cid, id] = arg.split('|'), L = inv(cid).itens, pos = L.findIndex(x => x.id === id); if (pos < 0) return;
+  const [item] = L.splice(pos, 1); salvar(); fecharModal(); render();
+  toast(`Tirei ${item.nome} do inventário.`, { desfazer: () => { inv(cid).itens.splice(pos, 0, item); salvar(); render(); } }); };
 // a Sindi lê uma lista solta (colada de planilha, laudo ou anotação) e monta os itens
 const PALAVRAS_INV = [['extintor', 'Extintor'], ['elevador', 'Elevador'], ['caixa', 'Caixa d’água'], ['para-raio', 'Para-raios (SPDA)'], ['spda', 'Para-raios (SPDA)'], ['gerador', 'Gerador'], ['bomba', 'Bomba'], ['hidrante', 'Hidrante'], ['mangueira', 'Hidrante'], ['portao', 'Portão automático'], ['emergencia', 'Iluminação de emergência'], ['piscina', 'Piscina'], ['playground', 'Playground'], ['brinquedo', 'Playground']];
 function lerListaInv(cid, texto) {
@@ -285,21 +289,68 @@ rotas.conta = () => {
   if (abaConta === 'categorias') corpo = `${abas([['atividades', 'Atividades'], ['pagamentos', 'Pagamentos'], ['fornecedores', 'Fornecedores']], abaCat, 'abaCat')}
     <p class="muted">Categorias em dois níveis: o grupo (macro) e a categoria. O painel de atividades mostra a distribuição por grupo.</p><button class="btn pri mb" data-act="novaCat">+ Nova categoria</button>
     ${[...new Set(db.categorias[abaCat].map(c => c.grupo))].map(g => `<div class="card mb"><h3>${esc(g)}</h3><div class="row">${db.categorias[abaCat].filter(c => c.grupo === g).map(c => `<span class="tag azul">${esc(c.nome)} <a href="#" data-act="delCat" data-arg="${esc(c.nome)}" title="Remover">×</a></span>`).join('')}</div></div>`).join('')}`;
-  if (abaConta === 'preferencias') { const ap = db.config.appModulos; corpo = `<div class="card row"><div style="flex:1"><b>Acompanhamentos públicos por padrão</b><div class="small muted">Novos acompanhamentos já vêm marcados como visíveis para os condôminos.</div></div><label class="chk"><input type="checkbox" data-chg="togConfig" data-arg="acompPublicos" ${db.config.acompPublicos ? 'checked' : ''}> ${db.config.acompPublicos ? 'Ligado' : 'Desligado'}</label></div>
-    <div class="card mt row"><div style="flex:1"><b>Correção de texto pela Sindi</b><div class="small muted">Arruma espaços, abreviações (vc, q, tb), maiúscula e ponto final nos acompanhamentos, soluções e no que você ensina.</div></div><label class="chk"><input type="checkbox" data-chg="togConfig" data-arg="correcaoTexto" ${db.config.correcaoTexto ? 'checked' : ''}> ${db.config.correcaoTexto ? 'Ligado' : 'Desligado'}</label></div>
-    <div class="card mt row"><div style="flex:1"><b>Síndico principal</b><div class="small muted">Quem recebe os avisos para o "Síndico" nas mensagens automáticas.</div></div><select data-chg="cfgCampo" data-arg="sindicoPrincipal" style="width:auto">${db.usuarios.map(u => `<option value="${u.id}" ${u.id === db.config.sindicoPrincipal ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></div>
+  if (abaConta === 'preferencias') { const ap = db.config.appModulos; corpo = `<div class="card row"><div class="cresce"><b>Acompanhamentos públicos por padrão</b><div class="small muted">Novos acompanhamentos já vêm marcados como visíveis para os condôminos.</div></div><label class="chk"><input type="checkbox" data-chg="togConfig" data-arg="acompPublicos" ${db.config.acompPublicos ? 'checked' : ''}> ${db.config.acompPublicos ? 'Ligado' : 'Desligado'}</label></div>
+    <div class="card mt row"><div class="cresce"><b>Correção de texto pela Sindi</b><div class="small muted">Arruma espaços, abreviações (vc, q, tb), maiúscula e ponto final nos acompanhamentos, soluções e no que você ensina.</div></div><label class="chk"><input type="checkbox" data-chg="togConfig" data-arg="correcaoTexto" ${db.config.correcaoTexto ? 'checked' : ''}> ${db.config.correcaoTexto ? 'Ligado' : 'Desligado'}</label></div>
+    <div class="card mt row"><div class="cresce"><b>Síndico principal</b><div class="small muted">Quem recebe os avisos para o "Síndico" nas mensagens automáticas.</div></div><select data-chg="cfgCampo" data-arg="sindicoPrincipal" class="largura-auto">${db.usuarios.map(u => `<option value="${u.id}" ${u.id === db.config.sindicoPrincipal ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></div>
     <div class="card mt"><b>Aplicativo de condôminos</b><p class="small muted">O que cada condomínio mostra no app dos moradores.</p>
       ${tabela([{ t: 'Condomínio', f: c => `<b>${esc(c.nome)}</b>` }, ...[['chamados', 'Abrir chamados'], ['compartilhadas', 'Atividades compartilhadas'], ['documentos', 'Documentos'], ['notificacoes', 'Notificações'], ['sindi', 'Falar com a Sindi']].map(([k, t]) => ({ t, f: c => `<input type="checkbox" data-chg="togApp" data-arg="${c.id}|${k}" ${(ap[c.id] || {})[k] ? 'checked' : ''}>` }))], db.condominios)}</div>
     ${cartaoIA()}
     <div class="card mt"><b>WhatsApp e Sindi</b><p class="small muted">Ficam em <a href="#/whatsapp-config">WhatsApp › Configurações</a>.</p></div>`; }
   if (abaConta === 'dadosapp') corpo = `<div class="card" style="max-width:640px"><h3>Seus dados</h3><p class="small muted">${ESPACO ? `Tudo fica salvo no banco. A equipe vê e muda os mesmos dados, em qualquer aparelho.${nuvem.eu?.usuario ? ' O seu link é só seu: guarde como uma chave.' : ''}` : 'Este protótipo guarda tudo no próprio navegador, neste computador. Faça um backup para não perder.'} O backup leva os dados, não os arquivos anexados.</p>${ESPACO ? `<div class="row mb"><button class="btn pri" data-act="copiarEspaco">${ic('copiar', 17)} ${nuvem.eu?.usuario ? 'Copiar o meu link' : 'Copiar o link'}</button><button class="btn" data-act="sairEspaco">Sair deste espaço</button></div>` : ''}
     <div class="row"><button class="btn" data-act="backup">${ic('baixar', 17)} Baixar backup (JSON)</button><label class="btn">${ic('subir', 17)} Restaurar backup<input type="file" accept=".json" id="restaurarArq" hidden></label>${COMPARTILHADO ? '' : '<button class="btn danger" data-act="resetar">Voltar aos dados de exemplo</button>'}</div></div>`;
+  if (abaConta === 'dadosapp' && podeApagarPessoa()) corpo += `<div class="card mt" style="max-width:640px"><h3>Um morador pediu para apagar os dados dele</h3>
+    <p class="small muted">A LGPD dá esse direito. Eu troco o nome, o e-mail e o telefone por "Pessoa removida" em tudo, inclusive no histórico, e apago as assinaturas dele. Não dá para desfazer.</p>
+    <button class="btn" data-act="apagarPessoa">Apagar os dados de uma pessoa</button></div>`;
   return `<h1>Minha conta</h1><p class="sub">Empresa, equipe e preferências.</p>${abas([['dados', 'Dados'], ['usuarios', 'Usuários'], ['categorias', 'Categorias'], ['preferencias', 'Preferências'], ['dadosapp', 'Backup']], abaConta, 'abaConta')}${corpo}`;
 };
+// ---------- LGPD: apagar os dados de uma pessoa (banco/015) ----------
+// no espaço da equipe, só quem cuida dos links; na demonstração, aqui mesmo. Com login antigo, não há a função
+const podeApagarPessoa = () => typeof nuvem === 'undefined' || (nuvem.tipo !== 'supabase' && (!ESPACO || cuidoDosLinks()));
+const escRegex = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function padroesDaPessoa(nomes, telefones) {
+  return [...nomes.map(t => t.trim()).filter(t => t.length >= 4 && !/["\\]/.test(t) && !/^pessoa removida$/i.test(t)).map(t => new RegExp(escRegex(t), 'gi')),
+    ...telefones.map(t => t.replace(/\D/g, '')).filter(d => d.length >= 8 && d.length <= 13).map(d => new RegExp('\\(?' + d.split('').join('\\D{0,3}'), 'g'))];
+}
+// as assinaturas da pessoa: no termo da chave, ao lado do nome dela
+function assinaturasDe(P) {
+  const ids = [], bate = v => typeof v === 'string' && P.some(p => { p.lastIndex = 0; return p.test(v); });
+  const andar = o => { if (Array.isArray(o)) return o.forEach(andar); if (!o || typeof o !== 'object') return;
+    if (bate(o.morador) && o.assMorador) ids.push(o.assMorador); if (bate(o.porteiro) && o.assPorteiro) ids.push(o.assPorteiro); Object.values(o).forEach(andar); };
+  for (const [k, v] of Object.entries(db)) if (!PESSOAIS.has(k)) andar(v);
+  return [...new Set(ids)];
+}
+function trocarAqui(P) {
+  let n = 0;
+  for (const k of Object.keys(db)) { if (k === 'ui') continue; let t = JSON.stringify(db[k]); const antes = t;
+    for (const p of P) t = t.replace(p, 'Pessoa removida');
+    if (t !== antes) { try { db[k] = JSON.parse(t); n++; } catch (e) { /* a troca quebrou esta parte: fica como estava */ } } }
+  return n;
+}
+acoes.apagarPessoa = () => formulario({ titulo: 'Apagar os dados de uma pessoa', textoSalvar: 'Continuar', campos: [
+  { k: 'nome', rotulo: 'Nome, como está no sistema', obrig: true, inteiro: true, dica: 'Ex.: Helena Souza' }, { k: 'outro', rotulo: 'Outro jeito de escrever o nome (opcional)', inteiro: true, dica: 'Ex.: Helena S.' },
+  { k: 'email', rotulo: 'E-mail (opcional)', tipo: 'email' }, { k: 'telefone', rotulo: 'Telefone (opcional)', dica: 'Ex.: (11) 98888-7777' }],
+  aoSalvar: d => {
+    const nomes = [d.nome, d.outro, d.email].filter(Boolean), telefones = [d.telefone].filter(Boolean), P = padroesDaPessoa(nomes, telefones);
+    if (!P.length) { toast('Preciso de um nome com 4 letras ou mais.'); return false; }
+    setTimeout(() => confirmar(`Trocar ${d.nome} por "Pessoa removida" em tudo, inclusive no histórico, e apagar as assinaturas? Não dá para desfazer.`, () => apagarPessoa(nomes, telefones, P), 'Apagar de vez'), 60);
+  } });
+async function apagarPessoa(nomes, telefones, P) {
+  const arquivos = assinaturasDe(P);
+  if (typeof ESPACO !== 'undefined' && ESPACO) {
+    try {
+      await nuvem.fila; const r = await pedir('espaco_apagar_pessoa', { nomes, telefones, arquivos });
+      await buscarNovidades(); render();
+      toast(`Pronto. Tirei a pessoa de ${conta(r.registros, 'registro', 'registros')} e de ${conta(r.historico, 'linha', 'linhas')} do histórico.`);
+    } catch (e) { toast(e.codigo === '42501' ? 'Só quem cuida dos links da equipe pode fazer isso.' : 'Não consegui agora. Pode tentar de novo daqui a pouco?'); }
+    return;
+  }
+  const n = trocarAqui(P); arquivos.forEach(id => typeof apagarArquivo === 'function' && apagarArquivo(id)); salvar(); render();
+  toast(n ? 'Pronto. A pessoa saiu de tudo o que está neste aparelho.' : 'Não achei essa pessoa nos dados.');
+}
 const CAMPOS_EMP = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'email', rotulo: 'E-mail principal' }, { k: 'telefone', rotulo: 'Telefone principal' }, { k: 'grupoWhats', rotulo: 'Grupo de WhatsApp da empresa' }];
 const CAMPOS_USER = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'email', rotulo: 'E-mail', obrig: true }, { k: 'celular', rotulo: 'WhatsApp', dica: 'Para receber os avisos das atividades' }, { k: 'papel', rotulo: 'Papel', tipo: 'select', opcoes: ['Síndica profissional', 'Síndico profissional', 'Gerente predial', 'Assistente', 'Zelador'] }, { k: 'status', rotulo: 'Status', tipo: 'select', opcoes: ['Ativo', 'Inativo'], semVazio: true }];
 acoes.abaConta = a => { abaConta = a; render(); if (a === 'preferencias') verIA(); };
-acoes.salvarEmp = () => { Object.assign(db.empresa, lerCampos(CAMPOS_EMP, $('#frmEmp')), { corPrincipal: $('#corPri').value, corSecundaria: $('#corSec').value }); salvar(); render(); toast('Dados atualizados'); };
+acoes.salvarEmp = () => { Object.assign(db.empresa, lerCampos(CAMPOS_EMP, $('#frmEmp')), { corPrincipal: $('#corPri').value, corSecundaria: $('#corSec').value }); salvar(); render(); toast('Pronto, guardei.'); };
 let abaCat = 'atividades';
 acoes.abaCat = a => { abaCat = a; render(); };
 acoes.novaCat = () => formulario({ titulo: 'Nova categoria', campos: [{ k: 'grupo', rotulo: 'Grupo (macro)', obrig: true, dica: 'Ex.: Manutenção predial' }, { k: 'nome', rotulo: 'Categoria', obrig: true, dica: 'Ex.: Gás' }],
@@ -311,22 +362,22 @@ const copiar = (t, ok) => (navigator.clipboard ? navigator.clipboard.writeText(t
 // no espaço da equipe, o link de cadastro ainda não leva aos dados dela: só na demonstração, até ganhar página própria (como a da portaria)
 acoes.linkCadastro = arg => { if (COMPARTILHADO) return; const [cid, quem] = arg.split('|'); copiar(`${location.origin}${location.pathname}#/cadastro/${quem}/${condo(cid).slug || cid}`, `Link de cadastro de ${quem} copiado.`); };
 // página pública de cadastro (o link que vai para moradores e fornecedores)
-rotas.cadastro = (quem, fim) => { const c = db.condominios.find(x => x.slug === fim) || condo(fim); if (!c) return '<p>Link de cadastro inválido.</p>'; const cid = c.id;
-  return `<div class="card" style="max-width:560px;margin:20px auto"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<img src="img/sindi-acenando.png" alt="" style="height:90px"><div><h1 style="margin:0">Oi! Vamos fazer seu cadastro.</h1><p class="sub">${esc(c.nome)} · ${quem === 'fornecedor' ? 'fornecedor' : 'morador'}</p></div></div>
+rotas.cadastro = (quem, fim) => { const c = db.condominios.find(x => x.slug === fim) || condo(fim); if (!c) return '<p>Não achei esse link. Pode pedir outro à equipe?</p>'; const cid = c.id;
+  return `<div class="card" style="max-width:560px;margin:20px auto"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<img src="img/sindi-acenando.png" alt="" style="height:90px"><div><h1 class="sem-margem">Oi! Vamos fazer seu cadastro.</h1><p class="sub">${esc(c.nome)} · ${quem === 'fornecedor' ? 'fornecedor' : 'morador'}</p></div></div>
     <form id="frmCad" class="grid g2" onsubmit="return false">${(quem === 'fornecedor' ? CAMPOS_FORN.slice(0, 7) : [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'unidade', rotulo: 'Unidade', obrig: true }, { k: 'celular', rotulo: 'Celular (WhatsApp)', obrig: true }, { k: 'email', rotulo: 'E-mail' }]).map(f => `<div>${campo(f)}</div>`).join('')}</form>
     <button class="btn pri mt" data-act="enviarCadastro" data-arg="${quem}|${cid}">Enviar cadastro</button><p class="small muted mt">Neste protótipo, ${quem === 'fornecedor' ? 'o cadastro entra direto em Fornecedores.' : c.fluxoMorador === 'Automático' ? 'o cadastro é aceito na hora e aparece nas Conversas.' : 'o cadastro vai para "Aprovar cadastro" nas Conversas.'}</p></div>`; };
 acoes.enviarCadastro = arg => { const [quem, cid] = arg.split('|'); const f = $('#frmCad');
   if (quem === 'fornecedor') { const d = lerCampos(CAMPOS_FORN, f); if (!d.nome || !d.servicos) return toast('Falta só: nome e tipo de serviço.'); db.fornecedores.push({ id: uid('f'), ...d }); }
   else { const d = lerCampos([{ k: 'nome' }, { k: 'unidade' }, { k: 'celular' }, { k: 'email' }], f); if (!d.nome || !d.unidade || !d.celular) return toast('Falta só: nome, unidade e celular.');
     db.conversas.unshift({ id: uid('w'), condoId: cid, contato: d.nome, unidade: '', tipo: 'Morador', cadastroPendente: d.unidade, ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: `Cadastro pelo link: ${d.nome}, unidade ${d.unidade}, ${d.celular}${d.email ? ', ' + d.email : ''}.`, hora: horaAgora() }] }); aceitarSozinho(db.conversas[0]); }
-  salvar(); location.hash = '#/'; toast('Cadastro enviado. Obrigado!'); };
+  salvar(); location.hash = '#/'; toast('Cadastro enviado. Obrigada.'); };
 // a aba Usuários: no espaço da equipe, cada pessoa tem o próprio link (nuvem.js)
 function introUsuarios() {
   if (COM_LOGIN) return `<p class="small muted mb">Quem está aqui como Ativo pode entrar na Sindi. Toque em Link de acesso, mande o link para a pessoa e pronto: ela abre e já entra. Inativo perde o acesso.</p>`;
   if (!ESPACO || !nuvem.eu) return '';
   if (pelaChaveGeral()) return `<div class="card mb"><b>Você entrou pelo link geral da equipe</b><p class="small muted" style="margin:6px 0 0">Agora cada pessoa pode ter o próprio link, e você corta o de quem sair. Comece pelo seu: toque em Link de entrada na sua linha e entre por ele. Depois, gere o link de cada pessoa e desligue o geral.</p></div>`;
   return `<p class="small muted mb">Cada pessoa entra com o próprio link, e o que faz fica no nome de quem fez.${cuidoDosLinks() ? ' Se alguém sair da equipe, corte o link: a Sindi fecha na hora.' : ''}</p>`
-    + (cuidoDosLinks() && nuvem.eu.geral ? `<div class="card mb row"><div style="flex:1"><b>O link geral ainda abre a Sindi</b><div class="small muted">Quem entra por ele não tem nome. Quando todos tiverem o próprio link, desligue.</div></div><button class="btn" data-act="desligarGeral">Desligar o link geral</button></div>` : '');
+    + (cuidoDosLinks() && nuvem.eu.geral ? `<div class="card mb row"><div class="cresce"><b>O link geral ainda abre a Sindi</b><div class="small muted">Quem entra por ele não tem nome. Quando todos tiverem o próprio link, desligue.</div></div><button class="btn" data-act="desligarGeral">Desligar o link geral</button></div>` : '');
 }
 const entradaDe = u => { const p = linkDaPessoa(u.id); if (!p) return '<span class="small muted">Sem link</span>';
   return tag(p.cuida ? 'Link · cuida dos links' : 'Link próprio', 'verde') + `<div class="small muted">${p.usado_em ? 'Usou em ' + fmt(String(p.usado_em).slice(0, 10)) : 'Ainda não usou'}</div>`; };
@@ -341,7 +392,7 @@ acoes.linkAcesso = async id => {
   toast('Gerando o link…');
   const { data, error } = await nuvem.sb.functions.invoke('link-de-acesso', { body: { email: u.email } });
   if (error || !data?.chave) {
-    let m = 'Não consegui gerar o link agora. Tenta de novo daqui a pouco?';
+    let m = 'Não consegui gerar o link agora. Pode tentar de novo daqui a pouco?';
     try { const j = await error.context.json(); if (j?.erro) m = j.erro; } catch (e) { /* fica a mensagem padrão */ }
     toast(m); return;
   }

@@ -56,7 +56,7 @@ acoes.mandarAviso = arg => {
   };
   const ja = u => (av.mandadoPara || []).includes(u.id);
   const partes = t => encodeURIComponent(t.replace(/\n/g, '\r\n'));
-  abrirModal({ titulo: `Avisar sobre #${a.num}`, corpo: `${P.map(u => `<div class="fileira row"><div style="flex:1"><b>${esc(u.nome)}</b><div class="small muted">${[u.email, u.celular].filter(Boolean).map(esc).join(' · ') || 'Sem e-mail nem WhatsApp no cadastro da equipe'}</div></div>
+  abrirModal({ titulo: `Avisar sobre #${a.num}`, corpo: `${P.map(u => `<div class="fileira row"><div class="cresce"><b>${esc(u.nome)}</b><div class="small muted">${[u.email, u.celular].filter(Boolean).map(esc).join(' · ') || 'Sem e-mail nem WhatsApp no cadastro da equipe'}</div></div>
       ${zap(u) ? `<a class="btn sm" target="_blank" rel="noopener" data-zap="${esc(u.id)}" href="${zap(u)}?text=${encodeURIComponent(texto)}">${ja(u) ? `${ic('check', 14)} Avisado` : 'WhatsApp'}</a>` : ''}</div>`).join('')}
     ${av.canais.includes('whatsapp') && P.some(u => !zap(u)) ? '<p class="small muted">Para avisar pelo WhatsApp, ponha o número da pessoa em Conta, na equipe.</p>' : ''}
     <div class="card mt recado"><p>${esc(texto)}</p></div>`,
@@ -71,5 +71,5 @@ acoes.mandarAviso = arg => {
 function avisosDoDia() {
   const L = avisosParaMandar(hojeIso(), db.ui.userId); if (!L.length) return '';
   return `<section class="card mb"><h3>${L.length === 1 ? 'Um aviso para mandar hoje' : `${L.length} avisos para mandar hoje`}</h3>
-    ${L.map(({ a, c, i }) => `<div class="fileira row"><div style="flex:1"><b>#${a.num} ${esc(a.assunto)}</b><div class="small muted">Para ${esc(nomesJuntos(c.aviso.para))} · ${esc(nomeCondo(a.condoId))}</div></div><button class="btn sm pri" data-act="mandarAviso" data-arg="${a.id}|${i}">Avisar</button></div>`).join('')}</section>`;
+    ${L.map(({ a, c, i }) => `<div class="fileira row"><div class="cresce"><b>#${a.num} ${esc(a.assunto)}</b><div class="small muted">Para ${esc(nomesJuntos(c.aviso.para))} · ${esc(nomeCondo(a.condoId))}</div></div><button class="btn sm pri" data-act="mandarAviso" data-arg="${a.id}|${i}">Avisar</button></div>`).join('')}</section>`;
 }

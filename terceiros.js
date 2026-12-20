@@ -5,7 +5,7 @@
 // anota, fotografa e colhe as assinaturas do termo. Não finaliza nem vê o resto do espaço (banco/011).
 // db.terceiros: quem é, de qual prédio e a chave do link. Tirar daqui desliga o link na hora.
 const terceiro = id => db.terceiros.find(x => x.id === id);
-const linkPortaria = x => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}portaria.html#${x.chave}`;
+const linkPortaria = x => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}portaria.html#${chaveDe(x)}`;
 const daPortaria = ck => !!(ck.termo || ck.etapas);
 const checklistsDaPortaria = cid => db.checklists.filter(k => daPortaria(k) && (k.condoId === cid || (!k.condoId && ocorrencias(k).some(a => a.condoId === cid))));
 
@@ -24,13 +24,14 @@ rotas.terceiros = cid => {
 };
 acoes.terceirosDe = (_, el) => { location.hash = '#/terceiros/' + el.value; };
 const CAMPOS_TERCEIRO = [{ k: 'nome', rotulo: 'Quem usa', obrig: true, padrao: 'Portaria', dica: 'Ex.: Portaria' }, { k: 'telefone', rotulo: 'WhatsApp (opcional)', tipo: 'tel', nota: 'Com ele, eu abro a conversa com o recado já escrito.' }];
-acoes.novoTerceiro = cid => formulario({ titulo: 'Dar o link', campos: CAMPOS_TERCEIRO, aoSalvar: d => { const x = { id: uid('tc'), condoId: cid, ...d, chave: chaveNova(), criadoEm: hojeIso() }; db.terceiros.push(x); setTimeout(() => acoes.mandarLinkTerceiro(x.id), 60); } });
-acoes.trocarLinkTerceiro = id => confirmar(`Trocar o link de ${terceiro(id).nome}? O de agora para de abrir, e você manda o novo.`, () => { terceiro(id).chave = chaveNova(); setTimeout(() => acoes.mandarLinkTerceiro(id), 60); }, 'Trocar');
+acoes.novoTerceiro = cid => formulario({ titulo: 'Dar o link', campos: CAMPOS_TERCEIRO, aoSalvar: d => { const x = { id: uid('tc'), condoId: cid, ...d, criadoEm: hojeIso() }; darChave('terceiros', x); db.terceiros.push(x); setTimeout(() => acoes.mandarLinkTerceiro(x.id), 60); } });
+acoes.trocarLinkTerceiro = id => confirmar(`Trocar o link de ${terceiro(id).nome}? O de agora para de abrir, e você manda o novo.`, () => { darChave('terceiros', terceiro(id)); setTimeout(() => acoes.mandarLinkTerceiro(id), 60); }, 'Trocar');
 acoes.tirarTerceiro = id => confirmar(`Tirar o acesso de ${terceiro(id).nome}? O link para de abrir na hora. O que já foi marcado continua guardado.`, () => { db.terceiros = db.terceiros.filter(x => x.id !== id); }, 'Tirar');
 acoes.mandarLinkTerceiro = id => {
+  if (!chaveDe(terceiro(id))) return semChaveGuardada('terceiros', terceiro(id), () => acoes.mandarLinkTerceiro(id));
   const x = terceiro(id), texto = `Olá! Este é o acesso da ${x.nome.toLowerCase()} do ${nomeCondo(x.condoId)}:\n${linkPortaria(x)}\n\nNele vocês fazem o check-in e o checkout do espaço e colhem a assinatura do termo da chave. É só abrir, sem senha. Por favor, não repasse.`;
   const n = String(x.telefone || '').replace(/\D/g, ''), zap = n.length >= 10 ? `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${n.length <= 11 ? '55' + n : n}?text=${encodeURIComponent(texto)}">Abrir no WhatsApp</a>` : '';
-  abrirModal({ titulo: 'Mandar o link', corpo: `<p>Quem abrir este link vê só as conferências de festa deste prédio. Vale guardar no tablet da portaria.</p><div class="card recado"><p style="margin:0">${esc(texto)}</p></div>${soNaDemo()}`,
+  abrirModal({ titulo: 'Mandar o link', corpo: `<p>Quem abrir este link vê só as conferências de festa deste prédio. Vale guardar no tablet da portaria.</p><div class="card recado"><p class="sem-margem">${esc(texto)}</p></div>${soNaDemo()}`,
     rodape: `${zap}<button class="btn" id="copiarLinkT">${ic('copiar', 15)} Copiar o recado</button><button class="btn pri" data-fechar>Pronto</button>`,
     aoAbrir: () => { $('#copiarLinkT').onclick = () => copiar(texto, 'Recado copiado. Agora é só colar.'); } });
 };

@@ -24,28 +24,28 @@ rotas.agenda = () => {
     const d = dataDe(s), classes = [mesDe(s) !== mes && 'fora', s === hojeIso() && 'hoje', [0, 6].includes(d.getDay()) && 'folga'].filter(Boolean).join(' ');
     dias.push(`<div class="d ${classes}" data-act="novoCompromisso" data-arg="${s}"><button class="num" data-sem="${DIAS_SEMANA[d.getDay()]}" data-act="novoCompromisso" data-arg="${s}" aria-label="Marcar em ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}">${d.getDate()}</button>${(porDia[s] || []).map(evento).join('')}</div>`);
   }
-  return `<div class="row"><div><h1>Agenda do síndico</h1><p class="sub">Os compromissos de ${db.ui.condo ? 'um prédio só' : 'todos os prédios'}. Toque num dia para marcar.</p></div><span class="spacer"></span><button class="btn" data-go="#/dia">Meu dia</button><button class="btn pri" data-act="novoCompromisso">+ Compromisso</button></div>
+  return `<div class="row"><div><h1>Agenda do síndico</h1><p class="sub">Os compromissos de ${db.ui.condo ? 'um prédio só' : 'todos os prédios'}. Toque num dia ou em + Compromisso para marcar.</p></div><span class="spacer"></span><button class="btn" data-go="#/dia">Meu dia</button><button class="btn pri" data-act="novoCompromisso">+ Compromisso</button></div>
   <div class="row mb"><button class="btn sm" data-act="mesAgenda" data-arg="-1" aria-label="Mês anterior">${ic('voltar', 16)}</button><b class="mes-agenda" role="status">${nomeMes(mes)}</b><button class="btn sm" data-act="mesAgenda" data-arg="1" aria-label="Próximo mês">${ic('avancar', 16)}</button><button class="btn sm" data-act="mesAgenda" data-arg="0">Hoje</button></div>
-  <div class="row mb legenda" role="group" aria-label="Marcar por tipo">${Object.entries(COMPROMISSOS).map(([t, cor]) => `<button class="btn sm" data-act="novoCompromisso" data-arg="|${t}"><i class="cor-${cor}"></i>${t}</button>`).join('')}</div>
-  <div class="cal agenda">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(x => `<div class="h">${x}</div>`).join('')}${dias.join('')}</div>`;
+  <div class="cal agenda">${['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(x => `<div class="h">${x}</div>`).join('')}${dias.join('')}</div>
+  <div class="row mt legenda" role="group" aria-label="Marcar por tipo">${Object.entries(COMPROMISSOS).map(([t, cor]) => `<button class="btn sm" data-act="novoCompromisso" data-arg="|${t}"><i class="cor-${cor}"></i>${t}</button>`).join('')}</div>`;
 };
 acoes.mesAgenda = n => { mesAgenda = n === '0' ? '' : mesDe(somaMeses((mesAgenda || mesDe(hojeIso())) + '-01', Number(n))); render(); };
 
 // confere e guarda; falso deixa o formulário aberto
 function guardarCompromisso(d, e) {
   const mudou = e && e.condoId && ['data', 'hora', 'fim', 'local'].some(k => (d[k] || '') !== (e[k] || ''));
-  const aviso = d.tipo === 'Outro' && !d.titulo ? 'Dá um nome para eu saber o que é.' : d.fim && !d.hora ? 'Falta a hora em que começa.' : d.fim && d.fim <= d.hora ? 'O fim ficou antes do começo.' : '';
+  const aviso = d.tipo === 'Outro' && !d.titulo ? 'Dê um nome para eu saber o que é.' : d.fim && !d.hora ? 'Falta a hora em que começa.' : d.fim && d.fim <= d.hora ? 'O fim ficou antes do começo.' : '';
   if (aviso) { toast(aviso); return false; }
   d.titulo = d.titulo || d.tipo; mesAgenda = mesDe(d.data);
   if (e) { Object.assign(e, d); if (mudou && e.data >= hojeIso()) setTimeout(() => avisarGerencia(e, 'remarcado'), 60); } // remarcou: a gerência precisa saber
-  else { const id = uid('g'); db.eventos.push({ id, ...d }); if (d.condoId) setTimeout(() => acoes.mandarGerencia(id), 60); } // marcou, já pode mandar
+  else { const id = uid('g'); db.eventos.push({ id, ...d }); if (d.condoId && PEDE_PAUTA.includes(d.tipo)) setTimeout(() => acoes.mandarGerencia(id), 60); } // 60: conselho, assembleia e café abrem o e-mail sozinhos; o resto manda pelo botão
   toast(`Anotei: ${d.titulo}, ${fmt(d.data)}${d.hora ? ' às ' + d.hora : ''}.`);
 }
 acoes.novoCompromisso = arg => { const [data, tipo] = (arg || '').split('|'); formulario({ titulo: 'Novo compromisso', campos: CAMPOS_COMPROMISSO, largo: true, valores: { data: data || hojeIso(), tipo, condoId: db.ui.condo }, aoSalvar: d => guardarCompromisso(d) }); };
 acoes.editarCompromisso = id => { const e = compromisso(id); formulario({ titulo: 'Editar compromisso', historico: 'eventos|' + id, campos: CAMPOS_COMPROMISSO, largo: true, valores: { ...e, titulo: e.titulo === e.tipo ? '' : e.titulo }, aoSalvar: d => guardarCompromisso(d, compromisso(id)) }); };
 acoes.verCompromisso = id => {
   const e = compromisso(id), info = (t, v) => v ? `<div><b>${t}</b>${esc(v)}</div>` : '';
-  abrirModal({ titulo: e.titulo, corpo: `<div class="info duas">${info('O que é', e.tipo)}${info('Condomínio', e.condoId && nomeCondo(e.condoId))}${info('Dia', dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}${info('Horário', horarioDe(e))}${info('Onde', e.local)}</div>${e.obs ? `<h3 class="mt">${nomeDaObs(e.tipo)}</h3><p style="white-space:pre-wrap">${esc(e.obs)}</p>` : ''}${e.condoId ? `<button class="btn mt" data-act="mandarGerencia" data-arg="${id}">Mandar para a gerência</button>` : ''}`,
+  abrirModal({ titulo: e.titulo, corpo: `<div class="info duas">${info('O que é', e.tipo)}${info('Condomínio', e.condoId && nomeCondo(e.condoId))}${info('Dia', dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}${info('Horário', horarioDe(e))}${info('Onde', e.local)}</div>${e.obs ? `<h3 class="mt">${nomeDaObs(e.tipo)}</h3><p class="quebra-linhas">${esc(e.obs)}</p>` : ''}${e.condoId ? `<button class="btn mt" data-act="mandarGerencia" data-arg="${id}">Mandar para a gerência</button>` : ''}`,
     rodape: `<button class="btn danger esquerda" data-act="excluirCompromisso" data-arg="${id}">Excluir</button><button class="btn" data-fechar>Fechar</button><button class="btn pri" data-act="editarCompromisso" data-arg="${id}">Editar</button>` });
 };
 acoes.excluirCompromisso = id => { const e = compromisso(id); db.eventos = db.eventos.filter(x => x.id !== id); salvar(); fecharModal(); render(); toast(`${e.titulo} saiu da agenda.`, { desfazer: () => { db.eventos.push(e); } });
@@ -110,7 +110,7 @@ function cartaoPreparo(e, comDia) {
     : `<h4>Pauta</h4><p class="pauta-texto">${esc(e.obs)}</p><button class="link" data-act="montarPauta" data-arg="${e.id}">Mexer na pauta</button>`;
   const leitura = !c ? '' : docs.length ? `<h4>Documentos do prédio</h4><ul class="docs-preparo">${docs.map(d => `<li>${esc(d.titulo)}${d.tipo !== d.titulo ? ` <span class="small muted">· ${esc(d.tipo)}</span>` : ''}${d.assistente && d.texto ? ' ' + tag('Eu já li', 'verde') : ''}${d.arquivoId ? ` <button class="link" data-act="abrirDoc" data-arg="${d.id}">Abrir</button>` : ''}</li>`).join('')}</ul>`
     : PEDE_PAUTA.includes(e.tipo) ? `<p class="small muted">Ainda não tenho a convenção, o regimento nem atas deste prédio. Se você guardar em <a href="#/documentos">Documentos</a> com “Usar com a Sindi”, eu uso para montar a pauta.</p>` : '';
-  return `<section class="card mb preparo cor-${COMPROMISSOS[e.tipo] || 'nuvem'}"><div class="row"><div style="flex:1;min-width:0"><div class="etiqueta">${comDia ? fmt(e.data) + ' · ' : ''}${esc(horarioDe(e))} · ${esc(e.tipo)}</div><h3 style="margin:2px 0">${esc(e.titulo)}</h3><div class="small muted">${[c && c.nome, e.local].filter(Boolean).map(esc).join(' · ') || 'Sem prédio marcado'}</div></div><button class="btn sm" data-act="verCompromisso" data-arg="${e.id}">Abrir</button></div>
+  return `<section class="card mb preparo cor-${COMPROMISSOS[e.tipo] || 'nuvem'}"><div class="row"><div class="cresce encolhe"><div class="etiqueta">${comDia ? fmt(e.data) + ' · ' : ''}${esc(horarioDe(e))} · ${esc(e.tipo)}</div><h3 style="margin:2px 0">${esc(e.titulo)}</h3><div class="small muted">${[c && c.nome, e.local].filter(Boolean).map(esc).join(' · ') || 'Sem prédio marcado'}</div></div><button class="btn sm" data-act="verCompromisso" data-arg="${e.id}">Abrir</button></div>
     ${pauta}${e.tipo === 'Vistoria' && c ? `<div class="row mt"><button class="btn sm pri" data-act="chegar" data-arg="${c.id}">Começar a visita</button></div>` : ''}
     ${pendente ? `<h4>Para chegar preparado</h4><ul class="preparo-lista">${pendente}</ul>` : c ? '<p class="small muted">Nada pendente neste prédio. Fica tranquilo.</p>' : ''}${leitura}</section>`;
 }
@@ -126,7 +126,7 @@ rotas.dia = (q = 'hoje') => {
 // a pauta: abre com o que eu sugeri, a pessoa tira ou muda o que quiser
 acoes.montarPauta = id => {
   const e = compromisso(id); if (!e) return toast('Esse compromisso não está mais na agenda.');
-  abrirModal({ titulo: `Pauta: ${e.titulo}`, corpo: `${semPauta(e) ? '<p class="small muted" style="margin-top:0">Eu juntei o que está pendente no prédio. Tire ou mude o que quiser.</p>' : ''}<label class="f"><span>Pauta</span><textarea id="ptTexto" rows="10">${esc(e.obs || pautaSugerida(e))}</textarea></label>${e.obs ? `<button type="button" class="link" id="ptSugerir">Trocar pelo que eu sugiro</button>` : ''}`,
+  abrirModal({ titulo: `Pauta: ${e.titulo}`, corpo: `${semPauta(e) ? '<p class="small muted sem-margem-topo">Eu juntei o que está pendente no prédio. Tire ou mude o que quiser.</p>' : ''}<label class="f"><span>Pauta</span><textarea id="ptTexto" rows="10">${esc(e.obs || pautaSugerida(e))}</textarea></label>${e.obs ? `<button type="button" class="link" id="ptSugerir">Trocar pelo que eu sugiro</button>` : ''}`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Guardar a pauta</button>',
     aoAbrir: () => { if ($('#ptSugerir')) $('#ptSugerir').onclick = () => { $('#ptTexto').value = pautaSugerida(e); };
       $('#btnSalvar').onclick = () => { e.obs = $('#ptTexto').value.trim(); salvar(); fecharModal(); render(); toast(e.obs ? 'Pauta guardada.' : 'Tirei a pauta.'); }; } });

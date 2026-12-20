@@ -24,7 +24,7 @@ const COMPARTILHADO = COM_LOGIN || !!ESPACO; // os dados ficam no banco, não no
 if (ESPACO) CHAVE = CHAVE_ESPACO + '-pessoa'; // a demonstração que a pessoa tinha neste navegador fica intacta
 const PESSOAIS = new Set(['ui', 'conversaSindi', 'historicoSindi']);
 // em lista, cada item é um registro; o id dele vem daqui (o padrão é o campo "id")
-const ID_NA_LISTA = { lixeira: x => x.item && x.item.id, triagem: x => x.assunto };
+const ID_NA_LISTA = { lixeira: x => x.item && x.item.id, triagem: x => x.id || x.assunto }; // a triagem de antes não tinha id: o assunto continua valendo para ela
 const nuvem = {
   tipo: '', sb: null, email: '', pessoa: null, gravar: null,
   pronto: false, pendente: false, timer: 0, fila: Promise.resolve(),
@@ -259,8 +259,9 @@ function receber(evento, linha) {
 function chegou(evento, linha) {
   if (nuvem.espera) { nuvem.espera.push([evento, linha]); return; }
   if (!receber(evento, linha)) return;
-  guardarLocal(); sincronizar(); // manda o que ficou pendente aqui, se houver
-  redesenharQuandoPuder();
+  // muitas linhas de uma vez: guarda, sincroniza e redesenha uma vez só, no fim
+  if (chegou.lote) return; chegou.lote = true;
+  setTimeout(() => { chegou.lote = false; guardarLocal(); sincronizar(); redesenharQuandoPuder(); }); // sincronizar manda o que ficou pendente aqui
 }
 // não redesenha a tela no meio de um formulário: espera a pessoa terminar
 function redesenharQuandoPuder() {
@@ -305,7 +306,7 @@ function primeiraCarga() {
   const fila = nuvem.espera || []; nuvem.espera = null;
   for (const [ev, l] of fila) receber(ev, l);
   reaplicarPendentes(); // o que ficou sem subir da última vez volta para a tela e sobe agora
-  completarDados(); vincularUsuario();
+  completarDados(); resumirChavesAntigas(); vincularUsuario();
   abrirSistema();
   sincronizar();
 }
@@ -320,9 +321,14 @@ function conectarNuvem() {
   if (HOSPEDADO && window.claude && window.claude.use) return conectarClaude();
   if (ESPACO) return conectarEspaco();
   if (!COM_LOGIN) return;
-  if (!window.supabase) return avisoFechado('Não consegui abrir a entrada da Sindi. Confira a internet e recarregue a página.');
-  conectarSupabase().catch(() => { abrindo(false); avisoFechado('Não consegui falar com o banco da equipe. Recarregue a página para tentar de novo.'); });
+  carregarSupabase().then(() => conectarSupabase().catch(() => { abrindo(false); avisoFechado('Não consegui falar com o banco da equipe. Recarregue a página para tentar de novo.'); }),
+    () => avisoFechado('Não consegui abrir a entrada da Sindi. Confira a internet e recarregue a página.'));
 }
+// a biblioteca do Supabase só serve para a entrada com login: o espaço por link e a demonstração não a baixam
+const LIB_SUPABASE = { src: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js', integrity: 'sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u' };
+const carregarSupabase = () => window.supabase ? Promise.resolve() : new Promise((ok, falha) => {
+  const s = document.createElement('script'); Object.assign(s, { src: LIB_SUPABASE.src, integrity: LIB_SUPABASE.integrity, crossOrigin: 'anonymous', onload: ok, onerror: falha }); document.head.append(s);
+});
 
 // ---------- espaço por link, sem login ----------
 async function pedir(funcao, dados, fechando) {
@@ -446,7 +452,7 @@ acoes.linkPessoa = id => {
   const u = db.usuarios.find(x => x.id === id); if (!u) return;
   const tem = linkDaPessoa(id), cuida = tem ? tem.cuida : /síndic|gerente/i.test(u.papel || '');
   abrirModal({ titulo: `Link de entrada de ${u.nome}`,
-    corpo: `<p style="margin-top:0">${tem ? 'Gerar um novo link faz o de agora parar de abrir na hora.' : `Com o próprio link, ${esc(u.nome.split(' ')[0])} entra direto, sem senha, e o que fizer fica registrado no nome certo.`}</p>
+    corpo: `<p class="sem-margem-topo">${tem ? 'Gerar um novo link faz o de agora parar de abrir na hora.' : `Com o próprio link, ${esc(u.nome.split(' ')[0])} entra direto, sem senha, e o que fizer fica registrado no nome certo.`}</p>
       <label class="chk"><input type="checkbox" id="linkCuida" ${cuida ? 'checked' : ''}> Pode dar e cortar os links da equipe</label>`,
     rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnGerarLink">${tem ? 'Gerar novo link' : 'Gerar o link'}</button>`,
     aoAbrir: () => { $('#btnGerarLink').onclick = async () => {
@@ -460,7 +466,7 @@ function mostrarLinkPessoa(u, chave) {
   const texto = `Olá, ${u.nome.split(' ')[0]}! Este é o seu link para entrar na Sindi:\n${link}\n\nÉ só abrir, sem senha. Ele é só seu: por favor, não repasse.`;
   const zap = linkZap(u.celular || ''), mail = u.email ? `mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('Seu link da Sindi')}&body=${encodeURIComponent(texto)}` : '';
   abrirModal({ titulo: meu ? 'O seu link' : `O link de ${u.nome}`,
-    corpo: `<p style="margin-top:0">${meu ? 'Guarde como uma chave. Toque em Entrar com o meu link para passar a usar o seu neste aparelho.' : 'Mande pelo WhatsApp ou por e-mail. O link aparece só agora: se ele se perder, gere outro.'}</p><div class="card recado"><p style="margin:0">${esc(texto)}</p></div>`,
+    corpo: `<p class="sem-margem-topo">${meu ? 'Guarde como uma chave. Toque em Entrar com o meu link para passar a usar o seu neste aparelho.' : 'Mande pelo WhatsApp ou por e-mail. O link aparece só agora: se ele se perder, gere outro.'}</p><div class="card recado"><p class="sem-margem">${esc(texto)}</p></div>`,
     rodape: `${zap ? `<a class="btn" target="_blank" rel="noopener" href="${zap}?text=${encodeURIComponent(texto)}">WhatsApp</a>` : ''}${mail ? `<a class="btn" href="${mail}">E-mail</a>` : ''}<button class="btn" id="copiarLinkP">${ic('copiar', 15)} Copiar</button>${meu ? '<button class="btn pri" id="entrarMeuLink">Entrar com o meu link</button>' : '<button class="btn pri" data-fechar>Pronto</button>'}`,
     aoAbrir: () => {
       $('#copiarLinkP').onclick = () => copiar(texto, 'Recado copiado. Agora é só colar.');
@@ -485,7 +491,7 @@ acoes.desligarGeral = () => confirmar('Desligar o link geral da equipe? Quem ain
 function perguntarQuemE() {
   const marca = CHAVE_ESPACO + '-quem', ativos = db.usuarios.filter(u => u.status === 'Ativo');
   if (!pelaChaveGeral() || guardado.ler(marca) === ESPACO.slice(-8) || ativos.length < 2) return false;
-  abrirModal({ titulo: 'Quem é você?', corpo: `<p style="margin-top:0">Assim o que você fizer fica no seu nome.</p>
+  abrirModal({ titulo: 'Quem é você?', corpo: `<p class="sem-margem-topo">Assim o que você fizer fica no seu nome.</p>
     <div class="menu-lista">${ativos.map(u => `<a href="#" data-quem="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel || '')}</span></span></a>`).join('')}</div>
     <p class="small muted">Não está na lista? Escolha quem cuida da equipe e peça o seu cadastro e o seu link.</p>`,
     aoAbrir: () => $$('#modal [data-quem]').forEach(a => { a.onclick = e => { e.preventDefault();
@@ -554,12 +560,12 @@ function telaEntrada(aviso = '') {
   $('#frmEntrada').addEventListener('submit', async e => {
     e.preventDefault();
     const email = inp.value.trim().toLowerCase(), msg = $('#msgEntrada'), btn = $('#btnEntrada');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Esse e-mail parece incompleto. Confere?'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = 'Esse e-mail parece incompleto. Pode conferir?'; return; }
     btn.disabled = true; msg.textContent = 'Mandando…';
     const r = await nuvem.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
     btn.disabled = false;
     msg.textContent = r.error
-      ? (/rate|seconds|limit/i.test(r.error.message) ? 'Muitos pedidos seguidos. Espere um minuto e tente de novo.' : 'Não consegui mandar o link agora. Tenta de novo daqui a pouco?')
+      ? (/rate|seconds|limit/i.test(r.error.message) ? 'Muitos pedidos seguidos. Espere um minuto e tente de novo.' : 'Não consegui mandar o link agora. Pode tentar de novo daqui a pouco?')
       : `Pronto. Mandei o link para ${email}. Abra o e-mail neste aparelho e toque em entrar.`;
   });
 }

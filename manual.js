@@ -12,7 +12,8 @@ const PARTES_MANUAL = [
   ['multas', 'Advertências e multas', 'papel'], ['reclamacoes', 'Dúvidas e reclamações', 'interfone'],
 ];
 const COM_HORARIO = ['obras', 'mudancas'];
-// a IA lê em três partes ao mesmo tempo, para cada uma responder rápido
+// a IA escreve em três partes, para cada uma responder rápido. Vão num pedido só: a função lê os documentos uma vez
+// e guarda no cache, e as outras duas partes aproveitam (banco/funcoes/sindi-ia)
 const GRUPOS_MANUAL = [PARTES_MANUAL.slice(0, 6), PARTES_MANUAL.slice(6, 12), PARTES_MANUAL.slice(12)].map(g => g.map(p => p[0]));
 
 // os desenhos: formas chapadas nas cores da Sindi, até três por ícone
@@ -83,18 +84,20 @@ async function lerDocsParaManual(c) {
 }
 acoes.manualLer = async cid => {
   const c = condo(cid); if (!c) return;
-  if (!ia.ligada) return toast('Para ler os documentos, a IA precisa estar ligada.');
+  if (!ia.ligada) return toast('Para eu ler os documentos, a IA precisa estar ligada.');
   const { docs, arquivos: A } = await lerDocsParaManual(c);
   if (!docs.length && !A.length) return toast('Guarde a convenção ou o regimento em Documentos e eu leio.');
   const m = manualDe(c), cad = doCadastro(c), sobre = [`Prédio: ${c.nome}.`, cad.areas.length && `Áreas comuns: ${cad.areas.join(', ')}.`, c.garagem && `Tem garagem: ${c.garagem}.`].filter(Boolean).join(' ');
   const jaRevisado = PARTES_MANUAL.some(([k]) => m.partes[k].revisada);
   const ir = async () => {
     m.lendo = true; render();
-    const R = await Promise.allSettled(GRUPOS_MANUAL.map(secoes => pedirIA('manual', { secoes, docs, arquivos: A, sobre }, 135000)));
+    // a resposta diz quantas partes deram certo (feitos) e, se alguma faltou, por quê (faltou)
+    let r = null, erro = null;
+    try { r = await pedirIA('manual', { grupos: GRUPOS_MANUAL, docs, arquivos: A, sobre }, 150000); } catch (e) { erro = e; }
     delete m.lendo;
     let feitas = 0;
-    for (const r of R) if (r.status === 'fulfilled') { ia.usadas++; for (const s of r.value.secoes || []) if (m.partes[s.k]) { Object.assign(m.partes[s.k], { itens: s.itens, horarios: s.horarios, nota: s.nota, destaque: s.destaque, cuidado: s.cuidado, base: s.base, revisada: false }); feitas++; } }
-    const falhou = R.find(r => r.status === 'rejected');
+    if (r) { ia.usadas += Number(r.feitos) || 1; for (const s of r.secoes || []) if (m.partes[s.k]) { Object.assign(m.partes[s.k], { itens: s.itens, horarios: s.horarios, nota: s.nota, destaque: s.destaque, cuidado: s.cuidado, base: s.base, revisada: false }); feitas++; } }
+    const falhou = erro ? { reason: erro } : r?.faltou ? { reason: { motivo: r.faltou } } : null;
     if (feitas) { m.lidoEm = hojeIso(); m.lidoDe = [...docs.map(d => d.titulo), ...A.map(id => docsDoManual(cid).find(d => d.arquivoId === id)?.titulo).filter(Boolean)]; }
     salvar(); render();
     toast(feitas && !falhou ? 'Pronto. Li os documentos e escrevi cada parte. Confira antes de imprimir.' : feitas ? 'Escrevi parte do manual. ' + motivoIA(falhou.reason) : motivoIA(falhou?.reason));
@@ -120,13 +123,13 @@ rotas.manual = id => {
   const m = manualDe(c), cad = doCadastro(c), D = docsDoManual(id), entram = PARTES_MANUAL.filter(([k]) => noManual(k, m.partes[k], cad)).length;
   const campo = (k, nome, rotulo, valor, dica, area) => `<label class="f"><span>${rotulo}</span>${area ? `<textarea data-chg="manualCampo" data-arg="${k}|${nome}" rows="${Math.max(3, String(valor).split('\n').length + 1)}" placeholder="${esc(dica)}">${esc(valor)}</textarea>` : `<input data-chg="manualCampo" data-arg="${k}|${nome}" value="${esc(valor)}" placeholder="${esc(dica)}">`}</label>`;
   return `<div class="row mb no-print"><button class="btn sm" data-go="#/condominio/${id}">← ${esc(c.nome)}</button></div>
-  <div class="row"><h1 style="margin:0;flex:1">Manual do morador</h1><button class="btn pri" data-go="#/manual-pdf/${id}" ${entram ? '' : 'disabled'}>Ver e imprimir</button></div>
+  <div class="row"><h1 class="sem-margem cresce">Manual do morador</h1><button class="btn pri" data-go="#/manual-pdf/${id}" ${entram ? '' : 'disabled'}>Ver e imprimir</button></div>
   <p class="sub">As regras de convivência do ${esc(c.nome)}, num PDF para entregar a cada morador. Confira cada parte: é texto de regra, e quem assina é você.</p>
-  <section class="card mb">${m.lendo ? `<p style="margin:0">${ic('relogio', 20)} Lendo ${D.length > 1 ? 'os documentos' : 'o documento'}… leva um minuto.</p>`
+  <section class="card mb">${m.lendo ? `<p class="sem-margem">${ic('relogio', 20)} Lendo ${D.length > 1 ? 'os documentos' : 'o documento'}… leva um minuto.</p>`
     : D.length ? `<div class="row"><div style="flex:1;min-width:220px"><b>${m.lidoEm ? `Li em ${fmt(m.lidoEm)}` : 'Eu leio e escrevo cada parte'}</b><div class="small muted">${esc(juntar(D.map(d => semAcento(d.titulo).toLowerCase() === semAcento(d.tipo).toLowerCase() ? d.tipo.toLowerCase() : `${d.tipo.toLowerCase()} (${d.titulo})`)))}${D.some(d => d.texto || /\.pdf$/i.test(d.arquivo || '')) ? '' : '. Para eu ler, o documento precisa ter o texto ou o PDF.'}</div></div>
       <button class="btn ia" data-act="manualLer" data-arg="${id}" ${ESPACO ? '' : 'disabled title="Só no espaço por link, com a IA ligada"'}>${m.lidoEm ? 'Ler de novo' : 'Ler com a Sindi'}</button></div>`
-    : `<p style="margin:0">Guarde a convenção e o regimento em <a href="#/documentos">Documentos</a> e eu escrevo as regras. Enquanto isso, o que vem da ficha do prédio já está aqui, e você pode escrever o resto.</p>`}</section>
-  <section class="card mb"><h3 style="margin-top:0">Capa e abertura</h3>${campo('', 'lema', 'Frase da capa', m.lema, 'Uma frase curta')}${campo('', 'abertura', 'Abertura', m.abertura, '', true)}</section>
+    : `<p class="sem-margem">Guarde a convenção e o regimento em <a href="#/documentos">Documentos</a> e eu escrevo as regras. Enquanto isso, o que vem da ficha do prédio já está aqui, e você pode escrever o resto.</p>`}</section>
+  <section class="card mb"><h3 class="sem-margem-topo">Capa e abertura</h3>${campo('', 'lema', 'Frase da capa', m.lema, 'Uma frase curta')}${campo('', 'abertura', 'Abertura', m.abertura, '', true)}</section>
   <p class="small muted">${conta(entram, 'parte entra', 'partes entram')} no manual. Parte vazia fica de fora sozinha.</p>
   <div class="m-partes">${PARTES_MANUAL.map(([k, titulo, icone], i) => { const p = m.partes[k], cadTxt = doCadastroTexto(k, cad); return `<details class="card m-parte ${noManual(k, p, cad) ? '' : 'apagada'}" data-parte="${k}"><summary>${iconeManual(icone, 'm-ico-sm')}<b>${String(i + 1).padStart(2, '0')} · ${esc(p.titulo || titulo)}</b><span class="small muted">${resumoParte(k, p, cad)}</span></summary>
     <div class="m-edita">${cadTxt ? `<p class="small m-cad">${ic('predinho', 16)} Da ficha do prédio: ${esc(cadTxt)}</p>` : ''}

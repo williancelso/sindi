@@ -43,17 +43,17 @@ async function encolherFoto(arq, soFoto) {
 const aceitos = soFoto => soFoto ? TIPOS_ARQUIVO.slice(1) : TIPOS_ARQUIVO;
 // diz o que impede de guardar um arquivo; vazio quando está tudo certo
 const problemaNoArquivo = (arq, soFoto) => COM_LOGIN ? 'Com login, ainda não guardo arquivos.' : !aceitos(soFoto).includes(arq.type) ? (soFoto ? 'Aqui aceito só foto (JPG, PNG).' : 'Aceito PDF ou foto (JPG, PNG). Consegue salvar assim?')
-  : arq.type === 'application/pdf' && arq.size > LIMITE_ARQUIVO ? 'Esse arquivo passa de 10 MB. Tenta um menor?' : '';
+  : arq.type === 'application/pdf' && arq.size > LIMITE_ARQUIVO ? 'Esse arquivo passa de 10 MB. Quer tentar um menor?' : '';
 // guarda o arquivo e devolve a referência. Quando não dá, avisa a pessoa e não devolve nada
 async function guardarUm(arq, soFoto) {
   const problema = problemaNoArquivo(arq, soFoto); if (problema) { toast(problema); return; }
   toast('Guardando o arquivo…');
   try {
     const blob = await encolherFoto(arq, soFoto);
-    if (blob.size > LIMITE_ARQUIVO) { toast('Esse arquivo passa de 10 MB. Tenta um menor?'); return; }
+    if (blob.size > LIMITE_ARQUIVO) { toast('Esse arquivo passa de 10 MB. Quer tentar um menor?'); return; }
     const id = uid('arq'); await arquivos().guardar(id, blob);
     return { arquivoId: id, arquivo: arq.name, arquivoEm: hojeIso() };
-  } catch (e) { toast(/cheio/.test(e?.message || '') ? 'O espaço para arquivos encheu. Tire algum que não usa mais.' : 'Não consegui guardar o arquivo. Tenta de novo?'); }
+  } catch (e) { toast(/cheio/.test(e?.message || '') ? 'O espaço para arquivos encheu. Tire algum que não usa mais.' : 'Não consegui guardar o arquivo. Quer tentar de novo?'); }
 }
 async function guardarArquivo(arq, aoGuardar, soFoto) { const ref = await guardarUm(arq, soFoto); if (ref) { aoGuardar(ref); salvar(); render(); } }
 // abre a escolha do arquivo
@@ -80,12 +80,12 @@ async function abrirArquivo(d) {
   const aba = window.open('', '_blank');
   try {
     const blob = await arquivos().ler(d.arquivoId);
-    if (!blob) { aba?.close(); return toast('Não achei o arquivo. Anexa de novo?'); }
+    if (!blob) { aba?.close(); return toast('Não achei o arquivo. Pode anexar de novo?'); }
     const url = URL.createObjectURL(blob);
     if (aba) aba.location.replace(url);
     else { const a = document.createElement('a'); a.href = url; a.download = d.arquivo; a.click(); }
     setTimeout(() => URL.revokeObjectURL(url), 600000);
-  } catch (e) { aba?.close(); toast('Não consegui abrir o arquivo agora. Tenta de novo?'); }
+  } catch (e) { aba?.close(); toast('Não consegui abrir o arquivo agora. Quer tentar de novo?'); }
 }
 
 // ---------- fotos dentro de um registro (atividade, checklist, visita e notificação): campos foto_<arquivo>, cada um com o item a que pertence ----------
@@ -102,7 +102,13 @@ function fotografar(id, item, aoFim) {
 acoes.ckFoto = arg => { const [a, k] = doArg(arg); fotografar(a.id, k); };
 const fotosHtml = (a, item) => { const F = fotosDe(a, item); return F.length ? `<div class="ck-fotos">${F.map(f => `<button type="button" data-act="verFoto" data-arg="${a.id}|${f.k}" aria-label="Ver a foto${f.em ? ' das ' + horaDe(f.em) : ''}"><img data-foto="${esc(f.arquivoId)}" alt="">${f.em ? `<span class="foto-hora">${horaDe(f.em)}</span>` : ''}</button>`).join('')}</div>` : ''; };
 const fotosLidas = {}; // arquivoId -> endereço da imagem, para não buscar de novo a cada desenho da tela
-const lerFoto = id => fotosLidas[id] = fotosLidas[id] || arquivos().ler(id).then(b => b ? URL.createObjectURL(b) : '').catch(() => { delete fotosLidas[id]; return ''; });
+const lerFoto = id => { if (!fotosLidas[id]) { fotosLidas[id] = arquivos().ler(id).then(b => b ? URL.createObjectURL(b) : '').catch(() => { delete fotosLidas[id]; return ''; }); soltarFotosVelhas(); } return fotosLidas[id]; };
+// guarda no máximo 150 fotos abertas: as mais antigas que não estão na tela saem da memória
+function soltarFotosVelhas() {
+  const ids = Object.keys(fotosLidas); if (ids.length <= 150) return;
+  const naTela = new Set($$('img[data-foto]').map(i => i.dataset.foto));
+  for (const id of ids.slice(0, ids.length - 150)) if (!naTela.has(id)) { const p = fotosLidas[id]; delete fotosLidas[id]; p.then(u => u && URL.revokeObjectURL(u)); }
+}
 const carregarFotos = (raiz = document) => $$('img[data-foto]', raiz).forEach(async img => { const url = await lerFoto(img.dataset.foto); if (url) img.src = url; else img.parentElement.classList.add('sem-foto'); });
 acoes.verFoto = arg => {
   const [a, k] = doArg(arg), f = a?.[k]; if (!f) return;

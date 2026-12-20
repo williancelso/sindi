@@ -170,7 +170,7 @@ rotas.checklist = id => {
   const agora = ab.filter(a => a.prazo <= hojeIso()).sort((x, y) => x.prazo < y.prazo ? -1 : 1)[0];
   const itemDaSerie = i => `<li><span class="ck-nome">${esc(i.texto)}${i.itemId ? ' <span class="small muted">· inventário</span>' : ''}</span>${i.foto ? `<button class="link" data-act="comoE" data-arg="${id}|${i.id}">Ver como é</button>` : ''}<button class="link" data-act="ckFotoRef" data-arg="${id}|${i.id}">${i.foto ? 'Trocar a foto' : '+ Foto de como é'}</button></li>`;
   return `<div class="row"><button class="btn sm" data-go="#/checklists">← Checklists</button><span class="spacer"></span><button class="btn sm" data-act="editarChecklist" data-arg="${id}">Editar</button>${menuMais([`<button data-act="copiarChecklist" data-arg="${id}">Copiar para outro prédio</button>`, `<button data-act="excluirChecklist" data-arg="${id}">Excluir</button>`], 'sm')}</div>
-  <div class="row mt mb"><div><h1 style="margin:0">${esc(ck.nome)}</h1><p class="muted" style="margin:4px 0 0">${esc(ck.condoId ? nomeCondo(ck.condoId) : 'Todos os condomínios')}${ck.local ? ' · ' + esc(ck.local) : ''}</p></div><span class="spacer"></span><button class="btn pri" data-act="fazerChecklist" data-arg="${id}">Fazer agora</button></div>
+  <div class="row mt mb"><div><h1 class="sem-margem">${esc(ck.nome)}</h1><p class="muted" style="margin:4px 0 0">${esc(ck.condoId ? nomeCondo(ck.condoId) : 'Todos os condomínios')}${ck.local ? ' · ' + esc(ck.local) : ''}</p></div><span class="spacer"></span><button class="btn pri" data-act="fazerChecklist" data-arg="${id}">Fazer agora</button></div>
   ${agora ? `<div class="mb">${cartaoChecklist(agora, true)}</div>` : ''}
   <div class="grid tres-dois"><div class="card"><h3>Ocorrências</h3>
       <div class="row mb ck-filtro"><label>Status<select data-chg="fckStatus">${['Próximas', 'Pendentes', 'Agendadas', 'Concluídas', 'Todas'].map(s => `<option ${s === fck.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
@@ -299,11 +299,11 @@ function montarChecklist(ck) {
         const chip = (attrs, on, t) => `<label class="opc"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><span>${esc(t)}</span></label>`;
         $('#ckAreas').innerHTML = `<fieldset class="f opcoes"><legend>Áreas do prédio</legend><p class="small muted" style="margin:0 0 8px">Toque nas áreas que o prédio tem. Cada uma já vem com o que olhar de forma geral.</p>
           <div class="row">${nomes.map(n => chip(`data-area="${esc(n)}"`, tem(n), n)).join('')}</div>
-          <div class="row mt"><input id="ckNovaArea" placeholder="Outra área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir-area>Incluir área</button></div></fieldset>
+          <div class="row mt"><input id="ckNovaArea" aria-label="Nova área" placeholder="Outra área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir-area>Incluir área</button></div></fieldset>
           ${areas.map((a, ai) => `<fieldset class="f opcoes"><legend>${esc(a.nome)}</legend><div class="row">${a.itens.map((x, xi) => chip(`data-a="${ai}" data-i="${xi}"`, x.on, x.texto)).join('')}</div>
             ${a.nome === APOS_USO ? '<p class="small muted" style="margin:8px 0 0">Fica à parte na conferência, para marcar quando alguém usar.</p>' : `<div class="row mt ck-quando-area"><span class="small muted">Dias desta área</span>${[1, 2, 3, 4, 5, 6, 0].map(d => chip(`data-dia="${ai}" value="${d}"`, a.dias.includes(String(d)), DIAS_SEMANA[d])).join('')}
               <label class="small muted ck-ate">Pronta até <input type="time" data-hora="${ai}" value="${esc(a.hora)}"></label></div>`}
-            <div class="row mt"><input data-novo="${ai}" placeholder="Algo específico desta área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir="${ai}">Incluir</button></div></fieldset>`).join('')}`;
+            <div class="row mt"><input data-novo="${ai}" aria-label="Novo item desta área" placeholder="Algo específico desta área" style="flex:1;min-width:160px"><button type="button" class="btn sm" data-incluir="${ai}">Incluir</button></div></fieldset>`).join('')}`;
         if (foco) $(foco, bg)?.focus();
       };
       const incluir = ai => { const c = $(`[data-novo="${ai}"]`, bg), t = limpa(c.value); if (!t) return;
@@ -334,7 +334,7 @@ function montarChecklist(ck) {
           const m = /^(.+?)\s*:$/.exec(linha); if (m) { grupoAgora = m[1]; continue; }
           if (!escritos.some(e => semAcento(e.texto) === semAcento(linha) && e.grupo === grupoAgora)) escritos.push({ texto: linha, grupo: grupoAgora });
         }
-        if (!lista.length && !escritos.length) return toast('Diz pelo menos um item para conferir.');
+        if (!lista.length && !escritos.length) return toast('Diga pelo menos um item para conferir.');
         // os dias e a hora de cada área; sem dias, a área entra em todos os dias do checklist
         const quando = Object.fromEntries(areas.filter(a => a.nome !== APOS_USO && (a.dias.length || a.hora)).map(a => [a.nome, { dias: a.dias, hora: a.hora }]));
         d.areas = Object.keys(quando).length ? quando : null;
@@ -372,7 +372,7 @@ function montarChecklist(ck) {
 // naSerie: a mesma conferência, mostrada na página do checklist. naPortaria: pela página da portaria, que não finaliza
 function cartaoChecklist(a, naSerie, naPortaria) {
   const ab = aberta(a), F = fasesDe(a), R = contaveis(a), feitos = R.filter(x => x.sit).length, ck = checklist(a.checklistId);
-  if (!(a.checklist || []).length) return `<div class="card mt"><div class="row"><h3 style="flex:1">Checklist da vistoria</h3><button class="btn sm ia" data-act="checklist" data-arg="${a.id}">Montar checklist com a Sindi</button></div><p class="muted small">Eu monto os itens a partir do assunto e da descrição.</p></div>`;
+  if (!(a.checklist || []).length) return `<div class="card mt"><div class="row"><h3 class="cresce">Checklist da vistoria</h3><button class="btn sm ia" data-act="checklist" data-arg="${a.id}">Montar checklist com a Sindi</button></div><p class="muted small">Eu monto os itens a partir do assunto e da descrição.</p></div>`;
   depois(() => carregarFotos());
   const porFase = F.map(f => respostas(a, f));
   const bt = (y, sit) => `<button class="btn sm ${y.sit === sit ? 'on' : ''}" data-act="${sit === 'Conforme' ? 'ckConforme' : 'ckNaoConforme'}" data-arg="${a.id}|${y.k}" aria-pressed="${y.sit === sit}">${sit}</button>`;
@@ -393,11 +393,11 @@ function cartaoChecklist(a, naSerie, naPortaria) {
   const fimArea = (html, g) => { if (!g || !ck?.areas) return html; const k = 'local_' + emLink(g);
     return html + `<div class="ck-local">${ab && !naPortaria ? `<button class="btn sm" data-act="ckFoto" data-arg="${a.id}|${k}">${ic('camera', 16)} Foto do local</button>` : ''}${fotosHtml(a, k)}</div>`; };
   const titulo = `${naSerie ? `Conferência de ${fmt(a.prazo)}` : 'Checklist'} · ${feitos} de ${R.length}`;
-  return `<div class="card ${naSerie ? '' : 'mt'}"><div class="row"><h3 style="flex:1">${titulo}</h3>${naPortaria ? '' : naSerie ? `<button class="link" data-go="#/atividade/${a.id}">Abrir a atividade #${a.num}</button>` : ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
+  return `<div class="card ${naSerie ? '' : 'mt'}"><div class="row"><h3 class="cresce">${titulo}</h3>${naPortaria ? '' : naSerie ? `<button class="link" data-go="#/atividade/${a.id}">Abrir a atividade #${a.num}</button>` : ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
     ${a.etapas && ab ? '<p class="small muted">Marque cada item na entrada (check-in) e de novo na saída (checkout).</p>' : ''}
     ${emGrupos(doDia, linha, fimArea, tituloG)}
     ${uso.length ? `<div class="ck-uso"><h4 class="ck-grupo">${APOS_USO}</h4><p class="small muted" style="margin:0 0 6px">Confira quando alguém usar. Não conta para finalizar o dia.</p>${uso.map(linha).join('')}</div>` : ''}
-    ${ab ? `<div class="row mt">${faltaEm ? `<button class="btn" data-act="ckResto" data-arg="${a.id}|${faltaEm}">${ic('check', 16)} ${a.etapas ? `O resto do ${FASES[faltaEm].toLowerCase()} está conforme` : 'O resto está conforme'}</button>` : naPortaria ? '<p class="small muted" style="margin:0">Tudo marcado. A equipe finaliza.</p>' : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}${naPortaria ? '' : `<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button>`}</div>` : ''}</div>
+    ${ab ? `<div class="row mt">${faltaEm ? `<button class="btn" data-act="ckResto" data-arg="${a.id}|${faltaEm}">${ic('check', 16)} ${a.etapas ? `O resto do ${FASES[faltaEm].toLowerCase()} está conforme` : 'O resto está conforme'}</button>` : naPortaria ? '<p class="small muted sem-margem">Tudo marcado. A equipe finaliza.</p>' : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}${naPortaria ? '' : `<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button>`}</div>` : ''}</div>
   ${a.termo ? cartaoTermo(a) : ''}`;
 }
 const respostaDe_ = (a, k) => todasRespostas(a).find(x => x.k === k);
@@ -528,5 +528,5 @@ function feito(a, novas, prox) {
 function cartaoOrigem(b) {
   if (!b.veioDe) return '';
   const a = ativ(b.veioDe.ativId); depois(() => carregarFotos());
-  return `<div class="card mt"><div class="row"><h3 style="flex:1">Veio do checklist #${b.veioDe.num}, de ${fmt(b.veioDe.data)}</h3>${a ? `<button class="btn sm" data-go="#/atividade/${a.id}">Abrir checklist</button>` : ''}</div>${a ? fotosHtml(a, b.veioDe.item) || '<p class="small muted">Esse item ficou sem foto naquele dia.</p>' : '<p class="small muted">Esse checklist foi excluído.</p>'}</div>`;
+  return `<div class="card mt"><div class="row"><h3 class="cresce">Veio do checklist #${b.veioDe.num}, de ${fmt(b.veioDe.data)}</h3>${a ? `<button class="btn sm" data-go="#/atividade/${a.id}">Abrir checklist</button>` : ''}</div>${a ? fotosHtml(a, b.veioDe.item) || '<p class="small muted">Esse item ficou sem foto naquele dia.</p>' : '<p class="small muted">Esse checklist foi excluído.</p>'}</div>`;
 }

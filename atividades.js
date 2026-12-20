@@ -43,8 +43,7 @@ function criarAtividade(d) {
   const num = Math.max(1000, ...db.atividades.map(a => a.num), ...db.lixeira.map(l => l.item.num || 0)) + 1;
   const a = { id: uid('a'), num, status: 'Pendente', abertura: hojeIso(), acompanhamentos: [], solucao: '', recorrencia: 'Não se repete', origem: 'Portal Web', ...d };
   if (a.prazo && !a.checklistId && a.recorrencia !== 'Não se repete') a.dataSerie = a.dataSerie || a.prazo; // a data planejada, de onde sai a próxima
-  if (a.prazo && !a.checklistId) a.prazo = ajusteFimDeSemana(a.prazo); // checklist vale no dia escolhido, mesmo no fim de semana
-  a.seguidores = a.seguidores || [db.ui.userId];
+  if (a.prazo && !a.checklistId) a.prazo = prazoUtil(a.prazo); // checklist vale no dia escolhido, mesmo no fim de semana
   if (a.recorrencia !== 'Não se repete' && !a.serieId) { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
   receberPedido(a);
   db.atividades.unshift(a);
@@ -75,7 +74,7 @@ rotas.home = () => {
   if (ultima && !sindiPensando && !voz.ativa && !(Date.now() - Math.max(new Date(ultima.em || 0), conversaReaberta) < PARADA)) acoes.sindiLimpar();
   if (db.conversaSindi.length) {
     depois(desenharSindi);
-    return `<div class="painel-sindi conversando"><div class="row ps-topo"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(64)}</button><span class="etiqueta" style="margin:0">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="sindiHist">${ic('relogio', 15)} Conversas</button><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
+    return `<div class="painel-sindi conversando"><div class="row ps-topo"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(64)}</button><span class="etiqueta sem-margem">Conversa com a Sindi</span><span class="spacer"></span><button class="btn sm" data-act="sindiHist">${ic('relogio', 15)} Conversas</button><button class="btn sm" data-act="painelNova">${ic('mais', 15)} Nova conversa</button></div>
       <div class="msgs" id="painelMsgs" aria-live="polite"></div><div class="ps-baixo">${compositor('painelTexto', 'painelEnviar', 'Responder à Sindi…')}<p class="small muted ps-aviso">A Sindi pode errar. Confira o que for importante.</p></div></div>`;
   }
   const h = new Date().getHours(), nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
@@ -120,12 +119,12 @@ function visaoAtividades() {
   const venc = vencimentos().filter(v => v.perto), espera = semResposta(ab), esperaPassou = espera.filter(a => respostaDe(a).passou).length;
   const orcPend = doCondo(db.orcamentos).filter(o => !['Aprovado', 'Cancelado'].includes(o.status)).length;
   const atr = ab.filter(atrasada), minhasAtr = minhas.filter(atrasada), minhasHoje = minhas.filter(a => a.prazo && diasAte(a.prazo) === 0);
-  const kpi = (n, txt, icone, ir, atencao) => `<div class="card kpi ${atencao ? 'atencao' : ''}" data-go="${ir}" role="link" tabindex="0">${ic(icone, 42)}<div><div class="n">${n}</div><div class="muted">${txt}</div></div></div>`;
+  const kpi = (n, txt, icone, ir, atencao) => `<button class="num-chip ${atencao ? 'atencao' : ''} ${ir === '#/atividades/' + fa.preset ? 'on' : ''}" data-go="${ir}"><b>${n}</b> ${txt}</button>`;
   const lista = (titulo, itens, ir, lado) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
       <div class="it" data-go="#/atividade/${a.id}" role="link" tabindex="0">
-        <div style="flex:1;min-width:0"><b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(a.tipo)}</div></div>
+        <div class="cresce encolhe"><b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(a.tipo)}</div></div>
         ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<p class="muted small" style="margin:8px 0 0">Nada por aqui.</p>'}</div>`;
-  return `<div class="grid g4 kpis mb">
+  return `<div class="nums-linha mb" aria-label="Números das atividades">
     ${kpi(atr.length, 'Atrasadas', 'guarda-chuva', '#/atividades/atrasadas', atr.length > 0)}
     ${kpi(sete.length, 'Vencem em 7 dias', 'calendario', '#/atividades/avencer')}
     ${kpi(ab.filter(a => a.status === 'Em andamento').length, 'Em andamento', 'regador', '#/atividades/andamento')}
@@ -148,6 +147,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Menu pela rotina: Hoje, Prédios, Operação, Dinheiro, Moradores e Ajustes. Meus prédios e Condomínios viraram uma tela só, com a aba Lista e fichas. Em Atividades, os números cabem numa linha e filtram ao tocar; na ficha, a situação é a própria etiqueta, e a Sindi pede o próximo passo quando a atividade atrasa. No quadro, cada cartão tem "Mover para…". Prazo no fim de semana avisa para que dia foi. A Sindi tem um botão Parar, fala frase a frase e não manda dados de banco para a IA. Em Minha conta › Backup, quem cuida dos links atende o pedido de um morador para apagar os dados dele.'],
   ['dez/2026', 'Cada pessoa da equipe agora pode entrar com o próprio link, e o que faz fica no nome dela. Em Minha conta › Usuários, quem cuida dos links gera e manda o link de cada pessoa e corta o de quem sair: a Sindi fecha na hora, em todos os aparelhos. Quando todos tiverem o seu, dá para desligar o link geral.'],
   ['dez/2026', 'Revisão geral, antes do dado real: o que você faz fica guardado no aparelho até o banco confirmar, e restaurar backup pede confirmação e deixa desfazer. Atividade que se repete não escorrega mais de data, não sai dobrada e, ao excluir, pergunta se é só esta ou a série toda. O aviso a cada pessoa fica anotado, e os prazos de defesa e de correção das notificações aparecem em Vencimentos. A Sindi responde ao morador só com o que é do prédio dele.'],
   ['dez/2026', 'Atividade: o relatório sai como documento, com fotos, orçamentos e acompanhamentos. No acompanhamento, você escolhe quem avisar, por e-mail ou WhatsApp, agora ou num dia. Ao finalizar, dá para anexar a nota fiscal e mandar à administradora. Notificações: a Sindi acha a regra no regimento, manda ao setor de infrações e espera o comprovante de recebimento.'],
@@ -164,7 +164,7 @@ const NOVIDADES = [
   ['dez/2026', 'Conversa por voz: com a caixa da conversa vazia, toque nas ondinhas ao lado do microfone, fale, e a Sindi responde em voz alta e volta a ouvir. E, ao ditar em qualquer campo, aparecem as ondas da voz e o tempo, com ✓ para terminar e ✕ para descartar.'],
   ['dez/2026', 'Relatório da visita com capa: no PDF, a primeira página traz a logo, o nome e o endereço do prédio, pronta para mandar aos moradores.'],
   ['dez/2026', 'A Sindi agora lembra: diga “lembra que…” na conversa, ou deixe que ela proponha, e guarde com um toque. Os lembretes ficam em O que a Sindi sabe e são só da equipe.'],
-  ['dez/2026', 'Visita do síndico mais simples: “Começar a visita” mostra as áreas do prédio. Toque numa área e escreva o que viu, ou crie a tarefa na hora. Os checklists com quadradinhos ficam só em Checklists, para o zelador.'],
+  ['dez/2026', 'Visita do síndico mais simples: “Começar a visita” mostra as áreas do prédio. Toque numa área e escreva o que viu, ou crie a atividade na hora. Os checklists com quadradinhos ficam só em Checklists, para o zelador.'],
   ['dez/2026', 'Meu dia: cada compromisso com a pauta, os documentos do prédio e o que está pendente lá. Sem pauta, eu já separo o que pode entrar. Na conversa, pergunte “minha agenda de hoje”.'],
   ['dez/2026', 'O Início agora se chama Painel, e Condomínios abre a parte de Organização no menu.'],
   ['dez/2026', 'O menu agora segue a ordem do dia: Organização, Operacional e Comunicação. Em Organização ficam Documentos, Contratos e as Obrigações legais, a lista do que o prédio precisa ter em dia, com a validade e o documento anexado.'],
@@ -225,15 +225,15 @@ rotas.atividades = (preset) => {
   const v = db.ui.viewAtiv;
   const usados = [fa.status !== 'Abertas', fa.preset, fa.de || fa.ate, fa.tipo !== 'Todas', fa.prioridade, fa.origem, fa.categoria].filter(Boolean).length;
   const so = [fa.prioridade && 'prioridade ' + fa.prioridade, fa.origem && 'origem ' + fa.origem, fa.categoria].filter(Boolean).map(x => ' · ' + esc(x)).join('');
-  const vis = [['lista', 'Lista'], ['prioridade', 'Prioridade'], ['calendario', 'Calendário'], ['kanban', 'Kanban']];
+  const vis = [['lista', 'Lista'], ['prioridade', 'Prioridade'], ['calendario', 'Calendário'], ['kanban', 'Quadro']];
   let corpo = '';
   if (v === 'lista') corpo = tabela([
     { t: 'Nº', f: a => '#' + a.num },
     { t: 'Atividade', f: a => `<b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${tag(a.tipo)} ${tagResposta(a)}</div>` },
     { t: 'Prioridade', f: a => tag(a.prioridade, corPrio(a.prioridade)) },
     { t: 'Prazo', f: a => a.prazo ? `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>${aberta(a) ? `<div class="small muted">${faltam(a.prazo)}</div>` : ''}` : '<span class="muted">sem prazo</span>' },
-    { t: 'Status', f: a => `<select data-chg="statusLinha" data-arg="${a.id}" style="width:auto" aria-label="Status da #${a.num}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` },
-    { t: 'Responsável', f: a => `<select data-chg="respLinha" data-arg="${a.id}" style="width:auto" aria-label="Responsável pela #${a.num}"><option value="">—</option>${db.usuarios.map(u => `<option value="${u.id}" ${u.id === a.responsavel ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>` },
+    { t: 'Situação', f: a => `<select data-chg="statusLinha" data-arg="${a.id}" aria-label="Situação da #${a.num}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` },
+    { t: 'Responsável', f: a => `<select data-chg="respLinha" data-arg="${a.id}" aria-label="Responsável pela #${a.num}"><option value="">—</option>${db.usuarios.map(u => `<option value="${u.id}" ${u.id === a.responsavel ? 'selected' : ''}>${esc(u.nome)}</option>`).join('')}</select>` },
   ], L, { attrs: a => `data-go="#/atividade/${a.id}"`, vazio: 'Nenhuma atividade com esses filtros.' });
   if (v === 'prioridade') corpo = `<div class="kanban">${PRIOS.map(p => colunaCards(p, L.filter(a => a.prioridade === p), false)).join('')}</div>`;
   if (v === 'kanban') { corpo = `<div class="kanban">${STATUS.map(s => colunaCards(s, (fa.status === 'Abertas' && s === 'Resolvido' ? doCondo(db.atividades).filter(a => a.status === 'Resolvido' && noFiltro(a) && (fa.tipo === 'Todas' || a.tipo === fa.tipo)) : L).filter(a => a.status === s), true)).join('')}</div>`; depois(ligarKanban); }
@@ -243,7 +243,7 @@ rotas.atividades = (preset) => {
   ${visaoAtividades()}
   <div class="card mb filtros ${fa.mais ? 'aberto' : ''}">
     <div class="row"><input id="busca" type="search" placeholder="Assunto, nº ou categoria" aria-label="Pesquisar atividades" value="${esc(fa.busca)}">
-      <select class="extra-cel" data-chg="faStatus" aria-label="Status">${['Abertas', 'Todas', ...STATUS].map(s => `<option ${s === fa.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <select class="extra-cel" data-chg="faStatus" aria-label="Situação">${['Abertas', 'Todas', ...STATUS].map(s => `<option ${s === fa.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <select class="extra-cel" data-chg="faPrioridade" aria-label="Prioridade"><option value="">Qualquer prioridade</option>${PRIOS.map(p => `<option ${p === fa.prioridade ? 'selected' : ''}>${p}</option>`).join('')}</select>
       <select class="extra-cel" data-chg="faPreset" aria-label="Prazo"><option value="">Qualquer prazo</option>${Object.entries(PRESETS).map(([k, t]) => `<option value="${k}" ${k === fa.preset ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <button class="btn abre-filtros ${fa.mais ? 'on' : ''}" data-act="faMais" aria-expanded="${!!fa.mais}">Filtros${usados ? ` <b>${usados}</b>` : ''}</button></div>
@@ -259,6 +259,7 @@ function colunaCards(titulo, itens, arrastar) {
       <div class="row small">${tag(a.tipo)}<span class="muted">#${a.num}</span></div>
       <div class="t">${esc(a.assunto)}</div>
       <div class="row small"><span class="muted">${esc(nomeCondo(a.condoId))}</span><span class="spacer"></span><span class="${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span></div>
+      ${arrastar ? `<select class="mover-para" data-chg="statusLinha" data-arg="${a.id}" aria-label="Mover a #${a.num} para"><option value="${esc(a.status)}" selected>Mover para…</option>${STATUS.filter(s => s !== a.status).map(s => `<option>${s}</option>`).join('')}</select>` : ''}
     </div>`).join('') || '<p class="small muted">Vazio</p>'}</div>`;
 }
 function ligarKanban() {
@@ -404,7 +405,7 @@ function insightsFinal(a, nova) {
   const media = tmr(iguais);
   const repetidas = db.atividades.filter(x => x.id !== a.id && x.condoId === a.condoId && x.categoria === a.categoria && diasAte(x.abertura) >= -90 && !x.checklistId && !(a.serieId && x.serieId === a.serieId)).length;
   const noPrazo = !a.prazo || a.fechamento <= a.prazo;
-  abrirModal({ titulo: 'Resolvido', corpo: `<div class="row"><img src="img/sindi-resolvido.png" alt="Sindi comemorando" style="height:110px"><div style="flex:1">
+  abrirModal({ titulo: 'Resolvido', corpo: `<div class="row"><img src="img/sindi-resolvido.png" alt="Sindi comemorando" style="height:110px"><div class="cresce">
     <p><b>#${a.num} ${esc(a.assunto)}</b> foi resolvida em <b>${dias} dia(s)</b>${iguais.length ? `, ${dias <= media ? 'mais rápido que' : 'acima da'} média de ${media} dia(s) em ${esc(a.categoria)}` : ''}.</p>
     <ul class="lista-predinho"><li>${noPrazo ? 'Dentro do prazo.' : 'Passou do prazo de ' + fmt(a.prazo) + '.'}</li>
       ${repetidas >= 2 ? `<li>Já são ${repetidas + 1} atividades de ${esc(a.categoria)} neste condomínio em 90 dias. Vale olhar a causa ou o inventário.</li>` : ''}
@@ -432,7 +433,7 @@ rotas.atividade = id => {
   const info = (t, v) => `<div><b>${t}</b>${v}</div>`;
   return `<div class="row no-print"><button class="btn sm" data-go="#/atividades">← Atividades</button><span class="spacer"></span>
     <button class="btn sm" data-act="editarAtiv" data-arg="${a.id}">Editar</button>${menuMais([`<button data-act="compartilharAtiv" data-arg="${a.id}">${a.compartilhada ? 'Parar de compartilhar' : 'Compartilhar com condôminos'}</button>`, `<button data-act="emailForn" data-arg="${a.id}">E-mail ao fornecedor</button>`, `<button data-go="#/atividade-pdf/${a.id}">Gerar relatório</button>`, `<button data-act="duplicarAtiv" data-arg="${a.id}">Duplicar</button>`, botaoHistorico('atividades', a.id), `<button data-act="excluirAtiv" data-arg="${a.id}">Excluir</button>`], 'sm')}</div>
-  <div class="mt"><div class="etiqueta">#${a.num} · ${esc(nomeCondo(a.condoId))}</div><h1>${esc(a.assunto)}</h1><div class="row">${tag(a.status, corStatus(a.status))}${atrasada(a) ? tag(`Atrasada, venceu ${faltam(a.prazo)}`, 'vermelho') : aberta(a) && a.prazo ? tag(`Vence ${faltam(a.prazo)}`) : ''}</div></div>
+  <div class="mt"><div class="etiqueta">#${a.num} · ${esc(nomeCondo(a.condoId))}</div><h1>${esc(a.assunto)}</h1><div class="row"><select class="tag sel-tag ${corStatus(a.status)}" data-chg="statusLinha" data-arg="${a.id}" aria-label="Situação da atividade">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select>${atrasada(a) ? tag(`Atrasada, venceu ${faltam(a.prazo)}`, 'vermelho') : aberta(a) && a.prazo ? tag(`Vence ${faltam(a.prazo)}`) : ''}</div></div>
   <div class="grid mt tres-dois ficha-ativ">
     <div>
       ${cartaoPedido(a)}
@@ -442,7 +443,7 @@ rotas.atividade = id => {
           ${info('Fornecedor', esc(nomeForn(a.fornecedorId)))}${info('Aberta em', fmt(a.abertura))}${info('Prazo', `<span class="${atrasada(a) ? 'tag vermelho' : ''}">${fmt(a.prazo)}</span>`)}
           ${info('Repetição', checklist(a.checklistId) ? esc(quandoRepete(checklist(a.checklistId))) : esc(a.recorrencia) + (a.serieId ? ' · série' : ''))}${info('Concluída em', fmt(a.fechamento))}${a.anexos?.length ? info('Anexos', a.anexos.map(esc).join(', ')) : ''}
           ${info('Grupo', esc(grupoDe(a.categoria)))}${info('Solicitante', a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)} · unidade ${esc(a.morador.unidade)}` : 'Morador') : 'Equipe')}${info('Compartilhada', a.compartilhada ? 'Sim, com os condôminos' : `Não <a href="#" data-act="compartilharAtiv" data-arg="${a.id}">compartilhar</a>`)}</div>
-        <h3 class="mt">Descrição</h3><p style="white-space:pre-wrap">${esc(a.descricao) || '<span class="muted">Sem descrição.</span>'}</p>
+        <h3 class="mt">Descrição</h3><p class="quebra-linhas">${esc(a.descricao) || '<span class="muted">Sem descrição.</span>'}</p>
         ${cartaoFotos(a)}
         ${a.solucao ? `<h3>Solução</h3><p>${esc(a.solucao)}</p>` : ''}
       </div>
@@ -456,17 +457,26 @@ rotas.atividade = id => {
       </div>
     </div>
     <div>
-      <div class="acao-principal">${a.status === 'Resolvido' ? `<button class="btn" style="width:100%" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok" style="width:100%;padding:11px" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}
-      <div class="card mt"><label class="f"><span>Status</span><select data-chg="statusLinha" data-arg="${a.id}">${STATUS.map(s => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div></div>
-      <div class="card mt"><div class="row"><h3 style="flex:1">Orçamentos</h3><button class="btn sm ia" data-act="novoOrcDeAtiv" data-arg="${a.id}">+ Criar orçamento</button></div>
+      <div class="acao-principal">${a.status === 'Resolvido' ? `<button class="btn" style="width:100%" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok" style="width:100%;padding:11px" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}</div>
+      ${aberta(a) ? cartaoProximoPasso(a) : ''}
+      <div class="card mt"><div class="row"><h3 class="cresce">Orçamentos</h3><button class="btn sm ia" data-act="novoOrcDeAtiv" data-arg="${a.id}">+ Criar orçamento</button></div>
         <p class="muted small" style="margin:6px 0 0">${orcs.length ? `${conta(orcs.length, 'orçamento', 'orçamentos')} na ficha desta atividade.` : 'Nenhum orçamento. Ao criar, ele fica aqui na atividade.'}</p></div>
     </div>
   </div>`;
 };
+// o próximo passo: atrasada e sem ele, a Sindi pede (com um novo prazo, se for o caso)
+const cartaoProximoPasso = a => { const pede = atrasada(a) && !a.proximoPasso;
+  return `<div class="card mt ${pede ? 'chama' : ''}"><label class="f"><span>${pede ? 'Está atrasada. Qual é o próximo passo?' : 'Próximo passo'}</span><input id="proxPasso" value="${esc(a.proximoPasso || '')}" placeholder="Ex.: cobrar o fornecedor na segunda"></label>
+    ${atrasada(a) ? `<label class="f"><span>Novo prazo (se mudou)</span><input type="date" id="proxPrazo"></label>` : ''}<button class="btn sm" data-act="guardarProxPasso" data-arg="${a.id}">Guardar</button></div>`; };
+acoes.guardarProxPasso = id => { const a = ativ(id), t = $('#proxPasso').value.trim(), p = $('#proxPrazo')?.value || '';
+  if (!t && !p) return toast('Escreva o próximo passo primeiro.');
+  if (t) a.proximoPasso = t;
+  if (p && p !== a.prazo) { a.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: `Prazo mudou de ${fmt(a.prazo)} para ${fmt(p)}.${t ? ' Próximo passo: ' + t : ''}`, publico: false }); a.prazo = p; if (a.serieId) a.dataSerie = p; }
+  salvar(); render(); toast('Pronto, guardei.'); };
 acoes.finalizarAtiv = id => finalizar(id);
 acoes.reabrir = id => mudarStatus(id, 'Pendente');
 acoes.addAcomp = id => {
-  const t = $('#novoAcomp').value.trim(); if (!t) return toast('Escreve o acompanhamento primeiro.');
+  const t = $('#novoAcomp').value.trim(); if (!t) return toast('Escreva o acompanhamento primeiro.');
   const aviso = avisoMarcado(); if (aviso === false) return;
   const a = ativ(id), c = { data: hojeIso(), autor: db.ui.userId, texto: corrigir(t), publico: $('#acompPub').checked, ...(aviso ? { aviso } : {}) };
   a.acompanhamentos.push(c); salvar(); render();
@@ -478,7 +488,7 @@ acoes.editarAtiv = id => {
   const a = ativ(id);
   const aplicar = (d, serie) => { const mudouResp = d.responsavel && d.responsavel !== a.responsavel, mudouPrazo = d.prazo && d.prazo !== a.prazo; Object.assign(a, d);
     if (mudouPrazo && !a.checklistId) a.dataSerie = a.prazo; // data escolhida à mão: a série passa a contar dela
-    if (a.prazo && !a.checklistId) a.prazo = ajusteFimDeSemana(a.prazo);
+    if (a.prazo && !a.checklistId) a.prazo = prazoUtil(a.prazo);
     if (a.serieId) { if (serie) { if (a.recorrencia === 'Não se repete') delete db.series[a.serieId]; else db.series[a.serieId] = modeloSerie(a); } }
     else if (a.recorrencia !== 'Não se repete') { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
     if (mudouResp) disparar('Atividade atribuída', { resumo: `#${a.num} ${a.assunto} para ${nomeUser(a.responsavel)}`, condoId: a.condoId, a }); };
@@ -514,16 +524,16 @@ function excluirAtividade(a, pararSerie) {
     if (modelo) db.series[a.serieId] = modelo;
     db.atividades.unshift(a); location.hash = '#/atividade/' + a.id; } });
 }
-acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: (db.lixeira.length ? '<p class="small muted" style="margin-top:0">O que vem para cá fica 90 dias. Depois, sai de vez.</p>' : '') + (db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><div style="flex:1"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>') });
+acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: (db.lixeira.length ? '<p class="small muted sem-margem-topo">O que vem para cá fica 90 dias. Depois, sai de vez.</p>' : '') + (db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><div class="cresce"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>') });
 acoes.restaurar = i => { const [l] = db.lixeira.splice(Number(i), 1); db.atividades.unshift(l.item); salvar(); fecharModal(); render(); toast('Pode deixar. Restaurei com anexos e acompanhamentos.'); };
 acoes.manualAtiv = () => abrirModal({ titulo: 'Manual do módulo de Atividades', largo: true, corpo: `
   <p>Chamados, manutenções, obras e vistorias vivem num lugar só. Os botões de tipo recortam a lista com um clique. Em <b>Filtros</b> ficam as datas e os filtros salvos.</p>
-  <h3>As quatro visões</h3><ul><li><b>Lista:</b> troque status e responsável direto na linha.</li><li><b>Prioridade:</b> do urgente ao baixo.</li><li><b>Calendário:</b> por mês, semana ou dia; as recorrentes já aparecem previstas (tracejado).</li><li><b>Kanban:</b> arraste o cartão entre as colunas para mudar o status.</li></ul>
+  <h3>As quatro visões</h3><ul><li><b>Lista:</b> troque a situação e o responsável direto na linha.</li><li><b>Prioridade:</b> do urgente ao baixo.</li><li><b>Calendário:</b> por mês, semana ou dia; as recorrentes já aparecem previstas (tracejado).</li><li><b>Kanban:</b> arraste o cartão entre as colunas para mudar o status.</li></ul>
   <h3>Cadastro com a Sindi</h3><p>Descreva ou fale o problema. A Sindi sugere tipo, categoria, prioridade, prazo e fornecedor, e você revisa. Escreva "resolver em 3 dias" para definir o prazo.</p>
   <h3>Regras de agenda</h3><ul><li>Prazo no sábado vai para sexta; no domingo, para segunda. Os <a href="#/checklists" data-fechar>checklists</a> são a exceção: ficam no dia escolhido.</li><li>Ao finalizar uma atividade recorrente, a próxima ocorrência é criada sozinha. Ao editar, você escolhe se muda só esta ocorrência ou a série inteira.</li></ul>
   <h3>Mensagens automáticas</h3><p>Criar, atribuir, finalizar e reabrir atividades dispara os gatilhos ligados em <a href="#/gatilhos">Mensagens automáticas</a>.</p>` });
 acoes.relatorioAtiv = () => {
-  const cols = [['num', 'Nº'], ['condo', 'Condomínio'], ['assunto', 'Assunto'], ['descricao', 'Descrição'], ['status', 'Status'], ['tipo', 'Tipo'], ['prioridade', 'Prioridade'], ['abertura', 'Cadastrado em'], ['prazo', 'Prazo'], ['fechamento', 'Resolução'], ['solucao', 'Solução'], ['resp', 'Responsável'], ['forn', 'Fornecedor'], ['categoria', 'Categoria']];
+  const cols = [['num', 'Nº'], ['condo', 'Condomínio'], ['assunto', 'Assunto'], ['descricao', 'Descrição'], ['status', 'Situação'], ['tipo', 'Tipo'], ['prioridade', 'Prioridade'], ['abertura', 'Cadastrado em'], ['prazo', 'Prazo'], ['fechamento', 'Resolução'], ['solucao', 'Solução'], ['resp', 'Responsável'], ['forn', 'Fornecedor'], ['categoria', 'Categoria']];
   const L = filtrarAtividades();
   const MODELOS = { Completo: cols.map(c => c[0]), Resumo: ['num', 'condo', 'assunto', 'status', 'prazo', 'resp'], 'Para o conselho': ['condo', 'assunto', 'tipo', 'status', 'abertura', 'fechamento', 'solucao', 'forn'], Manutenções: ['num', 'condo', 'assunto', 'categoria', 'prazo', 'fechamento', 'forn'] };
   const meus = db.config.relatoriosSalvos;
@@ -532,7 +542,7 @@ acoes.relatorioAtiv = () => {
       ${meus.length ? `<span class="small muted">Meus relatórios:</span>${meus.map(m => `<button class="btn sm relModelo" data-cols="${m.cols.join(',')}" data-fmt="${m.fmt}">${esc(m.nome)}</button>`).join('')}` : ''}</div>
     <label class="f"><span>Formato</span><select id="relFmt"><option value="xls">Excel (.${HOSPEDADO ? 'csv' : 'xls'})</option><option value="csv">CSV</option><option value="doc">Word (.${HOSPEDADO ? 'html' : 'doc'})</option><option value="print" ${HOSPEDADO ? 'hidden' : ''}>PDF (imprimir)</option><option value="json">JSON</option></select></label>
     <div class="grid g3">${cols.map(([k, t]) => `<label class="chk"><input type="checkbox" class="relCol" value="${k}" checked> ${t}</label>`).join('')}</div>
-    <div class="row mt"><input id="relNome" placeholder="Nome para salvar em Meus relatórios (opcional)" style="max-width:360px"></div>`,
+    <div class="row mt"><input id="relNome" aria-label="Nome do relatório" placeholder="Nome para salvar em Meus relatórios (opcional)" style="max-width:360px"></div>`,
     rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnRel">Gerar</button>`,
     aoAbrir: () => {
       $$('.relModelo').forEach(b => b.onclick = () => { const c = b.dataset.cols.split(','); $$('.relCol').forEach(x => x.checked = c.includes(x.value)); if (b.dataset.fmt) $('#relFmt').value = b.dataset.fmt; });
@@ -542,14 +552,14 @@ acoes.relatorioAtiv = () => {
       const f = $('#relFmt').value; const nome = $('#relNome').value.trim();
       if (nome) db.config.relatoriosSalvos.push({ nome, cols: sel, fmt: f });
       const cab = sel.map(k => cols.find(c => c[0] === k)[1]);
-      const htmlTabela = `<table border="1" cellpadding="4" style="border-collapse:collapse;font-family:Arial;font-size:11px"><tr>${cab.map(c => `<th style="background:#8FB3D1">${esc(c)}</th>`).join('')}</tr>${L.map(a => `<tr>${sel.map(k => `<td>${esc(val(a, k))}</td>`).join('')}</tr>`).join('')}</table>`;
+      const htmlTabela = `<table border="1" cellpadding="4" style="border-collapse:collapse;font-family:Arial;font-size:11px"><tr>${cab.map(c => `<th style="background:#8FB3D1">${esc(c)}</th>`).join('')}</tr>${L.map(a => `<tr>${sel.map(k => `<td>${esc(semFormula(val(a, k)))}</td>`).join('')}</tr>`).join('')}</table>`;
       const doc = t => `<html><head><meta charset="utf-8"></head><body><h2>Relatório de atividades · ${fmt(hojeIso())}</h2>${t}</body></html>`;
       // hospedada no Claude só saem formatos abertos: Excel vira .csv e Word vira .html (os dois abrem direto)
       if (f === 'xls') HOSPEDADO ? baixar('atividades.csv', csv([cab, ...L.map(a => sel.map(k => val(a, k)))]), 'text/csv') : baixar('atividades.xls', doc(htmlTabela), 'application/vnd.ms-excel');
       if (f === 'doc') HOSPEDADO ? baixar('atividades.html', doc(htmlTabela), 'text/html') : baixar('atividades.doc', doc(htmlTabela), 'application/msword');
       if (f === 'csv') baixar('atividades.csv', csv([cab, ...L.map(a => sel.map(k => val(a, k)))]), 'text/csv');
       if (f === 'json') baixar('atividades.json', JSON.stringify(L.map(a => Object.fromEntries(sel.map(k => [k, val(a, k)]))), null, 2), 'application/json');
-      if (f === 'print') { salvar(); fecharModal(); db.ui.viewAtiv = 'lista'; render(); imprimir(); return; }
+      if (f === 'print') { salvar(); fecharModal(); imprimirTabela(`<h2>Relatório de atividades · ${fmt(hojeIso())}</h2>${htmlTabela.replace('font-family:Arial;', '')}`); return; }
       salvar(); fecharModal(); toast(nome ? 'Relatório gerado e salvo em Meus relatórios.' : 'Relatório gerado.');
     }; } });
 };

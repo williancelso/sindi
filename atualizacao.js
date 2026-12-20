@@ -25,7 +25,7 @@ acoes.atualizarVersao = async () => {
   const b = $('#versaoNova .btn'); b.disabled = true; b.textContent = 'Atualizando…';
   if (COMPARTILHADO && nuvem.pronto) {
     clearTimeout(nuvem.timer); enviarMudancas(); await nuvem.fila;
-    if (nuvem.falhou) { b.disabled = false; b.textContent = 'Atualizar agora'; return toast('Ainda não consegui salvar tudo no banco. Tenta de novo daqui a pouco?'); }
+    if (nuvem.falhou) { b.disabled = false; b.textContent = 'Atualizar agora'; return toast('Ainda não consegui salvar tudo no banco. Pode tentar de novo daqui a pouco?'); }
   }
   location.reload();
 };

@@ -66,6 +66,6 @@ function sindiReage(q, m) {
   if (s === 'tristinha') return sindiHumor('tristinha');
   if (s === 'resolvido') return sindiHumor('resolvido', 2600);
   if (s === 'acenando') return sindiHumor('acenando', 2400);
-  if (m?.rascunho || m?.lembrar?.length) return sindiHumor('resolvido', 2200);
+  if (m?.rascunhos?.length || m?.lembrar?.length) return sindiHumor('resolvido', 2200); // a resposta guarda os rascunhos em "rascunhos" (ia.js)
   sindiHumor('padrao');
 }

@@ -123,8 +123,9 @@ function linkLivre(texto, id) { const base = emLink(texto) || 'condominio'; let 
 const nomeRepetido = (nome, id) => { const tem = db.condominios.some(c => c.id !== id && semAcento(c.nome) === semAcento(nome)); if (tem) toast('Já existe um condomínio com esse nome.'); return tem; };
 
 // ---------- lista ----------
-rotas.condominios = () => `<div class="row mb"><h1 style="margin:0;flex:1">Condomínios</h1><button class="btn pri" data-act="novoCondo">+ Cadastrar condomínio</button></div>
-  <p class="sub">Os prédios de que você cuida. Toque em um para abrir a ficha.</p>
+// a lista dos prédios, com a ficha de cada um: fica em Meus prédios, na aba Lista e fichas
+rotas.condominios = () => { abaPredios = 'lista'; return rotas.predios(); };
+const listaCondominios = () => `<p class="small muted">Toque em um prédio para abrir a ficha.</p>
   ${tabela([{ t: 'Nome', f: c => `<span class="row" style="flex-wrap:nowrap">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<span><b>${esc(c.nome)}</b>${c.cnpj ? `<div class="small muted">CNPJ ${esc(c.cnpj)}</div>` : ''}</span></span>` }, { t: 'Apartamentos', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
     { t: 'Ficha', f: c => { const p = partesFicha(c), n = p.filter(Boolean).length; return tag(n === p.length ? 'Completa' : `${n} de ${p.length}`, n === p.length ? 'verde' : 'azul'); } },
     { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Ver no Painel</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button> <button class="btn sm danger" data-act="excluirCondo" data-arg="${c.id}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` }], db.condominios, { busca: 'condomínio', attrs: c => `data-go="#/condominio/${c.id}"` })}`;
@@ -158,7 +159,7 @@ acoes.excluirCondo = id => {
     for (const [k, s] of Object.entries(db.series)) if (s.condoId === id) delete db.series[k];
     for (const o of [db.inventario, db.config.iaPorCondo, db.config.appModulos]) delete o[id];
     if (db.ui.condo === id) db.ui.condo = '';
-    location.hash = '#/condominios';
+    location.hash = '#/predios';
     toast(`${c.nome} foi excluído.`, { desfazer: () => { db = JSON.parse(antes); } });
   }, 'Excluir');
 };
@@ -166,14 +167,14 @@ acoes.excluirCondo = id => {
 // ---------- ficha ----------
 let fichaVista = '';
 rotas.condominio = (id, sec) => {
-  const c = condo(id); if (!c) return '<h1>Condomínio não encontrado</h1><p><a href="#/condominios">Ver todos os condomínios</a></p>';
+  const c = condo(id); if (!c) return '<h1>Condomínio não encontrado</h1><p><a href="#/predios">Ver todos os prédios</a></p>';
   depois(() => {
     atualizarFicha(c);
     if (sec && fichaVista !== location.hash) setTimeout(() => acoes.irSecao(sec), 30);
     fichaVista = location.hash;
   });
-  return `<div class="row mb no-print"><button class="btn sm" data-go="#/condominios">← Condomínios</button></div>
-  <div class="row"><h1 style="margin:0;flex:1" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-go="#/manual/${id}">Manual do morador</button><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Painel</button></div>
+  return `<div class="row mb no-print"><button class="btn sm" data-act="abaPredios" data-arg="lista">← Meus prédios</button></div>
+  <div class="row"><h1 class="sem-margem cresce" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-go="#/manual/${id}">Manual do morador</button><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Painel</button></div>
   <p class="sub">Preencha o que souber. Eu guardo na hora e respondo quando você precisar.</p>
   <div class="row mb"><p class="small muted" style="flex:1;margin:0;min-width:220px"><b>Interno:</b> só a equipe do síndico. <b>Público:</b> eu também posso contar aos moradores.</p><button type="button" class="btn sm" data-act="verComoMorador" data-arg="${id}">O que o morador pode saber</button></div>
   <div class="ficha">
@@ -184,7 +185,7 @@ rotas.condominio = (id, sec) => {
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
       ${s.k === 'moradores' && !COMPARTILHADO ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
-      <div class="row"><button type="button" class="btn danger" data-act="excluirCondo" data-arg="${id}">Excluir condomínio</button><span class="small muted" style="flex:1">O que faltar, você completa depois.</span><button type="button" class="btn pri" data-act="concluirFicha" data-arg="${id}">Concluir</button></div></form>
+      <div class="row"><button type="button" class="btn danger" data-act="excluirCondo" data-arg="${id}">Excluir condomínio</button><span class="small muted cresce">O que faltar, você completa depois.</span><button type="button" class="btn pri" data-act="concluirFicha" data-arg="${id}">Concluir</button></div></form>
   </div>`;
 };
 const logoFicha = c => `<div class="row mb"><span class="logo-ficha">${c.logo ? `<img src="${esc(c.logo)}" alt="Logo do condomínio">` : ic('predinho', 40)}</span><div><label class="btn sm">${c.logo ? 'Trocar logo' : 'Colocar logo'}<input type="file" accept="image/*" id="fichaLogo" class="vis-oculto"></label>${c.logo ? ` <button type="button" class="btn sm" data-act="tirarLogo" data-arg="${c.id}">Tirar</button>` : ''}<div class="small muted">Aparece na lista e na página de cadastro dos moradores.</div></div></div>`;
@@ -193,8 +194,12 @@ const detalhesDoItem = x => { const L = [[x.tipoGas && `Gás ${x.tipoGas.toLower
 function listaFicha(c, lista) {
   const L = LISTAS_FICHA[lista], itens = c[lista] || [];
   return `${L.titulo ? `<h3>${L.titulo}</h3>` : ''}${itens.length ? `<div class="contatos">${itens.map(x => `<div class="row"><div><b>${esc(nomeItem(L, x))}</b> ${nomeItem(L, x) !== x[L.chave] ? tag(x[L.chave], 'azul') : ''}${(L.detalhes ? [L.detalhes(x)] : detalhesDoItem(x)).map(d => `<div class="small muted">${esc(d)}</div>`).join('')}</div>${lista === 'setores' ? seletorAcesso('contato_' + x.id, contatoPublico(c, x), x.nome || x[L.chave]) : ''}<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}|${x.id}" aria-label="Editar ${esc(nomeItem(L, x))}">Editar</button><button type="button" class="btn sm" data-act="tirarItemFicha" data-arg="${c.id}|${lista}|${x.id}" aria-label="Tirar ${esc(nomeItem(L, x))}">Tirar</button></div>`).join('')}</div>` : `<p class="small muted">${L.vazio}</p>`}
-    <div class="row">${L.atalhos.map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}</div>`;
+    <div class="row">${atalhosDaFicha(lista).map(a => `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||${a}">+ ${a}</button>`).join('')}${L.atalhos.length > 8 ? `<button type="button" class="btn sm" data-act="fichaItem" data-arg="${c.id}|${lista}||">Outro serviço…</button>` : ''}</div>`;
 }
+// 59: lista comprida de atalhos mostra só os 6 mais usados nos prédios; o resto fica em "Outro serviço…"
+const atalhosDaFicha = lista => { const L = LISTAS_FICHA[lista]; if (L.atalhos.length <= 8) return L.atalhos;
+  const usos = {}; db.condominios.forEach(x => (x[lista] || []).forEach(i => { usos[i[L.chave]] = (usos[i[L.chave]] || 0) + 1; }));
+  return L.atalhos.filter(a => a !== 'Outro').map((a, i) => [a, usos[a] || 0, i]).sort((p, q) => q[1] - p[1] || p[2] - q[2]).slice(0, 6).map(p => p[0]); };
 // uma linha por torre, conforme a quantidade. Só redesenha quando muda a quantidade ou o jeito de falar, para não tirar o cursor do lugar
 function linhasTorres(c, n) {
   const el = $('#linhasTorres'), tipo = c.tipoTorre || 'Torre', marca = tipo + n; if (el.dataset.marca === marca) return;
@@ -293,7 +298,7 @@ function lerLogo(c, arq) {
   if (!arq) return;
   const img = new Image(), url = URL.createObjectURL(arq);
   img.onload = () => { const k = Math.min(1, 240 / Math.max(img.width, img.height)), t = document.createElement('canvas'); t.width = Math.max(1, Math.round(img.width * k)); t.height = Math.max(1, Math.round(img.height * k)); t.getContext('2d').drawImage(img, 0, 0, t.width, t.height); c.logo = t.toDataURL('image/png'); URL.revokeObjectURL(url); salvar(); render(); };
-  img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir essa imagem. Tenta outra?'); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir essa imagem. Quer tentar outra?'); };
   img.src = url;
 }
 acoes.tirarLogo = id => { condo(id).logo = ''; salvar(); render(); };
@@ -325,7 +330,7 @@ function primeirosPassos(id) {
   const feitos = passos.filter(p => p[0]).length;
   if (feitos === passos.length) return '';
   return `<section class="secao"><div class="etiqueta">Primeiros passos</div><div class="card"><h3>${esc(c.nome)}<span class="spacer"></span>${tag(`${feitos} de ${passos.length}`, 'azul')}</h3>
-    <div class="steps">${passos.map(([ok, t, d, abrir], n) => `<div class="step ${ok ? 'feito' : ''}"><div class="bola">${ok ? ic('check', 16) : n + 1}</div><div style="flex:1"><b>${t}</b><div class="small muted">${d}</div></div>${ok ? '' : `<button class="btn sm" ${abrir} aria-label="${t}">Começar</button>`}</div>`).join('')}</div></div></section>`;
+    <div class="steps">${passos.map(([ok, t, d, abrir], n) => `<div class="step ${ok ? 'feito' : ''}"><div class="bola">${ok ? ic('check', 16) : n + 1}</div><div class="cresce"><b>${t}</b><div class="small muted">${d}</div></div>${ok ? '' : `<button class="btn sm" ${abrir} aria-label="${t}">Começar</button>`}</div>`).join('')}</div></div></section>`;
 }
 acoes.primeiraConversa = () => { location.hash = '#/whatsapp'; setTimeout(() => acoes.simular(), 60); };
 

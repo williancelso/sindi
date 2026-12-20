@@ -1,6 +1,7 @@
 // Arquivos na conversa com a Sindi: foto (de boleto, contrato, problema no prédio) ou PDF.
 // O arquivo vai junto com a pergunta para a IA ler. Não fica guardado no sistema: some ao recarregar a página.
-// Para a pessoa poder perguntar mais sobre ele, o arquivo continua indo nas próximas perguntas desta conversa.
+// Para a pessoa poder perguntar mais sobre ele, o arquivo vai na pergunta em que veio e nas duas seguintes.
+// Depois disso, vai só o nome: reenviar um PDF em toda pergunta custa caro.
 
 const ANEXO_TIPOS = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_FOTOS_IA = 4, MAX_PDF_IA = 4 * 1024 * 1024;
@@ -39,11 +40,13 @@ function pegarAnexos(m) {
   m.arquivos = anexosSindi.map(a => ({ nome: a.nome, tipo: a.tipo })); // na conversa guardada, só o nome
   anexosDaFala.set(m.em, anexosSindi); anexosSindi = []; desenharAnexos();
 }
-// o que vai para a IA: os arquivos das perguntas desta conversa, do mais novo para o mais antigo, até o limite
+// o que vai para a IA: os arquivos das três últimas perguntas da pessoa, do mais novo para o mais antigo, até o limite
+// (a função sindi-ia corta do mesmo jeito)
+const PERGUNTAS_COM_ARQUIVO = 3;
 function anexosParaIA(conversa) {
   let fotos = 0, pdf = 0, bytes = 0;
   const vai = new Map();
-  for (const m of [...conversa].reverse()) {
+  for (const m of conversa.filter(m => m.de === 'eu').slice(-PERGUNTAS_COM_ARQUIVO).reverse()) {
     const L = m.de === 'eu' && anexosDaFala.get(m.em); if (!L) continue;
     const ok = L.filter(a => { const tam = a.dados.length; if (ehPdf(a) ? pdf >= 1 : fotos >= MAX_FOTOS_IA) return false; if (bytes + tam > 7_000_000) return false; ehPdf(a) ? pdf++ : fotos++; bytes += tam; return true; });
     if (ok.length) vai.set(m.em, ok.map(({ tipo, dados, nome }) => ({ tipo, dados, nome })));
