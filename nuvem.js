@@ -14,6 +14,13 @@ const HOSPEDADO = (() => { try { return window.self !== window.top; } catch (e) 
 const COM_LOGIN = !HOSPEDADO && typeof SUPABASE !== 'undefined' && !!SUPABASE.url && SUPABASE.login;
 // espaço por link: a chave vem no endereço uma vez e fica guardada, para a pessoa voltar direto
 const CHAVE_ESPACO = 'sindi-espaco';
+// resgate (#meu-trabalho): abre o que a pessoa preencheu neste navegador sem link (guardado em sindi-v1),
+// mesmo que depois ela tenha criado um espaço. O link do espaço fica guardado à parte, sem se perder.
+if (location.hash === '#meu-trabalho') {
+  const antes = guardado.ler(CHAVE_ESPACO); if (antes) guardado.gravar(CHAVE_ESPACO + '-antes', antes);
+  guardado.gravar(CHAVE_ESPACO, ''); guardado.gravar('sindi-local', '1');
+  history.replaceState(null, '', location.pathname + location.search + '#/home');
+}
 const ESPACO = (() => {
   if (HOSPEDADO || COM_LOGIN || typeof SUPABASE === 'undefined' || !SUPABASE.url) return '';
   const m = /^#espaco=([\w-]{20,})$/.exec(location.hash);
