@@ -1,11 +1,12 @@
 // Cadastro grátis (banco/016_cadastro_gratis.sql): quem abre o site sem link cria o próprio espaço, sem login.
-// Pede só o nome da pessoa e o do condomínio. O app gera a chave do link aqui (aleatória, 43 letras);
+// Pede o contato de quem cria (nome, WhatsApp, e-mail, papel) e o básico do condomínio (nome, cidade, unidades).
+// O contato vai para a área do dono (dono.html), para a equipe da Sindi falar com a pessoa e mandar o link de novo. O app gera a chave do link aqui (aleatória, 43 letras);
 // o banco guarda só o resumo dela. O link é a entrada: quem perde o link perde o acesso, por isso ele aparece
 // logo na entrada, com botões para copiar e mandar para o próprio WhatsApp.
 //
 // O espaço grátis começa limpo: o condomínio da pessoa, ela na equipe e os modelos da Sindi (checklists gerais,
 // categorias, mensagens automáticas). Cuida de um condomínio só; o banco também confere.
-const LIMITES_GRATIS = { condominios: 1, iaPedidos: 40, arquivosMb: 30 };
+const LIMITES_GRATIS = { condominios: 1, iaPedidos: 300, arquivosMb: 30 };
 const planoGratis = () => !!ESPACO && nuvem.eu?.plano === 'gratis';
 const podeCadastrarGratis = () => !COMPARTILHADO && !HOSPEDADO && typeof SUPABASE !== 'undefined' && !!SUPABASE.url;
 const CHAVE_NOVO = CHAVE_ESPACO + '-novo';
@@ -16,15 +17,15 @@ function novaChave() {
 }
 
 // os dados de um espaço novo: nada dos exemplos, só o que serve para qualquer prédio
-function dadosDoZero(nome, condominio) {
-  const d = criarDadosIniciais(), cid = uid('c'), u = uid('u');
+function dadosDoZero(f) {
+  const nome = f.nome.slice(0, 120), condominio = f.condominio.slice(0, 120), d = criarDadosIniciais(), cid = uid('c'), u = uid('u');
   const MODELOS = ['checklists', 'gatilhos'];
   for (const k of Object.keys(d)) if (Array.isArray(d[k]) && !MODELOS.includes(k)) d[k] = [];
   d.checklists = d.checklists.filter(c => !c.condoId);
   d.inventario = {}; d.series = {};
-  d.condominios = [{ id: cid, nome: condominio, slug: emLink(condominio) || 'condominio', fluxoMorador: 'Aprovação', criadoEm: hojeIso() }];
-  d.usuarios = [{ id: u, nome, email: '', papel: 'Síndico', status: 'Ativo' }];
-  d.empresa = { ...d.empresa, nome, email: '', telefone: '', grupoWhats: '' };
+  d.condominios = [{ id: cid, nome: condominio, slug: emLink(condominio) || 'condominio', fluxoMorador: 'Aprovação', criadoEm: hojeIso(), ...(f.cidade ? { cidade: f.cidade } : {}), ...(f.unidades ? { unidades: Number(f.unidades) } : {}) }];
+  d.usuarios = [{ id: u, nome, email: f.email || '', telefone: f.telefone || '', papel: f.papel || 'Síndico', status: 'Ativo' }];
+  d.empresa = { ...d.empresa, nome, email: f.email || '', telefone: f.telefone || '', grupoWhats: '' };
   Object.assign(d.config, { iaPorCondo: { [cid]: true }, sindicoPrincipal: u, filtrosSalvos: [], relatoriosSalvos: [],
     appModulos: { [cid]: { chamados: true, compartilhadas: true, documentos: true, notificacoes: true, sindi: true } } });
   d.ui = { condo: cid, viewAtiv: 'lista', userId: u, boasVindasVisto: true }; // a apresentação vem depois do link (mostrarLinkNovo)
@@ -35,10 +36,18 @@ acoes.comecarGratis = () => {
   if (!podeCadastrarGratis()) return;
   formulario({ titulo: 'Começar grátis', textoSalvar: 'Criar meu espaço', campos: [
     { k: '_sobre', inteiro: true, desenhar: () => `<p class="sem-margem-topo">Grátis para cuidar de um condomínio. Sem senha: você entra por um link só seu.</p>` },
-    { k: 'nome', rotulo: 'Seu nome', obrig: true, inteiro: true, dica: 'Ex.: Ana Ribeiro' },
-    { k: 'condominio', rotulo: 'Nome do condomínio', obrig: true, inteiro: true, dica: 'Ex.: Residencial das Palmeiras' }],
+    { k: 'nome', rotulo: 'Seu nome', obrig: true, dica: 'Ex.: Ana Ribeiro' },
+    { k: 'telefone', rotulo: 'WhatsApp', obrig: true, tipo: 'tel', dica: 'Ex.: (11) 98888-7777' },
+    { k: 'email', rotulo: 'E-mail', tipo: 'email', dica: 'Ex.: ana@email.com' },
+    { k: 'papel', rotulo: 'Você é', tipo: 'select', opcoes: ['Síndico profissional', 'Síndico morador', 'Administradora', 'Subsíndico ou conselheiro', 'Outro'] },
+    { k: 'condominio', rotulo: 'Nome do condomínio', obrig: true, dica: 'Ex.: Residencial das Palmeiras' },
+    { k: 'cidade', rotulo: 'Cidade', dica: 'Ex.: Vitória' },
+    { k: 'unidades', rotulo: 'Quantas unidades', tipo: 'number' },
+    { k: '_lgpd', inteiro: true, desenhar: () => `<p class="small muted sem-margem">A equipe da Sindi usa o seu contato só para falar com você sobre a Sindi e mandar o seu link, se você perder.</p>` }],
+    largo: true,
     aoSalvar: d => {
       if (d.nome.length < 2 || d.condominio.length < 2) { toast('Escreva o seu nome e o nome do condomínio.'); return false; }
+      if (String(d.telefone).replace(/\D/g, '').length < 10) { toast('Confira o WhatsApp, com o DDD.'); return false; }
       setTimeout(() => criarEspacoGratis(d), 60);
     } });
 };
@@ -48,7 +57,7 @@ async function criarEspacoGratis(d) {
   abrindo(true);
   try {
     const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/espaco_criar_gratis`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chave, nome: d.condominio.slice(0, 120) }), signal: AbortSignal.timeout(20000) });
+      body: JSON.stringify({ chave, nome: d.condominio.slice(0, 120), contato: { nome: d.nome, telefone: d.telefone, email: d.email, papel: d.papel, cidade: d.cidade, unidades: d.unidades ? String(d.unidades) : '' } }), signal: AbortSignal.timeout(20000) });
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw Object.assign(new Error(e.message || 'erro'), { codigo: e.code }); }
   } catch (e) {
     abrindo(false);
@@ -56,7 +65,7 @@ async function criarEspacoGratis(d) {
   }
   // o espaço novo não leva nada de outro espaço que este navegador tenha aberto antes; a demonstração fica intacta
   esquecerEspaco();
-  guardado.gravar(CHAVE_ESPACO + '-pessoa', JSON.stringify(dadosDoZero(d.nome.slice(0, 120), d.condominio.slice(0, 120))));
+  guardado.gravar(CHAVE_ESPACO + '-pessoa', JSON.stringify(dadosDoZero(d)));
   guardado.gravar(CHAVE_ESPACO, chave);
   guardado.gravar(CHAVE_NOVO, '1');
   history.replaceState(null, '', location.pathname + location.search);

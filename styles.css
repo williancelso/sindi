@@ -1039,3 +1039,5 @@ span.num-chip{cursor:default}span.num-chip:hover{border-color:var(--linha)}
 .nota-telhado{color:var(--telhado)}
 /* cadastro grátis: o botão do topo só aparece na demonstração */
 .btn[hidden]{display:none}#btnGratis{white-space:nowrap}
+/* área do dono: a tabela usa a largura toda */
+.pagina-dono .content>*{max-width:1280px}
