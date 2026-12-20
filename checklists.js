@@ -63,7 +63,7 @@ const ocorrencias = ck => db.atividades.filter(a => a.checklistId === ck.id);
 const comecou = a => Object.keys(a).some(k => /^(ck|co|foto|termo)_/.test(k));
 const ultimaAberta = ck => ocorrencias(ck).filter(aberta).sort((a, b) => a.prazo < b.prazo ? 1 : -1)[0];
 const itensCopia = ck => ck.itens.map(i => ({ ...i }));
-const jeitoDe = ck => ({ etapas: !!ck.etapas, termo: !!ck.termo });
+const jeitoDe = ck => ({ etapas: !!ck.etapas, termo: !!ck.termo, detalhes: !!ck.detalhes });
 function criarOcorrencia(ck, data, condoId = ck.condoId) {
   const fixo = `${ck.id}-${data}`; // o mesmo dia tem sempre o mesmo id: duas pessoas finalizando juntas não criam duas
   const livre = ck.condoId && !ativ(fixo) && !db.lixeira.some(l => l.item.id === fixo);
@@ -180,7 +180,7 @@ rotas.checklist = id => {
       ${linhas.length > fck.mais ? `<button class="link mt" data-act="fckMais">Ver mais (${linhas.length - fck.mais})</button>` : ''}</div>
     <div><div class="card"><h3>Série</h3><div class="info ck-info">${info('Repetição', esc(quandoRepete(ck)))}${info('Responsável', esc(ck.responsavel ? nomeUser(ck.responsavel) : '—'))}${repete(ck) ? info('Início', fmt(ck.inicio)) + info('Término', ck.fim ? fmt(ck.fim) : 'Sem término') : ''}${info('Pendentes', ab.length)}${info('Concluídas', feitas.length)}</div>
       ${repete(ck) ? `<p class="small muted acima-12">Mais ${contadas} agendada${contadas === 1 ? '' : 's'} até ${fmt(ck.fim && ck.fim < emSeisMeses ? ck.fim : emSeisMeses)}.</p>` : ''}</div>
-      <div class="card mt"><h3>Itens (${ck.itens.length})</h3>${[ck.etapas && 'Confere na entrada e na saída (check-in e checkout).', ck.termo && 'Pede o termo de entrega e devolução da chave, com assinatura.'].filter(Boolean).map(x => `<p class="small muted">${x}</p>`).join('')}
+      <div class="card mt"><h3>Itens (${ck.itens.length})</h3>${[ck.etapas && 'Confere na entrada e na saída (check-in e checkout).', ck.termo && 'Pede o termo de entrega e devolução da chave, com assinatura.', ck.detalhes && 'Pede como ficou ao marcar cada item como conforme.'].filter(Boolean).map(x => `<p class="small muted">${x}</p>`).join('')}
         <div class="ck-itens">${emGrupos(ck.itens, itemDaSerie, s => `<ul>${s}</ul>`, tituloArea(ck))}</div><p class="small muted acima-10">A foto de como é o item ajuda quem confere a tirar a dúvida.</p></div></div></div>`;
 };
 acoes.fckStatus = (_, el) => { fck.status = el.value; fck.mais = 20; render(); };
@@ -266,7 +266,8 @@ function montarChecklist(ck) {
   abrirModal({ titulo: novo ? 'Novo checklist' : 'Editar checklist', largo: true,
     corpo: `<form id="frmCk" onsubmit="return false"><div class="grid g2">${campos1.map(f => `<div>${C[f.k]}</div>`).join('')}</div>${C.recorrencia}<div class="ck-dias">${C.dias}</div><div class="grid g2 ck-prazos"><div>${C.inicio}</div><div>${C.fim}</div></div>
       <fieldset class="f opcoes"><legend>Jeito de conferir</legend><label class="chk"><input type="checkbox" id="ckEtapas" ${ck.etapas ? 'checked' : ''}> Na entrada e na saída (check-in e checkout), como no salão em dia de festa</label>
-        <label class="chk"><input type="checkbox" id="ckTermo" ${ck.termo ? 'checked' : ''}> Com o termo de entrega e devolução da chave, assinado na hora</label></fieldset>
+        <label class="chk"><input type="checkbox" id="ckTermo" ${ck.termo ? 'checked' : ''}> Com o termo de entrega e devolução da chave, assinado na hora</label>
+        <label class="chk"><input type="checkbox" id="ckDetalhes" ${ck.detalhes ? 'checked' : ''}> Pedir como ficou ao marcar cada item como conforme</label></fieldset>
       <h3>O que conferir</h3><div id="ckAreas"></div><div id="ckInv"></div>
       <label class="f"><span>Outros itens, fora das áreas, um por linha</span><textarea id="ckOutros" class="min-alto-150" placeholder="Móveis:&#10;Mesas&#10;Cadeiras&#10;Eletros:&#10;Micro-ondas">${esc(textoAntes)}</textarea><small class="muted">Para separar por área, escolha as áreas acima.</small></label>
       <div class="row"><button type="button" class="btn sm ia" id="ckSugerir">Sugerir itens com a Sindi</button></div>
@@ -323,7 +324,7 @@ function montarChecklist(ck) {
       $('#btnSalvar').onclick = () => {
         const d = lerCampos(todos, bg);
         if (!d.nome) return toast('Falta só o nome.');
-        Object.assign(d, { etapas: $('#ckEtapas').checked, termo: $('#ckTermo').checked });
+        Object.assign(d, { etapas: $('#ckEtapas').checked, termo: $('#ckTermo').checked, detalhes: $('#ckDetalhes').checked });
         const inventario = doInventario(d.condoId), lista = [], vistos = new Set(), antigo = id => itens.find(x => x.id === id);
         const resto = v => ({ grupo: v?.grupo || '', ...(v?.foto ? { foto: v.foto } : {}) });
         const por = (i, grupo) => { if (vistos.has(i.id)) return; vistos.add(i.id); lista.push({ id: i.id, itemId: i.id, texto: i.nome + (i.local && semAcento(i.local) !== semAcento(d.local) ? ` (${i.local})` : ''), ...resto(antigo(i.id)), ...(grupo !== undefined ? { grupo } : {}) }); };
@@ -381,7 +382,7 @@ function cartaoChecklist(a, naSerie, naPortaria) {
     const P = porFase.map(L => L[x.i]);
     const G = naPortaria ? [] : [...new Set(P.map(y => geradaPor(a, y) || (y.sit === 'Não conforme' && ab ? cuidando(a, y) : null)).filter(Boolean))];
     const notas = P.filter(y => y.obs).map(y => `<div class="small">${a.etapas ? `<b>${FASES[y.fase]}:</b> ` : ''}${esc(y.obs)}</div>`).join('');
-    const botoes = ab ? `<div class="ck-fases">${P.map(y => `<div class="ck-botoes">${a.etapas ? `<span class="ck-fase">${FASES[y.fase]}</span>` : ''}${bt(y, 'Conforme')}${bt(y, 'Não conforme')}<button class="btn sm" data-act="ckAnotar" data-arg="${a.id}|${y.k}">Obs. e foto</button></div>`).join('')}</div>` : '';
+    const botoes = ab ? `<div class="ck-fases">${P.map(y => `<div class="ck-botoes">${a.etapas ? `<span class="ck-fase">${FASES[y.fase]}</span>` : ''}${bt(y, 'Conforme')}${bt(y, 'Não conforme')}<button class="btn sm" data-act="ckFoto" data-arg="${a.id}|${y.k}">${ic('camera', 15)} Foto</button><button class="btn sm" data-act="ckAnotar" data-arg="${a.id}|${y.k}">Anotar</button></div>`).join('')}</div>` : '';
     return `<div class="ck-item"><div class="ck-texto"><b>${esc(x.texto)}</b>${x.foto && x.id ? ` <button class="link" data-act="comoE" data-arg="${a.id}|${x.id}">Ver como é</button>` : ''}${ab ? '' : ' ' + P.map(marca).join(' ')}${notas}${G.map(g => `<div class="small"><a href="#/atividade/${g.id}">#${g.num} ${esc(g.status)}</a></div>`).join('')}</div>
       ${botoes}${P.map(y => fotosHtml(a, y.k)).join('')}</div>`;
   };
@@ -389,38 +390,105 @@ function cartaoChecklist(a, naSerie, naPortaria) {
   // cada área fecha com a foto do local (opcional) e avisa, sem alarme, quando passou da hora dela
   const todos = respostas(a).map((x, i) => ({ ...x, i })), doDia = todos.filter(x => !deUso(x)), uso = todos.filter(deUso);
   const passou = g => ab && a.prazo === hojeIso() && horaDaArea(ck, g) && horaAgora() > horaDaArea(ck, g) && doDia.some(x => (x.grupo || '') === g && !x.sit);
-  const tituloG = g => tituloArea(ck)(g) + (passou(g) ? ' ' + tag('Passou da hora', 'laranja') : '');
-  const fimArea = (html, g) => { if (!g || !ck?.areas) return html; const k = 'local_' + emLink(g);
+  const mexeArea = g => ab && !naPortaria && g && g !== APOS_USO ? ` <span class="ck-area-acoes"><button class="btn icone ck-area-btn" data-act="ckArea" data-arg="${a.id}|${esc(g)}" aria-label="Mudar o nome da área ${esc(g)}">${ic('editar', 15)}</button><button class="btn icone ck-area-btn" data-act="ckTirarArea" data-arg="${a.id}|${esc(g)}" aria-label="Tirar a área ${esc(g)}">${ic('lixo', 15)}</button></span>` : '';
+  const tituloG = g => tituloArea(ck)(g) + (passou(g) ? ' ' + tag('Passou da hora', 'laranja') : '') + mexeArea(g);
+  // sem modelo, cada grupo é uma área e também ganha a foto do local
+  const fimArea = (html, g) => { if (!g || g === APOS_USO || (ck && !ck.areas)) return html; const k = 'local_' + emLink(g);
     return html + `<div class="ck-local">${ab && !naPortaria ? `<button class="btn sm" data-act="ckFoto" data-arg="${a.id}|${k}">${ic('camera', 16)} Foto do local</button>` : ''}${fotosHtml(a, k)}</div>`; };
   const titulo = `${naSerie ? `Conferência de ${fmt(a.prazo)}` : 'Checklist'} · ${feitos} de ${R.length}`;
-  return `<div class="card ${naSerie ? '' : 'mt'}"><div class="row"><h3 class="cresce">${titulo}</h3>${naPortaria ? '' : naSerie ? `<button class="link" data-go="#/atividade/${a.id}">Abrir a atividade #${a.num}</button>` : ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
+  return `<div class="card ${naSerie ? '' : 'mt'}"><div class="row"><h3 class="cresce">${titulo}</h3><button class="link" data-act="ckPauta" data-arg="${a.id}">Ver em tópicos</button>${naPortaria ? '' : naSerie ? `<button class="link" data-go="#/atividade/${a.id}">Abrir a atividade #${a.num}</button>` : ck ? `<button class="link" data-go="#/checklist/${ck.id}">Ver a série</button>` : ''}</div>
     ${a.etapas && ab ? '<p class="small muted">Marque cada item na entrada (check-in) e de novo na saída (checkout).</p>' : ''}
     ${emGrupos(doDia, linha, fimArea, tituloG)}
     ${uso.length ? `<div class="ck-uso"><h4 class="ck-grupo">${APOS_USO}</h4><p class="small muted abaixo-6">Confira quando alguém usar. Não conta para finalizar o dia.</p>${uso.map(linha).join('')}</div>` : ''}
-    ${ab ? `<div class="row mt">${faltaEm ? `<button class="btn" data-act="ckResto" data-arg="${a.id}|${faltaEm}">${ic('check', 16)} ${a.etapas ? `O resto do ${FASES[faltaEm].toLowerCase()} está conforme` : 'O resto está conforme'}</button>` : naPortaria ? '<p class="small muted sem-margem">Tudo marcado. A equipe finaliza.</p>' : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}${naPortaria ? '' : `<button class="link" data-act="ckMaisItem" data-arg="${a.id}">+ Item só desta vez</button>`}</div>` : ''}</div>
+    ${ab ? `<div class="row mt">${faltaEm ? `<button class="btn" data-act="ckResto" data-arg="${a.id}|${faltaEm}">${ic('check', 16)} ${a.etapas ? `O resto do ${FASES[faltaEm].toLowerCase()} está conforme` : 'O resto está conforme'}</button>` : naPortaria ? '<p class="small muted sem-margem">Tudo marcado. A equipe finaliza.</p>' : `<button class="btn ok" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 17)} Finalizar</button>`}${naPortaria ? '' : `<button class="link" data-act="ckMaisItem" data-arg="${a.id}">${ck ? '+ Item só desta vez' : '+ Item'}</button>`}</div>` : ''}</div>
   ${a.termo ? cartaoTermo(a) : ''}`;
 }
 const respostaDe_ = (a, k) => todasRespostas(a).find(x => x.k === k);
-acoes.ckConforme = arg => { const [a, k] = doArg(arg), era = respostaDe_(a, k), obs = era.sit !== 'Não conforme' && era.obs; a[k] = { sit: era.sit === 'Conforme' ? '' : 'Conforme', ...(obs ? { obs } : {}) }; salvar(); render(); };
+acoes.ckConforme = arg => { const [a, k] = doArg(arg), era = respostaDe_(a, k); if (a.detalhes && era.sit !== 'Conforme') return anotarItem(arg, 'ok'); const obs = era.sit !== 'Não conforme' && era.obs; a[k] = { sit: era.sit === 'Conforme' ? '' : 'Conforme', ...(obs ? { obs } : {}) }; salvar(); render(); };
 acoes.ckResto = arg => { const [id, fase = 'ck'] = arg.split('|'), a = ativ(id); respostas(a, fase).filter(x => !x.sit && !deUso(x)).forEach(x => { a[x.k] = { sit: 'Conforme' }; }); salvar(); render(); };
-acoes.ckMaisItem = id => formulario({ titulo: 'Mais um item', campos: [{ k: 'texto', rotulo: 'O que conferir', obrig: true }], aoSalvar: d => { const a = ativ(id); a.checklist = [...a.checklist, { id: uid('t'), texto: d.texto }]; } });
-// não conforme pede o motivo; "Obs. e foto" guarda uma nota e fotos sem mudar a marcação
-function anotarItem(arg, naoConforme) {
-  const [a, k] = doArg(arg), x = respostaDe_(a, k), precisa = naoConforme || x.sit === 'Não conforme';
-  abrirModal({ titulo: nomeConferido(a, x) + (naoConforme ? ': não conforme' : ''), corpo: `<label class="f"><span>${precisa ? 'O que aconteceu? *' : 'Observação'}</span><textarea id="ckObs" placeholder="${precisa ? 'Ex.: quebrada' : 'Ex.: duas cadeiras estão no depósito'}">${esc(x.obs || '')}</textarea></label><div id="ckFotos">${fotosHtml(a, k)}</div><button class="btn sm" id="ckAddFoto">+ Foto</button>`,
+acoes.ckMaisItem = id => formulario({ titulo: 'Mais um item', campos: [{ k: 'texto', rotulo: 'O que conferir', obrig: true },
+  { k: 'grupo', rotulo: 'Área', nota: 'Opcional. Ex.: Salão de jogos. Os itens da mesma área ficam juntos.', sugestoes: () => gruposDe(ativ(id).checklist || []).filter(g => g && g !== APOS_USO) }],
+  aoSalvar: d => { const a = ativ(id); a.checklist = [...a.checklist, { id: uid('t'), texto: d.texto, ...(d.grupo ? { grupo: d.grupo } : {}) }]; } });
+// não conforme pede o motivo; conforme pede como ficou, quando o checklist pede detalhes ('ok');
+// "Anotar" guarda uma nota e fotos sem mudar a marcação
+function anotarItem(arg, modo) {
+  const [a, k] = doArg(arg), x = respostaDe_(a, k), naoConforme = modo === 'nc', ok = modo === 'ok', precisa = naoConforme || ok || (!modo && x.sit === 'Não conforme');
+  const rotulo = ok ? 'Como ficou? *' : precisa ? 'O que aconteceu? *' : 'Observação', dica = ok ? 'Ex.: limpo, troquei duas lâmpadas' : precisa ? 'Ex.: quebrada' : 'Ex.: duas cadeiras estão no depósito';
+  abrirModal({ titulo: nomeConferido(a, x) + (naoConforme ? ': não conforme' : ok ? ': conforme' : ''), corpo: `<label class="f"><span>${rotulo}</span><textarea id="ckObs" placeholder="${dica}">${esc(ok && x.sit !== 'Conforme' ? '' : x.obs || '')}</textarea></label><div id="ckFotos">${fotosHtml(a, k)}</div><button class="btn sm" id="ckAddFoto">+ Foto</button>`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">Salvar</button>',
     aoAbrir: bg => {
       carregarFotos(bg);
       $('#ckAddFoto').onclick = () => fotografar(a.id, k, () => { const el = $('#ckFotos'); if (el) { el.innerHTML = fotosHtml(comFotos(a.id), k); carregarFotos(el); } });
       $('#btnSalvar').onclick = () => {
-        const obs = limpa($('#ckObs').value); if (precisa && !obs) return toast('Me conta o que aconteceu.');
+        const obs = limpa($('#ckObs').value); if (precisa && !obs) return toast(ok ? 'Me conta como ficou.' : 'Me conta o que aconteceu.');
         const at = comFotos(a.id); if (!at) return fecharModal();
-        at[k] = { sit: naoConforme ? 'Não conforme' : respostaDe_(at, k).sit || '', ...(obs ? { obs } : {}) }; salvar(); fecharModal(); render();
+        at[k] = { sit: naoConforme ? 'Não conforme' : ok ? 'Conforme' : respostaDe_(at, k).sit || '', ...(obs ? { obs } : {}) }; salvar(); fecharModal(); render();
       };
     } });
 }
-acoes.ckNaoConforme = arg => anotarItem(arg, true);
-acoes.ckAnotar = arg => anotarItem(arg, false);
+acoes.ckNaoConforme = arg => anotarItem(arg, 'nc');
+acoes.ckAnotar = arg => anotarItem(arg, '');
+
+// ---------- a área na própria conferência ----------
+// mudar o nome ou tirar vale só para esta conferência ou também para as próximas (no modelo)
+const areaDoArg = arg => { const i = arg.indexOf('|'), a = ativ(arg.slice(0, i)); return [a, arg.slice(i + 1), a && checklist(a.checklistId)]; };
+const VALE = ['Esta e as próximas conferências', 'Só esta conferência'];
+// as outras conferências abertas seguem o modelo; esta fica como está, com os itens só desta vez
+const seguirModelo = (ck, a) => { const L = a.checklist; acertarAberta(ck); a.checklist = L; };
+acoes.ckArea = arg => {
+  const [a, g, ck] = areaDoArg(arg); if (!a) return;
+  formulario({ titulo: 'Nome da área', valores: { nome: g, vale: VALE[0] },
+    campos: [{ k: 'nome', rotulo: 'Nome da área', obrig: true }, ...(ck ? [{ k: 'vale', rotulo: 'Vale para', tipo: 'select', semVazio: true, opcoes: VALE }] : [])],
+    aoSalvar: d => {
+      const novo = d.nome; if (novo === g) return;
+      if (novo === APOS_USO) { toast('Esse nome é da área de depois de cada uso. Escolha outro.'); return false; }
+      const de = 'local_' + emLink(g), para = 'local_' + emLink(novo);
+      (a.checklist || []).forEach(c => { if ((c.grupo || '') === g) c.grupo = novo; });
+      Object.keys(a).filter(x => x.startsWith('foto_') && a[x]?.item === de).forEach(x => { a[x] = { ...a[x], item: para }; });
+      if (ck && d.vale === VALE[0]) {
+        ck.itens.forEach(i => { if ((i.grupo || '') === g) i.grupo = novo; });
+        if (ck.areas?.[g]) { ck.areas[novo] = ck.areas[g]; delete ck.areas[g]; }
+        seguirModelo(ck, a);
+      }
+      toast('Área renomeada.');
+    } });
+};
+acoes.ckTirarArea = arg => {
+  const [a, g, ck] = areaDoArg(arg); if (!a) return;
+  const n = (a.checklist || []).filter(c => (c.grupo || '') === g).length;
+  const tirar = noModelo => {
+    if (noModelo && !ck.itens.some(i => (i.grupo || '') !== g)) return toast('O checklist precisa de pelo menos uma área com itens.');
+    a.checklist = (a.checklist || []).filter(c => (c.grupo || '') !== g);
+    if (noModelo) { ck.itens = ck.itens.filter(i => (i.grupo || '') !== g); if (ck.areas) delete ck.areas[g]; seguirModelo(ck, a); }
+    salvar(); fecharModal(); render(); toast('Área tirada.');
+  };
+  abrirModal({ titulo: 'Tirar a área', corpo: `<p>A área <b>${esc(g)}</b> sai com ${n === 1 ? 'o item dela' : `os ${n} itens dela`}.</p>`,
+    rodape: `<button class="btn" data-fechar>Cancelar</button>${ck ? '<button class="btn" id="ckTirarSo">Só desta vez</button><button class="btn pri" id="ckTirarSempre">Desta e das próximas</button>' : '<button class="btn pri" id="ckTirarSo">Tirar</button>'}`,
+    aoAbrir: () => { $('#ckTirarSo').onclick = () => tirar(false); if (ck) $('#ckTirarSempre').onclick = () => tirar(true); } });
+};
+
+// ---------- a conferência em tópicos, como uma pauta ----------
+// cada área é um tópico numerado e cada item um subtópico, com a marcação e a nota. Dá para copiar ou mandar no WhatsApp
+function topicosDe(a) {
+  const R = fasesDe(a).map(f => respostas(a, f)), L = R[0].map((x, i) => ({ ...x, i }));
+  const situacao = y => y.sit ? y.sit + (y.obs ? ': ' + y.obs : '') : 'a conferir';
+  const marcaDo = x => R.map(F => F[x.i]).map(y => (a.etapas ? FASES[y.fase] + ': ' : '') + situacao(y)).join('; ');
+  return gruposDe(L).map(g => ({ titulo: g || 'Itens', itens: L.filter(x => (x.grupo || '') === g).map(x => ({ texto: x.texto, marca: marcaDo(x), sits: R.map(F => F[x.i].sit) })) }));
+}
+function pautaTexto(a) {
+  const T = topicosDe(a);
+  return [`${a.assunto} · ${fmt(a.prazo)}`, ...T.map((t, n) => [`${n + 1}. ${t.titulo}`, ...t.itens.map((x, m) => `   ${n + 1}.${m + 1}. ${x.texto} (${x.marca})`)].join('\n'))].join('\n\n');
+}
+acoes.ckPauta = id => {
+  const a = ativ(id); if (!a) return;
+  const T = topicosDe(a), texto = pautaTexto(a);
+  const cor = S => S.includes('Não conforme') ? 'laranja' : S.every(x => x === 'Conforme') ? 'verde' : '';
+  const corpo = `<p class="small muted sem-margem-topo">${esc(a.assunto)} · ${fmt(a.prazo)}</p><ol class="pauta">${T.map((t, n) => `<li><div class="pauta-topico"><span class="pauta-num">${n + 1}.</span>${esc(t.titulo)}</div>
+    <ol>${t.itens.map((x, m) => `<li><span class="pauta-num">${n + 1}.${m + 1}.</span><span class="cresce">${esc(x.texto)}<span class="small muted pauta-marca">${esc(x.marca)}</span></span>${cor(x.sits) ? ' ' + tag(x.sits.includes('Não conforme') ? 'Não conforme' : 'Conforme', cor(x.sits)) : ''}</li>`).join('')}</ol></li>`).join('')}</ol>`;
+  abrirModal({ titulo: 'Checklist em tópicos', largo: true, corpo,
+    rodape: `<a class="btn esquerda" href="https://wa.me/?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">Mandar no WhatsApp</a><button class="btn" data-fechar>Fechar</button><button class="btn pri" id="ckCopiarPauta">${ic('copiar', 16)} Copiar</button>`,
+    aoAbrir: () => { $('#ckCopiarPauta').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(texto) : Promise.reject()).then(() => toast('Copiado. É só colar.'), () => mostrarParaCopiar('Checklist em tópicos', texto)); } });
+};
 acoes.checklist = id => { const a = ativ(id); a.checklist = gerarChecklist(a).map(c => ({ id: uid('t'), texto: c.texto })); salvar(); render(); };
 
 // ---------- foto de como o item é ----------

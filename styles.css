@@ -1045,3 +1045,14 @@ span.num-chip{cursor:default}span.num-chip:hover{border-color:var(--linha)}
 .entrada-cadastro{align-items:flex-start}.entrada-cadastro .cartao{width:min(680px,100%);margin:auto}.entrada-cadastro .cena{aspect-ratio:1400/420}
 /* palavras que não se separam na quebra de linha (o predinho fica com a última palavra do título) */
 .junto{white-space:nowrap}
+
+/* checklist em tópicos, como uma pauta */
+.pauta,.pauta ol{list-style:none;margin:0;padding:0}
+.pauta>li{margin:0 0 16px}
+.pauta-topico{font-weight:700;color:var(--texto);margin-bottom:6px}
+.pauta ol{padding-left:22px}
+.pauta ol li{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--linha)}
+.pauta-num{color:var(--telhado-escuro);font-variant-numeric:tabular-nums;margin-right:6px;flex:none}
+.pauta-marca{display:block}
+.ck-area-acoes{display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle;letter-spacing:0;text-transform:none}
+.ck-area-btn{width:32px;min-height:32px}
