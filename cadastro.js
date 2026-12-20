@@ -32,10 +32,7 @@ function dadosDoZero(f) {
   return d;
 }
 
-acoes.comecarGratis = () => {
-  if (!podeCadastrarGratis()) return;
-  formulario({ titulo: 'Começar grátis', textoSalvar: 'Criar meu espaço', campos: [
-    { k: '_sobre', inteiro: true, desenhar: () => `<p class="sem-margem-topo">Grátis para cuidar de um condomínio. Sem senha: você entra por um link só seu.</p>` },
+const CAMPOS_CADASTRO = [
     { k: 'nome', rotulo: 'Seu nome', obrig: true, dica: 'Ex.: Ana Ribeiro' },
     { k: 'telefone', rotulo: 'WhatsApp', obrig: true, tipo: 'tel', dica: 'Ex.: (11) 98888-7777' },
     { k: 'email', rotulo: 'E-mail', tipo: 'email', dica: 'Ex.: ana@email.com' },
@@ -43,14 +40,45 @@ acoes.comecarGratis = () => {
     { k: 'condominio', rotulo: 'Nome do condomínio', obrig: true, dica: 'Ex.: Residencial das Palmeiras' },
     { k: 'cidade', rotulo: 'Cidade', dica: 'Ex.: Vitória' },
     { k: 'unidades', rotulo: 'Quantas unidades', tipo: 'number' },
-    { k: '_lgpd', inteiro: true, desenhar: () => `<p class="small muted sem-margem">A equipe da Sindi usa o seu contato só para falar com você sobre a Sindi e mandar o seu link, se você perder.</p>` }],
-    largo: true,
-    aoSalvar: d => {
-      if (d.nome.length < 2 || d.condominio.length < 2) { toast('Escreva o seu nome e o nome do condomínio.'); return false; }
-      if (String(d.telefone).replace(/\D/g, '').length < 10) { toast('Confira o WhatsApp, com o DDD.'); return false; }
-      setTimeout(() => criarEspacoGratis(d), 60);
-    } });
-};
+    { k: '_lgpd', inteiro: true, desenhar: () => `<p class="small muted sem-margem">A equipe da Sindi usa o seu contato só para falar com você sobre a Sindi e mandar o seu link, se você perder.</p>` }];
+// devolve o que falta, ou nada se está tudo certo
+function faltaNoCadastro(d) {
+  if (d.nome.length < 2 || d.condominio.length < 2) return 'Escreva o seu nome e o nome do condomínio.';
+  if (String(d.telefone).replace(/\D/g, '').length < 10) return 'Confira o WhatsApp, com o DDD.';
+  return '';
+}
+const CHAVE_DEMO = 'sindi-demo'; // quem escolheu ver a demonstração não cai de novo na tela de entrada
+acoes.comecarGratis = () => { if (podeCadastrarGratis()) { guardado.gravar(CHAVE_DEMO, ''); location.hash = ''; telaDeEntrada(); } };
+
+// ---------- a tela de entrada: o cadastro vem antes do sistema ----------
+// Aparece para quem abre a Sindi sem um link de espaço. Devolve true quando aparece (o sistema espera).
+function telaDeEntrada() {
+  if (!podeCadastrarGratis() || ESPACO) return false;
+  if (guardado.ler(CHAVE_DEMO) === '1' && location.hash !== '#comecar') return false;
+  fecharModal(); document.body.classList.add('fechado');
+  $('#entrada')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="entrada" class="entrada entrada-cadastro"><div class="cartao">
+    <img class="cena" src="img/cena-jardim.png" alt="A Sindi acenando no jardim do prédio">
+    <div class="miolo"><div class="etiqueta">Sindi · Gestão de condomínio</div><h1 class="titulo-calmo">Comece a usar a Sindi <span class="predinho" aria-hidden="true"></span></h1>
+      <p class="muted sem-margem-topo">Grátis para cuidar de um condomínio. Sem senha: você recebe um link só seu e entra por ele.</p>
+      <form class="grid g2" id="formEntrada" onsubmit="return false">${CAMPOS_CADASTRO.map(f => `<div class="${f.inteiro ? 'linha-inteira' : ''}">${campo(f, '')}</div>`).join('')}</form>
+      <p id="msgEntrada" role="status" aria-live="polite"></p>
+      <button class="btn pri" id="btnEntrar">Criar meu espaço</button>
+      <p class="small muted centro acima-12">Já tem o seu link? Abra o link que você recebeu.<br><a href="#" id="verDemo">Só quero conhecer: ver a demonstração</a></p>
+    </div></div></div>`);
+  const raiz = $('#entrada'), msg = t => { $('#msgEntrada').textContent = t; };
+  $('#formEntrada').addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
+  $('#formEntrada').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#btnEntrar').click(); } });
+  $('#btnEntrar').onclick = () => {
+    const d = lerCampos(CAMPOS_CADASTRO, raiz), falta = CAMPOS_CADASTRO.filter(f => f.obrig && !d[f.k]);
+    if (falta.length) { falta.forEach(f => $(`[name="${f.k}"]`, raiz)?.closest('.f')?.classList.add('falta')); $(`[name="${falta[0].k}"]`, raiz)?.focus(); return msg('Falta só: ' + falta.map(f => f.rotulo).join(', ')); }
+    const erro = faltaNoCadastro(d); if (erro) return msg(erro);
+    msg(''); criarEspacoGratis(d);
+  };
+  $('#verDemo').onclick = e => { e.preventDefault(); guardado.gravar(CHAVE_DEMO, '1'); raiz.remove(); document.body.classList.remove('fechado'); history.replaceState(null, '', location.pathname + location.search + '#/home'); render(); comecarExperiencia(); };
+  setTimeout(() => $('[name="nome"]', raiz)?.focus(), 50);
+  return true;
+}
 
 async function criarEspacoGratis(d) {
   const chave = novaChave();
@@ -61,7 +89,8 @@ async function criarEspacoGratis(d) {
     if (!r.ok) { const e = await r.json().catch(() => ({})); throw Object.assign(new Error(e.message || 'erro'), { codigo: e.code }); }
   } catch (e) {
     abrindo(false);
-    return toast(e.codigo === '54000' ? 'Muitos espaços foram criados daqui hoje. Tente de novo amanhã?' : 'Não consegui criar agora. Confira a internet e tente de novo.');
+    const t = e.codigo === '54000' ? 'Muitos espaços foram criados daqui hoje. Tente de novo amanhã?' : 'Não consegui criar agora. Confira a internet e tente de novo.';
+    return $('#msgEntrada') ? ($('#msgEntrada').textContent = t) : toast(t);
   }
   // o espaço novo não leva nada de outro espaço que este navegador tenha aberto antes; a demonstração fica intacta
   esquecerEspaco();
@@ -102,7 +131,7 @@ const cartaoPlano = () => planoGratis()
 // o botão do topo e o endereço #comecar, só na demonstração
 function prepararCadastro() {
   const b = $('#btnGratis'); if (b) b.hidden = !podeCadastrarGratis();
-  const abrirSePedido = () => { if (location.hash === '#comecar' && podeCadastrarGratis()) { history.replaceState(null, '', location.pathname + location.search + '#/home'); render(); acoes.comecarGratis(); } };
+  const abrirSePedido = () => { if (location.hash === '#comecar' && !$('#entrada')) telaDeEntrada(); };
   window.addEventListener('hashchange', abrirSePedido);
   abrirSePedido();
 }

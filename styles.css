@@ -1041,3 +1041,5 @@ span.num-chip{cursor:default}span.num-chip:hover{border-color:var(--linha)}
 .btn[hidden]{display:none}#btnGratis{white-space:nowrap}
 /* área do dono: a tabela usa a largura toda */
 .pagina-dono .content>*{max-width:1280px}
+/* tela de entrada do cadastro grátis: mais larga, para o formulário em duas colunas */
+.entrada-cadastro{align-items:flex-start}.entrada-cadastro .cartao{width:min(680px,100%);margin:auto}.entrada-cadastro .cena{aspect-ratio:1400/420}
