@@ -8,6 +8,16 @@ const RECORR = ['Não se repete', 'Semanal', ...Object.keys(PASSO_MESES)];
 const corPrio = p => ({ Urgente: 'vermelho', Alta: 'laranja', Normal: 'azul' }[p] || '');
 const corStatus = s => ({ Resolvido: 'verde', 'Em andamento': 'azul', 'Aguardando assembleia': 'roxo' }[s] || 'laranja');
 const proxData = (s, rec) => rec === 'Semanal' ? somaDias(s, 7) : PASSO_MESES[rec] ? somaMeses(s, PASSO_MESES[rec]) : null;
+// a próxima data de uma série sai da data planejada (antes do ajuste de fim de semana) e do dia do mês escolhido no começo.
+// Assim a série não escorrega: o sábado que virou sexta não puxa as próximas, e o dia 31 volta a ser 31 depois de fevereiro
+function proxDaSerie(planejada, rec, dia) {
+  if (!planejada) return null;
+  if (rec === 'Semanal') return somaDias(planejada, 7);
+  const passo = PASSO_MESES[rec]; if (!passo) return null;
+  const x = dataDe(planejada), alvo = new Date(x.getFullYear(), x.getMonth() + passo, 1);
+  alvo.setDate(Math.min(dia || x.getDate(), new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate()));
+  return iso(alvo);
+}
 const ativ = id => db.atividades.find(a => a.id === id);
 const tmr = lista => { const r = lista.filter(a => a.status === 'Resolvido' && a.fechamento); return r.length ? Math.round(r.reduce((s, a) => s + Math.max(0, (dataDe(a.fechamento) - dataDe(a.abertura)) / 86400000), 0) / r.length) : 0; };
 
@@ -32,6 +42,7 @@ function criarAtividade(d) {
   d = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
   const num = Math.max(1000, ...db.atividades.map(a => a.num), ...db.lixeira.map(l => l.item.num || 0)) + 1;
   const a = { id: uid('a'), num, status: 'Pendente', abertura: hojeIso(), acompanhamentos: [], solucao: '', recorrencia: 'Não se repete', origem: 'Portal Web', ...d };
+  if (a.prazo && !a.checklistId && a.recorrencia !== 'Não se repete') a.dataSerie = a.dataSerie || a.prazo; // a data planejada, de onde sai a próxima
   if (a.prazo && !a.checklistId) a.prazo = ajusteFimDeSemana(a.prazo); // checklist vale no dia escolhido, mesmo no fim de semana
   a.seguidores = a.seguidores || [db.ui.userId];
   if (a.recorrencia !== 'Não se repete' && !a.serieId) { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
@@ -45,7 +56,7 @@ function criarAtividade(d) {
 }
 // o modelo de uma série recorrente: é dele que sai a próxima ocorrência
 const CAMPOS_SERIE = ['condoId', 'tipo', 'categoria', 'assunto', 'prioridade', 'responsavel', 'fornecedorId', 'recorrencia', 'compartilhada', 'descricao', 'origem', 'obrig'];
-const modeloSerie = a => ({ ...Object.fromEntries(CAMPOS_SERIE.map(k => [k, a[k]])), checklist: (a.checklist || []).map(c => ({ texto: c.texto, ok: false })), itens: a.itens || [] });
+const modeloSerie = a => ({ ...Object.fromEntries(CAMPOS_SERIE.map(k => [k, a[k]])), dia: (a.dataSerie || a.prazo) ? dataDe(a.dataSerie || a.prazo).getDate() : undefined, checklist: (a.checklist || []).map(c => ({ texto: c.texto, ok: false })), itens: a.itens || [] });
 
 // ================= INÍCIO =================
 // O Painel é a conversa com a Sindi, como no Claude: limpo, para perguntar e começar o dia.
@@ -70,11 +81,12 @@ rotas.home = () => {
   const h = new Date().getHours(), nome = esc(nomeUser(db.ui.userId).split(' ')[0]);
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const dataHoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const passos = primeirosPassos(db.ui.condo), temHoje = compromissosEntre(hojeIso(), hojeIso()).length > 0;
+  // aviso marcado para hoje também chama para o Meu dia, onde ele está
+  const passos = primeirosPassos(db.ui.condo), avisosHoje = avisosParaMandar(hojeIso(), db.ui.userId).length, temHoje = avisosHoje > 0 || compromissosEntre(hojeIso(), hojeIso()).length > 0;
   return `<div class="painel-sindi">
     <div class="ps-ola"><button class="sv-toque" data-act="sindiCarinho" aria-label="Sindi">${sindiViva(128)}</button><div class="etiqueta">${esc(dataHoje)}</div><h1>${saud}, ${nome}</h1></div>
     ${compositor('painelTexto', 'painelEnviar', 'Como posso ajudar hoje?')}
-    <div class="sug ps-sug">${temHoje ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(temHoje && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
+    <div class="sug ps-sug">${temHoje ? `<a class="btn" href="#/dia">${ic('agenda', 16)} Meu dia${avisosHoje ? ` · ${conta(avisosHoje, 'aviso', 'avisos')}` : ''}</a>` : ''}${SUGESTOES_PAINEL.filter(s => !(temHoje && /agenda/i.test(s))).map(s => `<button class="btn" data-act="painelSug" data-arg="${esc(s)}">${esc(s)}</button>`).join('')}<a class="btn" href="#/nova">${ic('mais', 16)} Cadastrar atividade</a></div>
     ${recentes()}
     ${passos ? `<div class="ps-passos">${passos}</div>` : ''}
   </div>`;
@@ -136,6 +148,7 @@ function visaoAtividades() {
 }
 document.addEventListener('toggle', e => { if (e.target.matches?.('details.visao')) { db.ui.visaoAberta = e.target.open; salvar(); } }, true);
 const NOVIDADES = [
+  ['dez/2026', 'Revisão geral, antes do dado real: o que você faz fica guardado no aparelho até o banco confirmar, e restaurar backup pede confirmação e deixa desfazer. Atividade que se repete não escorrega mais de data, não sai dobrada e, ao excluir, pergunta se é só esta ou a série toda. O aviso a cada pessoa fica anotado, e os prazos de defesa e de correção das notificações aparecem em Vencimentos. A Sindi responde ao morador só com o que é do prédio dele.'],
   ['dez/2026', 'Atividade: o relatório sai como documento, com fotos, orçamentos e acompanhamentos. No acompanhamento, você escolhe quem avisar, por e-mail ou WhatsApp, agora ou num dia. Ao finalizar, dá para anexar a nota fiscal e mandar à administradora. Notificações: a Sindi acha a regra no regimento, manda ao setor de infrações e espera o comprovante de recebimento.'],
   ['dez/2026', 'Checklist do zelador: num checklist só, cada área pode ter os próprios dias e uma hora para estar pronta. No dia, aparecem só as áreas daquele dia, cada uma com a foto do local. O que se confere depois de cada uso (churrasqueira, aspirador) fica à parte e não atrasa o dia.'],
   ['dez/2026', 'Manual do morador: na ficha do prédio, a Sindi monta as regras de convivência a partir da ficha, da convenção e do regimento. Você revisa cada parte e imprime um PDF bonito para entregar a cada morador.'],
@@ -259,8 +272,8 @@ function ligarKanban() {
 function previstas(a, ate) {
   if (!a.prazo || !aberta(a)) return [];
   if (a.checklistId) { const ck = checklist(a.checklistId); return ck && ultimaAberta(ck) === a ? agendadas(ck, ate) : []; }
-  const rec = (db.series[a.serieId] || a).recorrencia, L = [];
-  for (let p = proxData(a.prazo, rec); p && p <= ate && L.length < 60; p = proxData(p, rec)) L.push(ajusteFimDeSemana(p));
+  const m = db.series[a.serieId] || a, L = [];
+  for (let p = proxDaSerie(a.dataSerie || a.prazo, m.recorrencia, m.dia); p && p <= ate && L.length < 60; p = proxDaSerie(p, m.recorrencia, m.dia)) L.push(ajusteFimDeSemana(p));
   return L;
 }
 function eventosDoPeriodo(L, ate) {
@@ -310,9 +323,9 @@ acoes.faTipo = t => { fa.tipo = t; render(); };
 acoes.faStatus = (_, el) => { fa.status = el.value; render(); };
 acoes.faPrioridade = (_, el) => { fa.prioridade = el.value; render(); };
 acoes.faPreset = (_, el) => { location.hash = '#/atividades/' + el.value; };
-acoes.statusLinha = (id, el) => mudarStatus(id, el.value);
-acoes.respLinha = (id, el) => { const a = ativ(id); a.responsavel = el.value; salvar(); if (el.value) disparar('Atividade atribuída', { resumo: `#${a.num} ${a.assunto} para ${nomeUser(el.value)}`, condoId: a.condoId }); toast('Responsável atualizado'); };
-document.addEventListener('input', e => { if (e.target.id === 'busca') { fa.busca = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { const pos = e.target.selectionStart; render(); const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }, 250); } });
+acoes.statusLinha = (id, el) => { const v = el.value; if (v === 'Resolvido') el.value = ativ(id)?.status || v; mudarStatus(id, v); };
+acoes.respLinha = (id, el) => { const a = ativ(id); a.responsavel = el.value; salvar(); if (el.value) disparar('Atividade atribuída', { resumo: `#${a.num} ${a.assunto} para ${nomeUser(el.value)}`, condoId: a.condoId, a }); toast('Responsável atualizado'); };
+document.addEventListener('input', e => { if (e.target.id === 'busca') { fa.busca = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(() => { const pos = e.target.selectionStart; render(); const b = $('#busca'); if (b) { b.focus(); b.setSelectionRange(pos, pos); } }, 250); } });
 
 function mudarStatus(id, status) {
   const a = ativ(id); if (!a || a.status === status) return render();
@@ -320,7 +333,7 @@ function mudarStatus(id, status) {
   const reaberta = a.status === 'Resolvido';
   a.status = status; a.fechamento = '';
   a.acompanhamentos.push({ data: hojeIso(), autor: db.ui.userId, texto: `Status alterado para "${status}".`, publico: false });
-  if (reaberta) disparar('Atividade reaberta', { resumo: `#${a.num} ${a.assunto}`, condoId: a.condoId });
+  if (reaberta) disparar('Atividade reaberta', { resumo: `#${a.num} ${a.assunto}`, condoId: a.condoId, a });
   salvar(); render(); toast('Status: ' + status);
 }
 // fecha a atividade, dispara os avisos e devolve a próxima ocorrência, quando ela se repete
@@ -333,11 +346,19 @@ function concluir(a, solucao, publico = true) {
   if (a.tipo.startsWith('Manutenção')) disparar('Manutenção finalizada', { resumo, condoId: a.condoId, a });
   if (a.tipo === 'Obra') disparar('Obra finalizada', { resumo, condoId: a.condoId, a });
   const ck = checklist(a.checklistId); if (ck) return proximaOcorrencia(ck, a.prazo);
-  const modelo = db.series[a.serieId];
-  const nova = !modelo || modelo.recorrencia === 'Não se repete' || !a.prazo ? null : criarAtividade({ ...modelo, serieId: a.serieId, status: 'Pendente', solucao: '', fechamento: '', acompanhamentos: [], checklist: modelo.checklist.map(c => ({ ...c })),
-    abertura: proxData(a.abertura || a.prazo, modelo.recorrencia), prazo: proxData(a.prazo, modelo.recorrencia) });
+  const nova = proximaDaSerie(a);
   manutencaoFeita(a, nova);
   return nova;
+}
+// a ocorrência seguinte de uma série. Se já existe uma aberta (reabriu e fechou de novo), não cria outra
+function proximaDaSerie(a) {
+  const modelo = db.series[a.serieId];
+  if (!modelo || modelo.recorrencia === 'Não se repete' || !a.prazo) return null;
+  if (db.atividades.some(x => x.id !== a.id && x.serieId === a.serieId && aberta(x))) return null;
+  const planejada = proxDaSerie(a.dataSerie || a.prazo, modelo.recorrencia, modelo.dia);
+  const { dia, ...campos } = modelo;
+  return criarAtividade({ ...campos, serieId: a.serieId, status: 'Pendente', solucao: '', fechamento: '', acompanhamentos: [], checklist: modelo.checklist.map(c => ({ ...c })),
+    abertura: proxData(a.abertura || a.prazo, modelo.recorrencia), prazo: planejada, dataSerie: planejada });
 }
 function finalizar(id) {
   const a = ativ(id);
@@ -380,7 +401,7 @@ function insightsFinal(a, nova) {
   const dias = Math.max(0, Math.round((dataDe(a.fechamento) - dataDe(a.abertura)) / 86400000));
   const iguais = db.atividades.filter(x => x.id !== a.id && x.status === 'Resolvido' && x.categoria === a.categoria && x.fechamento);
   const media = tmr(iguais);
-  const repetidas = db.atividades.filter(x => x.id !== a.id && x.condoId === a.condoId && x.categoria === a.categoria && diasAte(x.abertura) >= -90).length;
+  const repetidas = db.atividades.filter(x => x.id !== a.id && x.condoId === a.condoId && x.categoria === a.categoria && diasAte(x.abertura) >= -90 && !x.checklistId && !(a.serieId && x.serieId === a.serieId)).length;
   const noPrazo = !a.prazo || a.fechamento <= a.prazo;
   abrirModal({ titulo: 'Resolvido', corpo: `<div class="row"><img src="img/sindi-resolvido.png" alt="Sindi comemorando" style="height:110px"><div style="flex:1">
     <p><b>#${a.num} ${esc(a.assunto)}</b> foi resolvida em <b>${dias} dia(s)</b>${iguais.length ? `, ${dias <= media ? 'mais rápido que' : 'acima da'} média de ${media} dia(s) em ${esc(a.categoria)}` : ''}.</p>
@@ -454,7 +475,9 @@ acoes.addAcomp = id => {
 acoes.vincularMorador = id => { const a = ativ(id); formulario({ titulo: 'Vincular morador', campos: [{ k: 'nome', rotulo: 'Nome do morador', obrig: true }, { k: 'unidade', rotulo: 'Unidade', obrig: true }, { k: 'contato', rotulo: 'WhatsApp ou e-mail' }], valores: a.morador || {}, aoSalvar: d => { a.morador = d; a.solicitante = 'Morador'; } }); };
 acoes.editarAtiv = id => {
   const a = ativ(id);
-  const aplicar = (d, serie) => { const mudouResp = d.responsavel && d.responsavel !== a.responsavel; Object.assign(a, d); if (a.prazo && !a.checklistId) a.prazo = ajusteFimDeSemana(a.prazo);
+  const aplicar = (d, serie) => { const mudouResp = d.responsavel && d.responsavel !== a.responsavel, mudouPrazo = d.prazo && d.prazo !== a.prazo; Object.assign(a, d);
+    if (mudouPrazo && !a.checklistId) a.dataSerie = a.prazo; // data escolhida à mão: a série passa a contar dela
+    if (a.prazo && !a.checklistId) a.prazo = ajusteFimDeSemana(a.prazo);
     if (a.serieId) { if (serie) { if (a.recorrencia === 'Não se repete') delete db.series[a.serieId]; else db.series[a.serieId] = modeloSerie(a); } }
     else if (a.recorrencia !== 'Não se repete') { a.serieId = a.id; db.series[a.id] = modeloSerie(a); }
     if (mudouResp) disparar('Atividade atribuída', { resumo: `#${a.num} ${a.assunto} para ${nomeUser(a.responsavel)}`, condoId: a.condoId, a }); };
@@ -469,12 +492,28 @@ acoes.duplicarAtiv = id => { const a = ativ(id), semRespostas = Object.fromEntri
   const n = criarAtividade({ ...semRespostas, id: undefined, num: undefined, serieId: undefined, checklistId: undefined, veioDe: undefined, checklist: a.checklist?.map(c => ({ ...c, ok: false })), status: 'Pendente', acompanhamentos: [], solucao: '', fechamento: '', abertura: hojeIso() }); salvar(); location.hash = '#/atividade/' + n.id; toast('Duplicada como #' + n.num); };
 acoes.compartilharAtiv = id => { const a = ativ(id); a.compartilhada = !a.compartilhada; salvar(); render(); };
 acoes.emailForn = id => { const a = ativ(id); const f = forn(a.fornecedorId); if (!f) return toast('Defina um fornecedor na atividade.'); location.href = `mailto:${f.email}?subject=${encodeURIComponent(`${nomeCondo(a.condoId)} · #${a.num} ${a.assunto}`)}&body=${encodeURIComponent(`Olá, ${f.contato || f.nome}!\n\n${a.descricao || a.assunto}\n\nPrazo: ${fmt(a.prazo)}\n\nObrigado,\n${db.empresa.nome}`)}`; };
-// excluir não pede confirmação: vai para a lixeira e o aviso traz o "Desfazer"
-acoes.excluirAtiv = id => { const a = ativ(id); db.atividades = db.atividades.filter(x => x.id !== id); db.lixeira.unshift({ item: a, quando: hojeIso(), por: db.ui.userId });
-  const ck = aberta(a) && checklist(a.checklistId), seguinte = ck && !ultimaAberta(ck) ? proximaOcorrencia(ck, a.prazo) : null; // tirar um dia da agenda não para a série
+// excluir não pede confirmação: vai para a lixeira e o aviso traz o "Desfazer".
+// Numa série que se repete, pergunta antes: só esta (a próxima fica agendada) ou a série toda
+acoes.excluirAtiv = id => {
+  const a = ativ(id), serie = aberta(a) && !a.checklistId && db.series[a.serieId];
+  if (!serie) return excluirAtividade(a, false);
+  abrirModal({ titulo: 'Esta atividade se repete', corpo: `<p>Tirar só esta ocorrência ou parar a repetição de <b>${esc(a.assunto)}</b>?</p><p class="small muted">Com "Só esta", a próxima fica agendada para ${fmt(ajusteFimDeSemana(proxDaSerie(a.dataSerie || a.prazo, serie.recorrencia, serie.dia) || a.prazo))}.</p>`,
+    rodape: '<button class="btn" id="btnSoEsta">Só esta</button><button class="btn pri" id="btnSerieToda">A série toda</button>',
+    aoAbrir: () => { $('#btnSoEsta').onclick = () => { fecharModal(); excluirAtividade(a, false); }; $('#btnSerieToda').onclick = () => { fecharModal(); excluirAtividade(a, true); }; } });
+};
+function excluirAtividade(a, pararSerie) {
+  db.atividades = db.atividades.filter(x => x.id !== a.id); db.lixeira.unshift({ item: a, quando: hojeIso(), por: db.ui.userId });
+  const ck = aberta(a) && checklist(a.checklistId), modelo = pararSerie && db.series[a.serieId];
+  if (modelo) delete db.series[a.serieId];
+  // tirar um dia da agenda não para a série: a próxima entra no lugar
+  const seguinte = ck ? (!ultimaAberta(ck) ? proximaOcorrencia(ck, a.prazo) : null) : aberta(a) && !pararSerie ? proximaDaSerie(a) : null;
   salvar(); location.hash = '#/atividades';
-  toast(`#${a.num} foi para a lixeira.`, { desfazer: () => { db.lixeira = db.lixeira.filter(l => l.item.id !== a.id); if (seguinte) db.atividades = db.atividades.filter(x => x.id !== seguinte.id); db.atividades.unshift(a); location.hash = '#/atividade/' + a.id; } }); };
-acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><div style="flex:1"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>' });
+  toast(pararSerie ? `#${a.num} foi para a lixeira, e a repetição parou.` : seguinte && !ck ? `#${a.num} foi para a lixeira. A próxima ficou para ${fmt(seguinte.prazo)}.` : `#${a.num} foi para a lixeira.`, { desfazer: () => {
+    db.lixeira = db.lixeira.filter(l => l.item.id !== a.id); if (seguinte) db.atividades = db.atividades.filter(x => x.id !== seguinte.id);
+    if (modelo) db.series[a.serieId] = modelo;
+    db.atividades.unshift(a); location.hash = '#/atividade/' + a.id; } });
+}
+acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: (db.lixeira.length ? '<p class="small muted" style="margin-top:0">O que vem para cá fica 90 dias. Depois, sai de vez.</p>' : '') + (db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><div style="flex:1"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>') });
 acoes.restaurar = i => { const [l] = db.lixeira.splice(Number(i), 1); db.atividades.unshift(l.item); salvar(); fecharModal(); render(); toast('Pode deixar. Restaurei com anexos e acompanhamentos.'); };
 acoes.manualAtiv = () => abrirModal({ titulo: 'Manual do módulo de Atividades', largo: true, corpo: `
   <p>Chamados, manutenções, obras e vistorias vivem num lugar só. Os botões de tipo recortam a lista com um clique. Em <b>Filtros</b> ficam as datas e os filtros salvos.</p>

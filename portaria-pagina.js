@@ -2,7 +2,12 @@
 // Mostra as conferências abertas dos checklists de festa do prédio: a portaria marca a entrada e a saída,
 // anota, tira foto e colhe as assinaturas do termo da chave (banco/011). Quem finaliza é a equipe, no app.
 // A conferência é desenhada pelo mesmo checklists.js do app; aqui, salvar() manda só os campos que mudaram.
-const CHAVE_DELA = location.hash.slice(1);
+// a chave fica guardada neste aparelho e sai da barra de endereço (não vai para o histórico nem para quem olhar a tela)
+const GUARDA_CHAVE = 'sindi-portaria';
+const CHAVE_DELA = (() => {
+  const h = location.hash.slice(1);
+  try { if (h) { localStorage.setItem(GUARDA_CHAVE, h); history.replaceState(null, '', location.pathname + location.search); return h; } return localStorage.getItem(GUARDA_CHAVE) || ''; } catch (e) { return h; }
+})();
 const COM_LOGIN = false;
 let dados = null, vendo = '', base = {};
 
@@ -59,16 +64,17 @@ function desenhar() {
   if (a) { ct.innerHTML = `<article class="resumo"><button class="btn sm mb" data-voltar>← Voltar</button><div class="etiqueta">${esc(P.nome || '')}</div><h1>${esc(a.assunto)}</h1><p class="sub">${fmt(a.prazo)}, ${DIAS_SEMANA[dataDe(a.prazo).getDay()]}</p>${cartaoChecklist(a, false, true)}</article>`; carregarFotos(ct); return; }
   const L = [...db.atividades].sort((x, y) => x.prazo < y.prazo ? -1 : 1);
   const situacao = x => { const R = contaveis(x), feitos = R.filter(r => r.sit).length; return x.termo_devolucao ? tag('Chave devolvida', 'verde') : x.termo_entrega ? tag('Chave entregue', 'azul') : feitos ? tag(`${feitos} de ${R.length}`, 'azul') : tag('A fazer', 'laranja'); };
-  ct.innerHTML = `<div class="row">${P.logo ? `<img src="${esc(P.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(dados.nome)} · ${esc(P.nome || '')}</div><h1>Conferências</h1></div></div>
+  ct.innerHTML = `<div class="row">${P.logo ? `<img src="${esc(P.logo)}" alt="" class="logo-resumo">` : ''}<div><div class="etiqueta">${esc(dados.nome)} · ${esc(P.nome || '')}</div><h1>Conferências</h1></div><button class="btn sm" data-atualizar style="margin-left:auto">Atualizar</button></div>
     <p class="sub">${L.length ? 'Toque na conferência para marcar a entrada, a saída e o termo da chave.' : 'Nada para conferir agora. Quando a equipe marcar uma festa, ela aparece aqui.'}</p>
     ${L.map(x => `<button class="card cartao-conselho ${x.prazo <= hojeIso() ? 'chama' : ''}" data-ver="${esc(x.id)}"><span><b>${esc(x.assunto)}</b><span class="small muted">${fmt(x.prazo)}, ${DIAS_SEMANA[dataDe(x.prazo).getDay()]}${x.prazo === hojeIso() ? ' · hoje' : ''}</span></span>${situacao(x)}</button>`).join('')}`;
 }
 document.addEventListener('click', e => {
   if (!dados) return;
+  if (e.target.closest('[data-atualizar]')) { atualizar(true).then(() => toast('Pronto, está em dia.')); return; }
   const ver = e.target.closest('[data-ver]');
   if (ver || e.target.closest('[data-voltar]')) { vendo = ver ? ver.dataset.ver : ''; desenhar(); scrollTo(0, 0); }
 });
-function semLink() { $('#content').innerHTML = '<div class="card vazio"><img src="img/sindi-pensando.png" alt=""><span>Este link não vale mais. Peça um novo à equipe do síndico.</span></div>'; dados = null; }
+function semLink() { try { localStorage.removeItem(GUARDA_CHAVE); } catch (e) { /* sem armazenamento */ } $('#content').innerHTML = '<div class="card vazio"><img src="img/sindi-pensando.png" alt=""><span>Este link não vale mais. Peça um novo à equipe do síndico.</span></div>'; dados = null; }
 // busca de novo ao voltar para a página; com uma janela aberta, espera ela fechar
 async function atualizar(forcar) {
   if (!forcar && $('#modal').classList.contains('show')) return;
@@ -76,5 +82,7 @@ async function atualizar(forcar) {
   catch (e) { if (e.codigo === 'P0002') semLink(); else if (!dados) $('#content').innerHTML = '<div class="card vazio"><img src="img/sindi-pensando.png" alt=""><span>Não consegui abrir agora. Confira a internet e recarregue a página.</span></div>'; }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && dados) atualizar(); });
+// a tela da portaria fica aberta o dia todo: a cada 2 minutos olha se a equipe marcou festa nova
+setInterval(() => { if (!document.hidden && dados) atualizar(); }, 120000);
 addEventListener('hashchange', () => location.reload());
 CHAVE_DELA.length < 30 ? semLink() : atualizar(true);

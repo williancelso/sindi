@@ -22,12 +22,17 @@ const OBRIGACOES_LEGAIS = [
     { id: 'spda', nome: 'Para-raios (SPDA)', inventario: 'Para-raios (SPDA)' },
     { id: 'ria', nome: 'RIA · Relatório de Inspeção Anual dos elevadores' },
     { id: 'gerador', nome: 'Gerador: atestado de funcionamento', inventario: 'Gerador' },
-    { id: 'pressurizacao', nome: 'Atestado de pressurização das escadas' }] },
+    { id: 'pressurizacao', nome: 'Atestado de pressurização das escadas' },
+    { id: 'elevador-contrato', nome: 'Contrato de manutenção dos elevadores com empresa habilitada' }] },
+  { grupo: 'Prédio e prestação de contas', itens: [
+    { id: 'ago', nome: 'AGO · assembleia anual de contas, orçamento e, quando acaba o mandato, eleição (Código Civil, art. 1.350)' },
+    { id: 'autovistoria', nome: 'Autovistoria ou inspeção predial, quando a lei da cidade pede' }] },
   { grupo: 'Funcionários próprios', func: true, itens: [
     { id: 'epi', nome: 'Treinamento de EPI' },
     { id: 'cipa', nome: 'CIPA · curso de prevenção de acidentes' },
     { id: 'pgr', nome: 'PGR · Programa de Gerenciamento de Riscos' },
-    { id: 'pcmso', nome: 'PCMSO · controle de saúde ocupacional e ASO' }] },
+    { id: 'pcmso', nome: 'PCMSO · controle de saúde ocupacional e ASO' },
+    { id: 'esocial', nome: 'eSocial e FGTS em dia, todo mês' }] },
 ];
 const OBRIG_ITENS = OBRIGACOES_LEGAIS.flatMap(g => g.itens.map(o => ({ ...o, func: !!g.func })));
 const TIPOS_OBRIG = ['Obrigação legal', 'AVCB', 'Apólice de seguro'];
@@ -37,7 +42,9 @@ const ehObrigacao = d => TIPOS_OBRIG.includes(d.tipo);
 const docDaObrig = (cid, o) => db.documentos.filter(d => d.condoId === cid && (d.obrig === o.id || (!d.obrig && o.tipo && d.tipo === o.tipo)))
   .sort((a, b) => (b.vigencia || '').localeCompare(a.vigencia || ''))[0];
 // vale aqui? Os de funcionário só quando o prédio tem funcionário próprio
-const obrigVale = (c, o) => !(c.obrigFora || []).includes(o.id) && (!o.func || !!c.funcionarioProprio);
+// o mesmo campo da ficha do prédio (Sobre o prédio): "Sim", "Não" ou "Não sei"
+const temFuncionario = c => c.funcProprio === 'Sim';
+const obrigVale = (c, o) => !(c.obrigFora || []).includes(o.id) && (!o.func || temFuncionario(c));
 // as categorias do inventário que a lista já cobre com data, para Vencimentos não mostrar duas vezes
 const inventarioCoberto = cid => new Set(OBRIG_ITENS.filter(o => o.inventario && docDaObrig(cid, o)?.vigencia).map(o => o.inventario));
 const outrasObrig = cid => db.documentos.filter(d => d.condoId === cid && d.tipo === 'Obrigação legal' && !OBRIG_ITENS.some(o => o.id === d.obrig));
@@ -55,7 +62,7 @@ rotas.obrigacoes = cid => {
   const linha = o => {
     const d = docDaObrig(c.id, o), vale = obrigVale(c, o), arg = `${c.id}|${o.id}`;
     return `<div class="fileira row obrig ${vale ? '' : 'fora'}" data-act="preencherObrig" data-arg="${arg}" tabindex="0" role="button">
-      <div style="flex:1 1 240px"><b>${esc(o.nome)}</b>${d && nomeForn(d.fornecedorId) !== '—' ? `<div class="small muted">${esc(nomeForn(d.fornecedorId))}</div>` : ''}${!vale ? `<div class="small muted">${o.func && !c.funcionarioProprio ? 'Só quando houver funcionário próprio.' : 'Não se aplica neste prédio.'}</div>` : ''}</div>
+      <div style="flex:1 1 240px"><b>${esc(o.nome)}</b>${d && nomeForn(d.fornecedorId) !== '—' ? `<div class="small muted">${esc(nomeForn(d.fornecedorId))}</div>` : ''}${!vale ? `<div class="small muted">${o.func && !temFuncionario(c) ? 'Só quando houver funcionário próprio.' : 'Não se aplica neste prédio.'}</div>` : ''}</div>
       ${vale ? `<div style="min-width:120px">${validade(d)}</div>
       <div class="row">${d?.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button>` : d ? `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` : `<button class="btn sm" data-act="preencherObrig" data-arg="${arg}">Preencher</button>`}
       ${o.func ? '' : `<button class="btn sm" data-act="obrigFora" data-arg="${arg}">Não se aplica</button>`}</div>`
@@ -66,7 +73,7 @@ rotas.obrigacoes = cid => {
     <select data-chg="obrigacoesDe" aria-label="Condomínio" style="width:auto;max-width:280px">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
   <p class="mb">${[emDia && `${emDia} em dia`, s.perto && `${s.perto} perto de vencer`, s.vencidas && conta(s.vencidas, 'vencida', 'vencidas'), s.semData && `${s.semData} sem data`].filter(Boolean).join(' · ') || 'Nada para preencher.'}</p>
   ${OBRIGACOES_LEGAIS.map(g => `<section class="secao"><div class="etiqueta">${g.grupo}</div><div class="card">
-    ${g.func ? `<label class="row mb" style="gap:8px"><input type="checkbox" data-chg="funcionarioProprio" data-arg="${c.id}" ${c.funcionarioProprio ? 'checked' : ''}> Este prédio tem funcionário próprio</label>` : ''}
+    ${g.func ? `<label class="row mb" style="gap:8px"><input type="checkbox" data-chg="funcionarioProprio" data-arg="${c.id}" ${temFuncionario(c) ? 'checked' : ''}> Este prédio tem funcionário próprio</label>` : ''}
     ${g.itens.map(o => linha({ ...o, func: !!g.func })).join('')}</div></section>`).join('')}
   <section class="secao"><div class="etiqueta">Outras obrigações</div><div class="card">
     ${outras.map(d => `<div class="fileira row obrig" data-act="editDoc" data-arg="${d.id}" tabindex="0" role="button"><div style="flex:1 1 240px"><b>${esc(d.titulo)}</b></div><div style="min-width:120px">${validade(d)}</div>
@@ -74,7 +81,7 @@ rotas.obrigacoes = cid => {
     <button class="btn sm" data-act="outraObrig" data-arg="${c.id}">+ Outra obrigação</button></div></section>`;
 };
 acoes.obrigacoesDe = (_, el) => { location.hash = '#/obrigacoes/' + el.value; };
-acoes.funcionarioProprio = (cid, el) => { condo(cid).funcionarioProprio = el.checked; salvar(); render(); };
+acoes.funcionarioProprio = (cid, el) => { const c = condo(cid); c.funcProprio = el.checked ? 'Sim' : 'Não'; delete c.funcionarioProprio; salvar(); render(); };
 acoes.obrigFora = arg => {
   const [cid, id] = arg.split('|'), c = condo(cid), fora = new Set(c.obrigFora || []);
   fora.has(id) ? fora.delete(id) : fora.add(id); c.obrigFora = [...fora]; salvar(); render();

@@ -34,8 +34,10 @@ function arquivarParadas() {
 }
 function foraDoHorario() {
   if (!db.config.horarioAtivo) return false;
-  const d = new Date(); const [ini, fim] = db.config.agenda[d.getDay()] || ['', '']; if (!ini) return true;
-  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return hm < ini || hm >= fim;
+  // a hora do fuso escolhido em Preferências, não a do aparelho de quem abre
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: db.config.fuso || 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const dia = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), [ini, fim] = db.config.agenda[dia] || ['', '']; if (!ini) return true;
+  const hm = `${p.hour}:${p.minute}`; return hm < ini || hm >= fim;
 }
 const grupoBloqueado = c => c.tipo === 'Grupo' && !c.classificacao;
 
@@ -59,7 +61,7 @@ function atender(c, texto) {
   }
   if (!iaOn) { if (foraDoHorario()) ia(db.config.foraHorario); c.fila = c.fila === 'Grupos' || c.fila === 'Fornecedores' ? c.fila : 'Pendentes'; return; }
   if (c.msgs.filter(m => m.de !== 'morador').length === 0 && db.config.boasVindas) ia(saudacao());
-  const r = fichaParaMorador(texto, c.condoId) || buscarBase(texto);
+  const r = fichaParaMorador(texto, c.condoId) || buscarBase(texto, c.condoId, true);
   if (r) { ia(r.resposta); c.fila = 'IA'; c.fonte = r.fonte; }
   else {
     db.paraRevisar.unshift({ id: uid('r'), pergunta: texto, condoId: c.condoId, quando: hojeIso() });
@@ -156,7 +158,7 @@ let abaIA = 'sabe';
 rotas.ia = () => {
   const antigos = db.baseIA.filter(k => diasAte(k.atualizado) < -180);
   let corpo = '';
-  if (abaIA === 'sabe') corpo = tabela([{ t: 'Assunto', f: k => `<b>${esc(k.pergunta)}</b>` }, { t: 'Resposta', f: k => esc(k.resposta) }, { t: 'Atualizado', f: k => `<span class="${diasAte(k.atualizado) < -180 ? 'tag laranja' : ''}">${fmt(k.atualizado)}</span>` }],
+  if (abaIA === 'sabe') corpo = tabela([{ t: 'Assunto', f: k => `<b>${esc(k.pergunta)}</b>` }, { t: 'Vale para', f: k => k.condoId ? esc(nomeCondo(k.condoId)) : 'Todos os prédios' }, { t: 'Resposta', f: k => esc(k.resposta) }, { t: 'Atualizado', f: k => `<span class="${diasAte(k.atualizado) < -180 ? 'tag laranja' : ''}">${fmt(k.atualizado)}</span>` }],
     db.baseIA, { attrs: k => `data-act="editarBase" data-arg="${k.id}"` });
   if (abaIA === 'ensinar') corpo = ensinoWizard();
   if (abaIA === 'saude') corpo = saudeBase();
@@ -211,9 +213,9 @@ acoes.ensAvancar = () => {
   ens.passo++; render();
 };
 acoes.ensAtivar = () => { const L = ens.itens.filter(k => k.usar); L.forEach(k => db.baseIA.unshift({ id: uid('k'), pergunta: k.pergunta, palavras: k.palavras, resposta: k.resposta, condoId: ens.condoId, atualizado: hojeIso() })); Object.assign(ens, { passo: 1, texto: '', itens: [] }); abaIA = 'sabe'; salvar(); render(); toast(`Aprendi ${L.length} assunto(s).`); };
-const CAMPOS_BASE = [{ k: 'pergunta', rotulo: 'Assunto', obrig: true }, { k: 'palavras', rotulo: 'Palavras que o morador costuma usar', dica: 'separe por espaço' }, { k: 'resposta', rotulo: 'Resposta da IA', tipo: 'textarea', obrig: true }];
+const CAMPOS_BASE = [{ k: 'condoId', rotulo: 'Vale para', tipo: 'select', opcoes: () => [{ v: '', t: 'Todos os prédios' }, ...optCondos()], semVazio: true }, { k: 'pergunta', rotulo: 'Assunto', obrig: true }, { k: 'palavras', rotulo: 'Palavras que o morador costuma usar', dica: 'separe por espaço' }, { k: 'resposta', rotulo: 'Resposta da IA', tipo: 'textarea', obrig: true }];
 acoes.editarBase = id => { const k = db.baseIA.find(x => x.id === id); formulario({ titulo: 'Editar conhecimento', campos: CAMPOS_BASE, valores: k, aoSalvar: d => Object.assign(k, d, { atualizado: hojeIso() }) }); };
-acoes.responderRevisao = id => { const r = db.paraRevisar.find(x => x.id === id); formulario({ titulo: 'Ensinar a resposta', campos: CAMPOS_BASE, valores: { pergunta: r.pergunta.slice(0, 60), palavras: palavrasChave(r.pergunta) }, aoSalvar: d => { db.baseIA.unshift({ id: uid('k'), ...d, atualizado: hojeIso() }); db.paraRevisar = db.paraRevisar.filter(x => x.id !== id); } }); };
+acoes.responderRevisao = id => { const r = db.paraRevisar.find(x => x.id === id); formulario({ titulo: 'Ensinar a resposta', campos: CAMPOS_BASE, valores: { condoId: r.condoId || '', pergunta: r.pergunta.slice(0, 60), palavras: palavrasChave(r.pergunta) }, aoSalvar: d => { db.baseIA.unshift({ id: uid('k'), ...d, atualizado: hojeIso() }); db.paraRevisar = db.paraRevisar.filter(x => x.id !== id); } }); };
 acoes.descartarRevisao = id => { db.paraRevisar = db.paraRevisar.filter(x => x.id !== id); salvar(); render(); };
 acoes.testarIA = () => { const q = $('#testeIA').value; const tri = triar(q); const r = buscarBase(q); $('#respIA').innerHTML = `<p>${tag('Triagem: ' + tri.nivel, corGrav(tri.nivel))}</p>` + (r ? `<div class="msg ia">${esc(r.resposta)}</div><p class="small muted">Fonte: ${esc(r.fonte)}</p>` : `<p class="muted">A IA não sabe responder isso ainda: a conversa iria para a equipe e a pergunta entraria em "Para revisar".</p>`); };
 

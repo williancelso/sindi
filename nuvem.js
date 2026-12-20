@@ -31,8 +31,13 @@ const nuvem = {
   base: {},   // o que o banco tem, como este navegador viu por último: { tipo, v } ou { tipo, itens: { id: registro } }
   ordem: {},  // posição de cada item nas listas: ordem[parte][id]
   versao: 0, envios: 0, falhou: false, // espaço por link: até onde já leu, quantos envios fez, se o último falhou
-  espera: null // mudanças que chegaram antes da primeira leitura terminar
+  parado: 0,  // hora do último erro que não se resolve tentando de novo (espaço cheio): espera antes de repetir
+  espera: null, // mudanças que chegaram antes da primeira leitura terminar
+  pendentes: [], // envios que o banco ainda não confirmou; ficam também no aparelho, para não se perderem ao fechar
+  meus: new Map() // itens que este navegador acabou de pôr numa lista (ex.: um acompanhamento), para não sumirem se outra pessoa gravar a mesma lista junto
 };
+const CHAVE_PENDENTE = CHAVE_ESPACO + '-pendente';
+const MAX_LOTE = 400; // o banco recusa lote grande: o envio vai em partes
 let capDownloads = null, capDitado = null;
 
 // ---------- utilidades ----------
@@ -80,6 +85,36 @@ function posicionarNovos(regs, ord) {
     ord[id] = antes === undefined ? (depois === undefined ? 0 : depois - 1) : depois === undefined ? antes + 1 : (antes + depois) / 2;
   }
 }
+// o que ainda não foi confirmado fica guardado no aparelho; na próxima abertura, volta para a tela e sobe
+function guardarPendentes() {
+  if (!COMPARTILHADO) return;
+  guardado.gravar(CHAVE_PENDENTE, nuvem.pendentes.length ? JSON.stringify({ e: ESPACO.slice(-8) || nuvem.email, lotes: nuvem.pendentes.map(p => p.lote) }) : '');
+}
+function reaplicarPendentes() {
+  let g; try { g = JSON.parse(guardado.ler(CHAVE_PENDENTE) || 'null'); } catch (e) { g = null; }
+  guardado.gravar(CHAVE_PENDENTE, '');
+  if (!g || g.e !== (ESPACO.slice(-8) || nuvem.email) || !Array.isArray(g.lotes)) return;
+  for (const lote of g.lotes) for (const r of lote) {
+    if (r.colecao === '_') { if (r.acao === 'substituir' && r.dados?.tipo === 'valor') db[r.id] = copia(r.dados.v); continue; }
+    const local = db[r.colecao]; if (local === undefined || PESSOAIS.has(r.colecao)) continue;
+    const lista = Array.isArray(local), pos = lista ? local.findIndex(x => idNaLista(r.colecao, x) === r.id) : -1;
+    const atual = lista ? local[pos] : local[r.id];
+    if (r.acao === 'apagar') { if (lista) { if (pos >= 0) local.splice(pos, 1); } else delete local[r.id]; continue; }
+    if (r.acao === 'substituir') { const v = desembrulha(copia(r.dados)); if (lista) pos >= 0 ? (local[pos] = v) : local.push(v); else local[r.id] = v; continue; }
+    if (r.acao === 'juntar' && objeto(atual)) { Object.assign(atual, copia(r.dados)); for (const k of r.removidas || []) delete atual[k]; }
+  }
+}
+// lista mudada aqui: guarda os itens novos por um tempo (ver receber)
+function anotarMeus(parte, id, antes, agora) {
+  const hora = Date.now();
+  for (const [k, v] of Object.entries(agora)) {
+    if (!Array.isArray(v)) continue;
+    const ja = new Set((Array.isArray(antes?.[k]) ? antes[k] : []).map(canonico));
+    const novos = v.filter(x => !ja.has(canonico(x)));
+    if (novos.length) nuvem.meus.set(`${parte}|${id}|${k}`, { hora, itens: novos.map(copia) });
+  }
+  for (const [c, m] of nuvem.meus) if (hora - m.hora > 120000) nuvem.meus.delete(c);
+}
 function enviarMudancas() {
   const lote = [];
   for (const parte of Object.keys(db)) {
@@ -104,25 +139,66 @@ function enviarMudancas() {
       vistos.add(id);
       const antes = b.itens[id];
       if (!antes) lote.push({ acao: 'substituir', colecao: parte, id, dados: reg, ordem: tipo === 'lista' ? ord[id] : null });
-      else { const d = diferenca(antes, reg); if (!d) continue; lote.push({ acao: 'juntar', colecao: parte, id, dados: d.dados, removidas: d.removidas }); }
+      else { const d = diferenca(antes, reg); if (!d) continue; anotarMeus(parte, id, antes, d.dados); lote.push({ acao: 'juntar', colecao: parte, id, dados: d.dados, removidas: d.removidas }); }
       b.itens[id] = copia(reg);
     }
     for (const id of Object.keys(b.itens)) if (!vistos.has(id)) { lote.push({ acao: 'apagar', colecao: parte, id }); delete b.itens[id]; delete ord[id]; }
   }
   if (!lote.length) return;
+  // o que falhou antes já entrou de novo neste envio (esquecer): sai da lista de pendentes
+  nuvem.pendentes = nuvem.pendentes.filter(p => !p.falhou);
   nuvem.envios++;
   const quem = nomeUser(db.ui.userId); // vai para o histórico
-  nuvem.fila = nuvem.fila.then(() => nuvem.gravar(lote, quem)).then(() => { nuvem.falhou = false; faixa(''); }, () => {
-    esquecer(lote); nuvem.falhou = true;
-    faixa(ESPACO ? 'Sem conexão com o banco agora. Deixe esta tela aberta: eu tento de novo sozinha.' : 'Não consegui salvar online agora. Tento de novo na próxima mudança.');
-  });
+  for (let i = 0; i < lote.length; i += MAX_LOTE) {
+    const p = { lote: lote.slice(i, i + MAX_LOTE), falhou: false };
+    nuvem.pendentes.push(p);
+    nuvem.fila = nuvem.fila.then(() => nuvem.gravar(p.lote, quem)).then(() => {
+      nuvem.pendentes = nuvem.pendentes.filter(x => x !== p); guardarPendentes();
+      if (!nuvem.pendentes.some(x => x.falhou)) { nuvem.falhou = false; nuvem.parado = 0; faixa(''); }
+    }, e => {
+      esquecer(p.lote); p.falhou = true; nuvem.falhou = true; guardarPendentes();
+      faixa(avisoDoErro(e));
+    });
+  }
+  guardarPendentes();
 }
-// o envio falhou: desfaz o que este navegador achava que o banco já tinha, para mandar de novo
+// o erro diz se adianta tentar de novo: sem internet, sim; espaço cheio ou link vencido, não
+function avisoDoErro(e) {
+  const msg = String(e?.message || '');
+  if (e?.codigo === 'P0002') { nuvem.parado = Infinity; return 'Esse link não vale mais. O que você fez agora ficou guardado neste aparelho. Peça o link novo para a equipe.'; }
+  if (/espaço cheio/.test(msg)) { nuvem.parado = Date.now(); return 'O espaço da equipe chegou ao limite. O que você fez ficou guardado neste aparelho. Fale com quem cuida da Sindi.'; }
+  if (/ação desconhecida|lote grande/.test(msg)) { nuvem.parado = Date.now(); return 'Não consegui guardar uma mudança no banco. Ela ficou neste aparelho, e eu tento de novo daqui a pouco.'; }
+  return ESPACO ? 'Sem conexão com o banco agora. O que você fez ficou guardado neste aparelho e sobe quando a conexão voltar.' : 'Não consegui salvar online agora. Tento de novo na próxima mudança.';
+}
+// o envio falhou: desfaz o que este navegador achava que o banco já tinha, para mandar de novo.
+// Na junção, só os campos mandados voltam a contar como mudados: o resto que outra pessoa mudou não é regravado
 function esquecer(lote) {
   for (const r of lote) {
     if (r.colecao === '_') { delete nuvem.base[r.id]; continue; }
     const b = nuvem.base[r.colecao]; if (!b || !b.itens) continue;
-    if (r.acao === 'apagar') b.itens[r.id] = {}; else delete b.itens[r.id];
+    if (r.acao === 'apagar') b.itens[r.id] = {};
+    else if (r.acao === 'juntar' && objeto(b.itens[r.id])) { const it = b.itens[r.id]; for (const k of Object.keys(r.dados || {})) delete it[k]; for (const k of r.removidas || []) it[k] = null; }
+    else delete b.itens[r.id];
+  }
+}
+// listas dentro de um registro (acompanhamentos, mensagens): junta o que veio do banco com o que foi posto aqui,
+// para que duas pessoas escrevendo ao mesmo tempo não apaguem o item uma da outra
+function juntarListas(parte, id, antes, banco, aqui, meu) {
+  for (const [k, s] of Object.entries(banco)) {
+    if (!Array.isArray(s)) continue;
+    const temS = new Set(s.map(canonico)), a0 = Array.isArray(antes?.[k]) ? antes[k] : [], temA = new Set(a0.map(canonico));
+    if (meu && k in meu.dados && Array.isArray(aqui?.[k])) {
+      const l = aqui[k], temL = new Set(l.map(canonico));
+      // fica o que está aqui (menos o que outra pessoa tirou), e entra o que outra pessoa pôs
+      meu.dados[k] = [...l.filter(x => !(temA.has(canonico(x)) && !temS.has(canonico(x)))), ...s.filter(x => !temA.has(canonico(x)) && !temL.has(canonico(x)))];
+      continue;
+    }
+    // sem mudança pendente aqui: o banco pode ter perdido um item que este navegador acabou de mandar,
+    // quando a outra pessoa gravou a lista dela por cima. Se o banco também ganhou itens novos, foi isso: devolve o nosso
+    const m = nuvem.meus.get(`${parte}|${id}|${k}`);
+    if (!m || Date.now() - m.hora > 120000 || !s.some(x => !temA.has(canonico(x)))) continue;
+    const faltam = m.itens.filter(x => !temS.has(canonico(x)));
+    if (faltam.length) banco[k] = [...s, ...faltam];
   }
 }
 
@@ -163,6 +239,7 @@ function receber(evento, linha) {
   if (antes && aqui === undefined) return false; // apagado aqui, ainda não enviado: segue apagado
   const novo = copia(linha.dados);
   const meu = antes && aqui ? diferenca(antes, aqui) : null;
+  if (objeto(novo)) juntarListas(parte, id, antes, novo, aqui, meu);
   if (meu) { Object.assign(novo, meu.dados); for (const k of meu.removidas) delete novo[k]; }
   const valor = desembrulha(novo);
   // muda o mesmo objeto, sem trocar por outro: um formulário aberto continua editando o registro certo
@@ -224,6 +301,7 @@ function primeiraCarga() {
   nuvem.pronto = true;
   const fila = nuvem.espera || []; nuvem.espera = null;
   for (const [ev, l] of fila) receber(ev, l);
+  reaplicarPendentes(); // o que ficou sem subir da última vez volta para a tela e sobe agora
   completarDados(); vincularUsuario();
   abrirSistema();
   sincronizar();
@@ -246,7 +324,8 @@ function conectarNuvem() {
 // ---------- espaço por link, sem login ----------
 async function pedir(funcao, dados, fechando) {
   const corpo = JSON.stringify({ chave: ESPACO, ...dados });
-  const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/${funcao}`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: corpo, keepalive: !!fechando && corpo.length < 30000 });
+  // com prazo: um pedido preso (troca de Wi-Fi para 4G) não pode travar a fila de envios
+  const r = await fetch(`${SUPABASE.url}/rest/v1/rpc/${funcao}`, { method: 'POST', headers: { apikey: SUPABASE.chave, 'Content-Type': 'application/json' }, body: corpo, keepalive: !!fechando && corpo.length < 30000, signal: AbortSignal.timeout(20000) });
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw Object.assign(new Error(e.message || 'erro'), { codigo: e.code }); }
   return r.status === 204 ? null : r.json();
 }
@@ -258,8 +337,8 @@ async function conectarEspaco() {
     const r = await pedir('espaco_ler', { desde: 0 });
     nuvem.versao = r.versao; nuvem.tipo = 'espaco';
     montar(r.linhas); // espaço ainda vazio: começa com os dados de exemplo
-    trazerDesteNavegador();
     abrindo(false); primeiraCarga();
+    oferecerTrazer();
     setInterval(buscarNovidades, 3000);
   } catch (e) {
     abrindo(false);
@@ -274,7 +353,7 @@ async function buscarNovidades() {
   if (buscando || document.hidden || !nuvem.pronto) return;
   buscando = true;
   try {
-    if (nuvem.falhou) enviarMudancas();
+    if (nuvem.falhou && Date.now() - nuvem.parado > 300000) enviarMudancas(); // erro que não é de conexão: tenta de 5 em 5 minutos
     await nuvem.fila;
     const envios = nuvem.envios, r = await pedir('espaco_ler', { desde: nuvem.versao });
     if (envios === nuvem.envios) { // se algo foi enviado no meio da leitura, ela já nasceu velha: lê de novo na próxima
@@ -285,40 +364,52 @@ async function buscarNovidades() {
   buscando = false;
 }
 // saindo da tela: manda na hora o que ainda esperava; voltando, busca na hora
+// fechando a página com algo que não subiu: o aparelho guarda, mas a pessoa fica sabendo
+window.addEventListener('beforeunload', e => { if (COMPARTILHADO && nuvem.falhou && nuvem.pendentes.length) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => {
   if (!ESPACO || !nuvem.pronto) return;
   if (!document.hidden) return buscarNovidades();
   clearTimeout(nuvem.timer); saindoDaTela = true; enviarMudancas(); nuvem.fila.finally(() => { saindoDaTela = false; });
 });
-// quem já testava sem o link leva para o espaço os condomínios que cadastrou, com tudo o que é deles. Uma vez só
-function trazerDesteNavegador() {
+// quem já testava sem o link pode levar para o espaço os condomínios que cadastrou, com tudo o que é deles.
+// Pergunta antes: quem tem o link vai ver tudo. A pergunta aparece uma vez só por espaço
+function oferecerTrazer() {
   const marca = CHAVE_ESPACO + '-trouxe';
   if (guardado.ler(marca) === ESPACO) return;
-  guardado.gravar(marca, ESPACO);
-  let meu; try { meu = JSON.parse(guardado.ler('sindi-v1')); } catch (e) { return; }
-  if (!meu || !Array.isArray(meu.condominios)) return;
-  const novos = meu.condominios.filter(c => c.criadoEm && !condo(c.id)); if (!novos.length) return;
+  let meu; try { meu = JSON.parse(guardado.ler('sindi-v1')); } catch (e) { meu = null; }
+  const novos = Array.isArray(meu?.condominios) ? meu.condominios.filter(c => c.criadoEm && !condo(c.id)) : [];
+  if (!novos.length) return guardado.gravar(marca, ESPACO);
+  const decidir = trazer => { guardado.gravar(marca, ESPACO); fecharModal(); if (trazer) { trazerDesteNavegador(meu, novos); salvar(); render(); } };
+  abrirModal({ titulo: 'Trazer seus prédios para a equipe?', corpo: `<p>Neste navegador há ${novos.length > 1 ? 'prédios que você cadastrou' : 'um prédio que você cadastrou'} na demonstração: <b>${esc(novos.map(c => c.nome).join(', '))}</b>.</p>
+      <p class="muted">Se trouxer, ${novos.length > 1 ? 'eles vêm' : 'ele vem'} com as atividades, fotos e documentos, e todos que têm o link da equipe passam a ver. Se não, ${novos.length > 1 ? 'ficam' : 'fica'} só aqui.</p>`,
+    rodape: '<button class="btn" id="btnNaoTrazer">Deixar só aqui</button><button class="btn pri" id="btnTrazer">Trazer para a equipe</button>',
+    aoAbrir: () => { $('#btnNaoTrazer').onclick = () => decidir(false); $('#btnTrazer').onclick = () => decidir(true); } });
+}
+function trazerDesteNavegador(meu, novos) {
   const ids = new Set(novos.map(c => c.id));
   for (const c of novos) { if (db.condominios.some(x => x.slug && x.slug === c.slug)) delete c.slug; db.condominios.push(c); }
+  const levados = [];
   for (const k of Object.keys(db)) {
-    if (k === 'condominios' || PESSOAIS.has(k) || !Array.isArray(db[k]) || !Array.isArray(meu[k])) continue;
+    if (k === 'condominios' || k === 'fornecedores' || k === 'usuarios' || PESSOAIS.has(k) || !Array.isArray(db[k]) || !Array.isArray(meu[k])) continue;
     const tem = new Set(db[k].map(x => idNaLista(k, x)));
     for (const x of meu[k]) {
-      const id = idNaLista(k, x); if (!id || tem.has(id)) continue;
-      const dele = ids.has(x.condoId || x.item?.condoId); if (!dele && k !== 'fornecedores' && k !== 'usuarios') continue;
+      const id = idNaLista(k, x); if (!id || tem.has(id) || !ids.has(x.condoId || x.item?.condoId)) continue;
       if (x.num && db[k].some(y => y.num === x.num)) x.num = Math.max(...db[k].map(y => y.num || 0)) + 1; // o número não repete
-      db[k].push(x);
+      db[k].push(x); levados.push(x);
     }
   }
-  for (const [k, s] of Object.entries(meu.series || {})) if (ids.has(s.condoId)) db.series[k] = s;
+  // fornecedor só vem se algum registro levado fala dele; os usuários da demonstração ficam aqui
+  const citados = JSON.stringify([...novos, ...levados]), temForn = new Set(db.fornecedores.map(f => f.id));
+  for (const f of meu.fornecedores || []) if (f.id && !temForn.has(f.id) && citados.includes(`"${f.id}"`)) db.fornecedores.push(f);
+  for (const [k, x] of Object.entries(meu.series || {})) if (ids.has(x.condoId)) db.series[k] = x;
   for (const id of ids) {
     if (meu.inventario?.[id]) db.inventario[id] = meu.inventario[id];
     for (const m of ['iaPorCondo', 'appModulos']) if (meu.config?.[m]?.[id] !== undefined) db.config[m][id] = meu.config[m][id];
   }
-  // os arquivos dos documentos e as fotos dele também sobem
+  // os arquivos dos documentos e as fotos deles também sobem
   const comArquivo = [...(meu.documentos || []), ...[...(meu.atividades || []), ...(meu.visitas || []), ...(meu.notificacoes || [])].flatMap(a => Object.keys(a).filter(k => k.startsWith('foto_')).map(k => ({ ...a[k], condoId: a.condoId })))];
-  for (const d of comArquivo) if (d.arquivoId && ids.has(d.condoId)) arquivoLocal.ler(d.arquivoId).then(b => b && arquivoNoBanco.guardar(d.arquivoId, b)).catch(() => toast(`Não consegui trazer o arquivo ${d.arquivo}. Anexa de novo?`));
-  setTimeout(() => toast(`Trouxe para cá: ${novos.map(c => c.nome).join(', ')}.`), 900);
+  for (const d of comArquivo) if (d.arquivoId && ids.has(d.condoId)) arquivoLocal.ler(d.arquivoId).then(b => b && arquivoNoBanco.guardar(d.arquivoId, b)).catch(() => toast(`Não consegui trazer o arquivo ${d.arquivo}. Anexe de novo?`));
+  toast(`Trouxe para a equipe: ${novos.map(c => c.nome).join(', ')}.`);
 }
 const linkEspaco = () => `${location.origin}${location.pathname}#espaco=${ESPACO}`;
 acoes.copiarEspaco = () => copiar(linkEspaco(), 'Link copiado. Quem abrir já entra.');

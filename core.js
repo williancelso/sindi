@@ -8,6 +8,10 @@ function carregar() {
 }
 // dados salvos antes de um módulo novo recebem os campos que faltam, sem perder nada
 function completarDados() {
+  // a lixeira guarda por 90 dias; depois, sai de vez
+  if (Array.isArray(db.lixeira)) { const limite = somaDias(hojeIso(), -90), antes = db.lixeira.length; db.lixeira = db.lixeira.filter(l => !l.quando || l.quando >= limite); if (db.lixeira.length !== antes) setTimeout(salvar); }
+  // o campo do funcionário próprio tinha dois nomes: fica o da ficha do prédio
+  for (const c of db.condominios || []) if ('funcionarioProprio' in c) { if (c.funcionarioProprio && c.funcProprio !== 'Sim') c.funcProprio = 'Sim'; delete c.funcionarioProprio; }
   const ini = criarDadosIniciais();
   // nomes antigos da conversa com a Sindi (antes de 13/12/2026): leva o que já estava salvo para os nomes novos
   for (const [velho, novo] of [['maria', 'conversaSindi'], ['mariaHistorico', 'historicoSindi']]) if (db[velho] !== undefined) { if (db[novo] === undefined) db[novo] = db[velho]; delete db[velho]; }
@@ -55,7 +59,8 @@ const iso = dt => { const x = new Date(dt); return x.getFullYear() + '-' + Strin
 const hojeIso = () => iso(hoje());
 const dataDe = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const somaDias = (s, n) => { const x = dataDe(s); x.setDate(x.getDate() + n); return iso(x); };
-const somaMeses = (s, n) => { const x = dataDe(s); x.setMonth(x.getMonth() + n); return iso(x); };
+// dia 31 mais um mês cai no último dia do mês seguinte (28 ou 30), não no começo do outro
+const somaMeses = (s, n) => { const x = dataDe(s), d = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + n); x.setDate(Math.min(d, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate())); return iso(x); };
 const somaDiasUteis = (s, n) => { const x = dataDe(s); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return iso(x); };
 const aberta = a => a.status !== 'Resolvido';
 const atrasada = a => aberta(a) && a.prazo && dataDe(a.prazo) < hoje();
@@ -84,7 +89,7 @@ const cats = (onde = 'atividades') => db.categorias[onde].map(c => c.nome);
 const optCats = (onde = 'atividades') => () => db.categorias[onde].map(c => ({ v: c.nome, t: c.grupo + ' › ' + c.nome }));
 const grupoDe = (nome, onde = 'atividades') => db.categorias[onde].find(c => c.nome === nome)?.grupo || 'Outros';
 // correção leve de texto (Preferências › correção pela Sindi)
-const corrigir = t => !db.config.correcaoTexto ? t : (t = t.trim().replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/\bvc\b/gi, 'você').replace(/\bq\b/gi, 'que').replace(/\btb\b/gi, 'também'), t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : t);
+const corrigir = t => !db.config.correcaoTexto ? t : (t = t.trim().replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/\bvc\b/gi, 'você').replace(/(^|\s)q(?=\s+[a-zà-ú])/g, '$1que').replace(/\btb\b/gi, 'também'), t ? t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : t);
 
 // os botões menos usados ficam guardados em "Mais"
 const menuMais = (botoes, tam = '') => `<details class="mais"><summary class="btn ${tam}">Mais ${ic('abaixo', 14)}</summary><div class="mais-lista">${botoes.join('')}</div></details>`;
@@ -165,6 +170,19 @@ function janelaEmail({ titulo, para, assunto, texto, rodapeTexto = 'O e-mail abr
     } });
 }
 // tocar fora ou apertar Esc não joga fora o que a pessoa já escreveu
+// trocar de tela (menu, voltar do navegador) com uma janela em que a pessoa já escreveu: fica onde está, para não perder o texto
+let telaAnterior = location.hash, voltandoTela = false;
+function trocouDeTela() {
+  if (voltandoTela) { voltandoTela = false; return; }
+  if (location.hash.startsWith('#espaco=')) return location.reload();
+  if (fechado()) return;
+  if ($('#modal').classList.contains('show') && modalMexido) {
+    voltandoTela = true; location.hash = telaAnterior;
+    return toast('Você já começou a escrever aqui. Salve ou feche no X antes de sair.');
+  }
+  telaAnterior = location.hash;
+  fecharModal(); render(); $('#content').scrollTop = 0;
+}
 function fecharSeVazio() { if (modalMexido) return toast('Você já começou a escrever aqui. Salve ou feche no X.'); fecharModal(); }
 function fecharModal() { const bg = $('#modal'); if (!bg.classList.contains('show')) return; bg.classList.remove('show'); bg.innerHTML = ''; modalVoltaFoco && modalVoltaFoco.focus && document.contains(modalVoltaFoco) && modalVoltaFoco.focus(); }
 
@@ -322,7 +340,7 @@ acoes.verTodos = () => { db.ui.condo = ''; salvar(); render(); };
 acoes.trocarCondo = (_, el) => { if (el.value === '+novo') { el.value = db.ui.condo; return acoes.novoCondo(); } db.ui.condo = el.value; salvar(); render(); };
 acoes.menuUsuario = () => abrirModal({ titulo: nomeUser(db.ui.userId), corpo: `<p class="muted" style="margin-top:0">${esc(db.usuarios.find(u => u.id === db.ui.userId)?.email || '')}</p>
   <div class="menu-lista"><a href="#/conta" data-fechar>${ic('chaves', 22)}<span>Minha conta</span></a><a href="#" data-act="atalhos">${ic('teclado', 20)}<span>Atalhos do teclado</span></a><a href="#" data-act="boasVindas">${ic('sol', 22)}<span>Rever as boas-vindas</span></a></div>
-  <div class="etiqueta mt">Entrar como</div><div class="menu-lista">${db.usuarios.filter(u => u.id !== db.ui.userId && u.status === 'Ativo').map(u => `<a href="#" data-act="entrarComo" data-arg="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel)}</span></span></a>`).join('')}</div>
+  ${typeof nuvem !== 'undefined' && nuvem.tipo === 'supabase' ? '' : `<div class="etiqueta mt">Entrar como</div><div class="menu-lista">${db.usuarios.filter(u => u.id !== db.ui.userId && u.status === 'Ativo').map(u => `<a href="#" data-act="entrarComo" data-arg="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel)}</span></span></a>`).join('')}</div>`}
   ${typeof nuvem !== 'undefined' && nuvem.tipo === 'supabase' ? `<div class="menu-lista mt"><a href="#" data-act="sair">${ic('sair', 20)}<span>Sair <span class="small muted">· ${esc(nuvem.email)}</span></span></a></div>` : typeof ESPACO !== 'undefined' && ESPACO ? `<div class="menu-lista mt"><a href="#" data-act="copiarEspaco">${ic('copiar', 20)}<span>Copiar o link para entrar aqui</span></a></div>` : '<p class="small muted mt">Neste protótipo não há login: trocar de usuário mostra o sistema do jeito que cada pessoa da equipe vê.</p>'}` });
 // número pequeno ao lado do menu: só o que pede atenção
 function contadorMenu(rota) {
@@ -349,10 +367,10 @@ function disparar(evento, { resumo, condoId, semMorador, a }) {
 // ---------- regras da Sindi (valem sem a IA, e quando ela falha; a IA está em ia.js) ----------
 const semAcento = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const REGRAS_IA = [
-  { re: /vazam|vazando|infiltra|cano|encanamento|alaga|torneira|esgoto/, tipo: 'Manutenção corretiva', categoria: 'Hidráulica', servico: 'Hidráulica' },
+  { re: /vazam|vazando|infiltra|\bcanos?\b|encanamento|alaga|torneira|esgoto/, tipo: 'Manutenção corretiva', categoria: 'Hidráulica', servico: 'Hidráulica' },
   { re: /elevador/, tipo: 'Manutenção corretiva', categoria: 'Elevadores', servico: 'Elevadores' },
   { re: /extintor|incendio|avcb|hidrante|sprinkler/, tipo: 'Manutenção obrigatória', categoria: 'Incêndio', servico: 'Incêndio' },
-  { re: /pintura|pintar|fachada|reforma|obra/, tipo: 'Obra', categoria: 'Pintura', servico: 'Pintura' },
+  { re: /pintura|pintar|fachada|reforma|\bobras?\b/, tipo: 'Obra', categoria: 'Pintura', servico: 'Pintura' },
   { re: /barulho|som alto|festa|briga|vizinho/, tipo: 'Chamado', categoria: 'Convivência' },
   { re: /vistoria|verificar|inspecionar|conferir/, tipo: 'Vistoria', categoria: 'Áreas comuns' },
   { re: /limpeza|sujo|sujeira|lixo|caixa d.?agua/, tipo: 'Manutenção de conservação', categoria: 'Limpeza', servico: 'Limpeza' },
@@ -364,7 +382,8 @@ function classificar(texto, condoId) {
   const t = semAcento(texto);
   const regra = REGRAS_IA.find(r => r.re.test(t)) || { tipo: 'Chamado', categoria: 'Geral' };
   let prioridade = 'Normal';
-  if (/urgente|preso|presa|fogo|fumaca|gas|curto|alaga|emergencia|forte/.test(t)) prioridade = 'Urgente';
+  // palavras inteiras: "empresa" não é "presa", "gasto" não é "gás"
+  if (/\b(urgente|urgencia|presos?|presas?|fogo|fumaca|gas|vazando gas|curto.?circuito|alag\w*|emergencia|cheiro forte|incendio)\b/.test(t)) prioridade = 'Urgente';
   else if (/parad|nao funciona|quebr|vazam|travand|estrag/.test(t)) prioridade = 'Alta';
   else if (/quando puder|sem pressa|melhoria/.test(t)) prioridade = 'Baixa';
   let dias = { Urgente: 1, Alta: 3, Normal: 7, Baixa: 15 }[prioridade];
@@ -389,15 +408,16 @@ function triar(texto) {
   }
   return { nivel: /\?/.test(texto) ? 'Dúvida' : 'Demanda', assunto: '' };
 }
-function buscarBase(texto) {
+// procura no que a Sindi sabe. Com o prédio, só o que vale para ele; para o morador, só documento liberado aos moradores
+function buscarBase(texto, condoId = '', paraMorador = false) {
   const t = semAcento(texto);
   let melhor = null, nota = 0;
-  for (const k of db.baseIA) {
+  for (const k of db.baseIA.filter(k => !condoId || !k.condoId || k.condoId === condoId)) {
     const n = semAcento(k.palavras + ' ' + k.pergunta).split(/\s+/).filter(p => p.length > 3 && t.includes(p)).length;
     if (n > nota) { nota = n; melhor = k; }
   }
   if (melhor) return { resposta: melhor.resposta, fonte: 'Base: ' + melhor.pergunta };
-  for (const d of db.documentos.filter(d => d.assistente && d.texto)) {
+  for (const d of db.documentos.filter(d => d.assistente && d.texto && (!condoId || d.condoId === condoId) && (!paraMorador || d.moradores))) {
     const frase = d.texto.split('.').find(f => semAcento(f).split(/\s+/).some(p => p.length > 4 && t.includes(p)));
     if (frase) return { resposta: frase.trim() + '.', fonte: 'Documento: ' + d.titulo };
   }

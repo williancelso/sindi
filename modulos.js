@@ -65,13 +65,16 @@ acoes.addFornOrc = id => {
 function solicitar(o, p) { p.status = 'Solicitada'; if (o.status === 'Pendente') o.status = 'Em progresso'; disparar('Orçamento solicitado', { resumo: `${nomeForn(p.fornecedorId)}: orçamento "${o.titulo}" no ${nomeCondo(o.condoId)}, envio até ${fmt(o.prazo)}`, condoId: o.condoId }); }
 acoes.solicitarTodos = id => { const o = orc(id); const L = o.propostas.filter(p => p.status === 'Pendente'); if (!L.length) return toast('Todos já foram solicitados.'); L.forEach(p => solicitar(o, p)); salvar(); render(); toast(`Solicitação enviada a ${L.length} fornecedor(es)`); };
 acoes.solicitarUm = arg => { const [id, i] = arg.split('|'); const o = orc(id); solicitar(o, o.propostas[i]); salvar(); render(); };
-acoes.removerProp = arg => { const [id, i] = arg.split('|'); orc(id).propostas.splice(Number(i), 1); salvar(); render(); };
+acoes.removerProp = arg => { const [id, i] = arg.split('|'), o = orc(id), [p] = o.propostas.splice(Number(i), 1); salvar(); render();
+  toast(`Tirei a proposta de ${nomeForn(p.fornecedorId)}.`, { desfazer: () => { o.propostas.splice(Number(i), 0, p); } }); };
 acoes.preencherProp = arg => { const [id, i] = arg.split('|'); const o = orc(id); const p = o.propostas[i]; formulario({ titulo: 'Proposta de ' + nomeForn(p.fornecedorId), campos: [{ k: 'valor', rotulo: 'Valor (R$)', tipo: 'number', obrig: true }, { k: 'obs', rotulo: 'Observações', tipo: 'textarea' }], valores: p,
   aoSalvar: d => { Object.assign(p, d, { status: 'Recebida' }); if (o.status === 'Pendente') o.status = 'Em progresso'; } }); };
 acoes.aprovarProp = arg => {
   const [id, i] = arg.split('|'), o = orc(id), p = o.propostas[i], pt = o.partes?.includes(p.parte) ? p.parte : '';
   const outras = daParte(o, pt).filter(x => x.i !== Number(i) && !['Aprovada', 'Recusada'].includes(x.status));
+  const a = ativ(o.atividadeId), obra = a?.tipo === 'Obra';
   abrirModal({ titulo: 'Aprovar a proposta', corpo: `<p>Aprovar a proposta de <b>${esc(nomeForn(p.fornecedorId))}</b> por <b>${brl(p.valor)}</b>${pt ? ` para ${esc(pt)}` : ''}?${esc(avisoDoConselho(o, p))} Um pagamento pendente será criado.</p>
+    ${obra ? '<div class="card chama"><b>É obra: confira se precisa de assembleia.</b><p class="small" style="margin:6px 0 0">Obra necessária o síndico pode contratar. Obra útil precisa da maioria dos condôminos, e obra de melhoria ou embelezamento, de dois terços (Código Civil, art. 1.341).</p></div>' : ''}
     ${outras.length ? `<label class="chk"><input type="checkbox" id="recusarOutras" checked> Recusar as outras propostas${pt ? ' desta parte' : ''}</label><p class="small muted">Deixe sem marcar para aprovar mais de uma${pt ? ' nesta parte' : ''}.</p>` : ''}`,
     rodape: '<button class="btn" data-fechar>Cancelar</button><button class="btn ok" id="btnAprovar">Aprovar</button>',
     aoAbrir: () => { $('#btnAprovar').onclick = () => { aprovarProposta(o, p, pt, $('#recusarOutras')?.checked ? outras : []); salvar(); fecharModal(); render(); toast(o.status === 'Aprovado' ? 'Aprovado. O pagamento pendente está criado.' : `Aprovada${pt ? ` a parte ${pt}` : ''}. O pagamento pendente está criado.`); }; } });
@@ -93,11 +96,19 @@ acoes.editarOrc = id => { const o = orc(id); formulario({ titulo: 'Editar orçam
     { k: 'partes', rotulo: 'Partes (opcional)', dica: 'Ex.: brinquedo, piso, serralheria', nota: 'Separe por vírgula. Cada parte recebe as próprias propostas, e você aprova uma em cada.' }], valores: { ...o, etapa: o.etapa || 'Cotação', partes: (o.partes || []).join(', ') },
   aoSalvar: d => { const partes = [...new Set(String(d.partes || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean))]; Object.assign(o, d, { partes }); if (!partes.length) delete o.partes; } }); };
 acoes.cancelarOrc = id => confirmar('Cancelar este orçamento?', () => { orc(id).status = 'Cancelado'; encerrarConsulta(consulta('o_' + id), 'Orçamento cancelado'); }, 'Cancelar orçamento');
-acoes.insightsOrc = id => { const o = orc(id); const v = o.propostas.filter(p => p.valor > 0).sort((a, b) => a.valor - b.valor); const media = v.reduce((s, p) => s + p.valor, 0) / v.length; const menor = v[0];
-  abrirModal({ titulo: 'O que a Sindi viu no orçamento', corpo: `<ul><li>Menor proposta: <b>${esc(nomeForn(menor.fornecedorId))}</b>, ${brl(menor.valor)} (${media ? Math.round((1 - menor.valor / media) * 100) : 0}% abaixo da média de ${brl(media)}).</li>
-    <li>Avaliação do fornecedor: ${forn(menor.fornecedorId)?.avaliacao ? estrelas(forn(menor.fornecedorId).avaliacao) : 'sem avaliação'}.</li>
-    ${v.length < 3 ? `<li>Ainda faltam ${3 - v.length} cotação(ões) para o mínimo de 3.</li>` : '<li>Resolvido: já tem as 3 cotações mínimas.</li>'}
-    ${v.length > 1 && v.at(-1).valor > menor.valor * 1.5 ? '<li>A maior proposta passa 50% da menor: vale conferir se o escopo é o mesmo.</li>' : ''}</ul>` }); };
+// o que a Sindi viu: com partes (brinquedo, piso...), cada parte é comparada só com as propostas dela
+acoes.insightsOrc = id => {
+  const o = orc(id);
+  const blocos = partesDo(o).map(pt => {
+    const v = daParte(o, pt).filter(p => p.valor > 0).sort((a, b) => a.valor - b.valor); if (!v.length) return pt ? `<h4>${esc(pt)}</h4><p class="small muted">Ainda sem propostas com valor.</p>` : '';
+    const media = v.reduce((s, p) => s + p.valor, 0) / v.length, menor = v[0], f = forn(menor.fornecedorId);
+    return `${pt ? `<h4>${esc(pt)}</h4>` : ''}<ul><li>Menor proposta: <b>${esc(nomeForn(menor.fornecedorId))}</b>, ${brl(menor.valor)}${v.length > 1 ? ` (${Math.round((1 - menor.valor / media) * 100)}% abaixo da média de ${brl(media)})` : ''}.</li>
+      <li>Avaliação do fornecedor: ${f?.avaliacao ? estrelas(f.avaliacao) : 'sem avaliação'}.</li>
+      ${v.length < 3 ? `<li>Ainda ${3 - v.length === 1 ? 'falta 1 cotação' : `faltam ${3 - v.length} cotações`} para o mínimo de 3.</li>` : '<li>Já tem as 3 cotações mínimas.</li>'}
+      ${v.length > 1 && v.at(-1).valor > menor.valor * 1.5 ? '<li>A maior proposta passa 50% da menor: vale conferir se o escopo é o mesmo.</li>' : ''}</ul>`;
+  }).join('');
+  abrirModal({ titulo: 'O que a Sindi viu no orçamento', corpo: blocos || '<p>Ainda não há propostas com valor para comparar.</p>' });
+};
 
 // ================= PAGAMENTOS =================
 const CAMPOS_PAG = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: optCondos, obrig: true }, { k: 'titulo', rotulo: 'Título do pagamento', obrig: true },
@@ -282,7 +293,7 @@ rotas.conta = () => {
     ${cartaoIA()}
     <div class="card mt"><b>WhatsApp e Sindi</b><p class="small muted">Ficam em <a href="#/whatsapp-config">WhatsApp › Configurações</a>.</p></div>`; }
   if (abaConta === 'dadosapp') corpo = `<div class="card" style="max-width:640px"><h3>Seus dados</h3><p class="small muted">${ESPACO ? 'Tudo fica salvo no banco. Quem tem o link vê e muda os mesmos dados, em qualquer aparelho. Use só dados inventados.' : 'Este protótipo guarda tudo no próprio navegador, neste computador. Faça um backup para não perder.'} O backup leva os dados, não os arquivos anexados.</p>${ESPACO ? `<div class="row mb"><button class="btn pri" data-act="copiarEspaco">${ic('copiar', 17)} Copiar o link</button><button class="btn" data-act="sairEspaco">Sair deste espaço</button></div>` : ''}
-    <div class="row"><button class="btn" data-act="backup">${ic('baixar', 17)} Baixar backup (JSON)</button><label class="btn">${ic('subir', 17)} Restaurar backup<input type="file" accept=".json" id="restaurarArq" hidden></label><button class="btn danger" data-act="resetar">Voltar aos dados de exemplo</button></div></div>`;
+    <div class="row"><button class="btn" data-act="backup">${ic('baixar', 17)} Baixar backup (JSON)</button><label class="btn">${ic('subir', 17)} Restaurar backup<input type="file" accept=".json" id="restaurarArq" hidden></label>${COMPARTILHADO ? '' : '<button class="btn danger" data-act="resetar">Voltar aos dados de exemplo</button>'}</div></div>`;
   return `<h1>Minha conta</h1><p class="sub">Empresa, equipe e preferências.</p>${abas([['dados', 'Dados'], ['usuarios', 'Usuários'], ['categorias', 'Categorias'], ['preferencias', 'Preferências'], ['dadosapp', 'Backup']], abaConta, 'abaConta')}${corpo}`;
 };
 const CAMPOS_EMP = [{ k: 'nome', rotulo: 'Nome', obrig: true }, { k: 'cnpj', rotulo: 'CNPJ' }, { k: 'email', rotulo: 'E-mail principal' }, { k: 'telefone', rotulo: 'Telefone principal' }, { k: 'grupoWhats', rotulo: 'Grupo de WhatsApp da empresa' }];
@@ -297,7 +308,8 @@ acoes.delCat = nome => { const usos = { atividades: db.atividades.filter(a => a.
   confirmar(`Remover a categoria "${nome}"?${usos ? ` ${usos} registro(s) continuam com ela até você trocar.` : ''}`, () => { db.categorias[abaCat] = db.categorias[abaCat].filter(c => c.nome !== nome); }, 'Remover'); };
 acoes.togApp = (arg, el) => { const [cid, k] = arg.split('|'); (db.config.appModulos[cid] = db.config.appModulos[cid] || {})[k] = el.checked; salvar(); };
 const copiar = (t, ok) => (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(ok), () => abrirModal({ titulo: 'Copie o texto', corpo: `<textarea readonly style="min-height:120px">${esc(t)}</textarea>` }));
-acoes.linkCadastro = arg => { const [cid, quem] = arg.split('|'); copiar(`${location.origin}${location.pathname}#/cadastro/${quem}/${condo(cid).slug || cid}`, `Link de cadastro de ${quem} copiado.`); };
+// no espaço da equipe, o link de cadastro ainda não leva aos dados dela: só na demonstração, até ganhar página própria (como a da portaria)
+acoes.linkCadastro = arg => { if (COMPARTILHADO) return; const [cid, quem] = arg.split('|'); copiar(`${location.origin}${location.pathname}#/cadastro/${quem}/${condo(cid).slug || cid}`, `Link de cadastro de ${quem} copiado.`); };
 // página pública de cadastro (o link que vai para moradores e fornecedores)
 rotas.cadastro = (quem, fim) => { const c = db.condominios.find(x => x.slug === fim) || condo(fim); if (!c) return '<p>Link de cadastro inválido.</p>'; const cid = c.id;
   return `<div class="card" style="max-width:560px;margin:20px auto"><div class="row">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<img src="img/sindi-acenando.png" alt="" style="height:90px"><div><h1 style="margin:0">Oi! Vamos fazer seu cadastro.</h1><p class="sub">${esc(c.nome)} · ${quem === 'fornecedor' ? 'fornecedor' : 'morador'}</p></div></div>
@@ -330,9 +342,22 @@ acoes.linkAcesso = async id => {
 acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', historico: 'usuarios|' + id, campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
 acoes.entrarComo = id => { fecharAnotacao(); if (nuvem.gravar && nuvem.pronto) enviarMudancas(); db.ui.userId = id; // o que já foi feito fica no nome de quem fez
   salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
-acoes.backup = () => baixar(`sindi-backup-${hojeIso()}.json`, JSON.stringify(db, null, 2), 'application/json');
-acoes.resetar = () => confirmar((ESPACO ? 'Isso vale para todos que usam o link. ' : '') + 'Apagar tudo o que foi feito e voltar aos dados de exemplo? Faça um backup antes se quiser guardar.', () => { db = criarDadosIniciais(); }, 'Voltar ao exemplo');
-document.addEventListener('change', e => { if (e.target.id !== 'restaurarArq' || !e.target.files[0]) return; e.target.files[0].text().then(t => { try { const d = JSON.parse(t); if (d.versao !== 1) throw 0; db = d; salvar(); render(); toast('Backup restaurado'); } catch (_) { toast('Arquivo de backup inválido'); } }); });
+acoes.backup = () => baixar(`sindi-backup-${hojeIso()}.json`, JSON.stringify({ ...db, feitoEm: new Date().toISOString() }, null, 2), 'application/json');
+// voltar ao exemplo só na demonstração: no espaço da equipe, apagaria o trabalho de todos
+acoes.resetar = () => { if (COMPARTILHADO) return; confirmar('Apagar tudo o que foi feito neste navegador e voltar aos dados de exemplo? Faça um backup antes se quiser guardar.', () => { db = criarDadosIniciais(); }, 'Voltar ao exemplo'); };
+// restaurar troca tudo: pergunta antes, com a data do backup, e deixa desfazer
+document.addEventListener('change', e => {
+  const arq = e.target.id === 'restaurarArq' && e.target.files[0]; if (!arq) return;
+  e.target.value = '';
+  arq.text().then(t => {
+    let d; try { d = JSON.parse(t); if (d.versao !== 1) throw 0; } catch (_) { return toast('Esse arquivo não parece um backup da Sindi. Confira se é o .json que você baixou aqui.'); }
+    const dia = fmt(iso(new Date(d.feitoEm || arq.lastModified)));
+    confirmar(`Restaurar o backup de ${dia}? ${COMPARTILHADO ? 'Isso troca os dados de todos que usam o link da equipe. ' : ''}O que foi feito depois dessa data some.`, () => {
+      const antes = db; delete d.feitoEm; db = d;
+      setTimeout(() => toast(`Restaurei o backup de ${dia}.`, { desfazer: () => { db = antes; } }));
+    }, 'Restaurar');
+  });
+});
 
 // ================= CENTRAL DE AJUDA =================
 rotas.ajuda = () => `<h1>Central de Ajuda</h1><p class="sub">Como usar a Sindi e o que ainda é simulado neste protótipo.</p>

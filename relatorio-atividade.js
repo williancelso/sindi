@@ -49,12 +49,14 @@ rotas['atividade-pdf'] = id => {
   const c = condo(a.condoId) || {}, orcs = db.orcamentos.filter(o => o.atividadeId === a.id), F = fotosDoRelatorio(a), finais = fotosDe(a, 'final');
   const acomp = a.acompanhamentos.filter(x => !relSoPublico || x.publico), internos = a.acompanhamentos.length - a.acompanhamentos.filter(x => x.publico).length;
   const ck = a.checklist?.length ? fasesDe(a).flatMap(f => respostas(a, f)) : [];
-  depois(() => { paginaDoRelatorio(a); carregarFotos(); });
+  depois(() => { paginaDoRelatorio(a); carregarFotos(); document.title = `Atividade ${a.num} – ${a.assunto}`; }); // o título vira o nome do PDF
   const dado = (t, v) => `<div><span>${t}</span><b>${v || '—'}</b></div>`;
-  const solicitante = a.solicitante === 'Morador' ? (a.morador ? `${esc(a.morador.nome)}, unidade ${esc(a.morador.unidade)}` : 'Morador') : 'Equipe';
+  // a versão pública não traz o nome do morador nem os valores dos orçamentos
+  const solicitante = a.solicitante === 'Morador' ? (a.morador && !relSoPublico ? `${esc(a.morador.nome)}, unidade ${esc(a.morador.unidade)}` : 'Morador') : 'Equipe';
+  const temInterno = internos || orcs.length || (a.solicitante === 'Morador' && a.morador);
   const secao = (t, corpo) => corpo ? `<section class="r-secao"><h2>${t}</h2>${corpo}</section>` : '';
   return `<div class="row no-print mb"><button class="btn sm" data-go="#/atividade/${a.id}">← Voltar à atividade</button><span class="spacer"></span>
-      ${internos ? `<label class="chk"><input type="checkbox" data-chg="relSoPublico" ${relSoPublico ? 'checked' : ''}> Só o que é público</label>` : ''}
+      ${temInterno ? `<label class="chk" title="Tira o nome do morador, os valores dos orçamentos e os acompanhamentos internos"><input type="checkbox" data-chg="relSoPublico" ${relSoPublico ? 'checked' : ''}> Só o que é público</label>` : ''}
       <button class="btn pri" data-act="imprimirRelatorio">Imprimir ou salvar em PDF</button></div>
   <article class="relatorio-papel">
     <header class="r-topo"><div><div class="r-etq">Relatório da atividade · #${a.num}</div><div class="r-condo">${esc(c.nome || '')}</div>${enderecoCurto(c) ? `<div class="r-end">${esc(enderecoCurto(c))}</div>` : ''}</div>
@@ -70,12 +72,12 @@ rotas['atividade-pdf'] = id => {
     ${secao('O que foi relatado', `<p class="r-texto">${esc(a.descricao) || 'Sem descrição.'}</p>`)}
     ${secao(F.length === 1 ? 'Foto' : 'Fotos', F.length ? `<div class="r-fotos">${F.map(f => `<figure><img data-foto="${esc(f.arquivoId)}" alt="${esc(f.de)}"><figcaption>${esc(f.de)}${f.em ? ` · ${fmt(iso(f.em))} às ${horaDe(f.em)}` : ''}</figcaption></figure>`).join('')}</div>` : '')}
     ${secao('Checklist', ck.length ? `<div class="r-ck">${ck.filter(x => x.sit || !deUso(x)).map(x => `<div><span>${esc(nomeConferido(a, x))}${x.obs ? `<small>${esc(x.obs)}</small>` : ''}</span><b class="${x.sit === 'Não conforme' ? 'nao' : ''}">${esc(x.sit || 'Não conferido')}</b></div>`).join('')}</div>` : '')}
-    ${secao(orcs.length === 1 ? 'Orçamento' : 'Orçamentos', orcs.map(o => `<div class="r-orc"><div class="r-orc-cab"><b>#${o.num} ${esc(o.titulo)}</b><span>${esc(o.status)}</span></div>
+    ${relSoPublico ? '' : secao(orcs.length === 1 ? 'Orçamento' : 'Orçamentos', orcs.map(o => `<div class="r-orc"><div class="r-orc-cab"><b>#${o.num} ${esc(o.titulo)}</b><span>${esc(o.status)}</span></div>
       ${(o.propostas || []).filter(p => p.valor || p.status === 'Aprovada').map(p => `<div class="r-linha"><span>${esc(nomeForn(p.fornecedorId))}</span><span>${p.valor ? brl(p.valor) : '—'}${p.status === 'Aprovada' ? ' · aprovada' : ''}</span></div>`).join('') || '<p class="r-nada">Ainda sem propostas com valor.</p>'}</div>`).join(''))}
     ${secao('Acompanhamentos', acomp.length ? `<ol class="r-linha-tempo">${acomp.map(x => `<li><div class="r-quando">${fmt(x.data)} · ${esc(nomeUser(x.autor))}${x.publico ? '' : ' · interno'}</div><p>${esc(x.texto)}</p></li>`).join('')}</ol>` : '')}
     ${a.solucao || finais.length ? `<section class="r-secao r-solucao"><h2>Solução</h2>${a.solucao ? `<p class="r-texto">${esc(a.solucao)}</p>` : ''}
       ${finais.length ? `<p class="r-anexos">Anexos: ${finais.map(f => esc(f.arquivo || 'arquivo')).join(', ')}.</p>` : ''}</section>` : ''}
-    <footer class="r-fim">${a.status === 'Resolvido' ? `Resolvida em ${fmt(a.fechamento)}${a.abertura ? `, ${Math.max(0, Math.round((dataDe(a.fechamento) - dataDe(a.abertura)) / 86400000))} dia(s) depois de aberta` : ''}.` : `Em andamento. Relatório de ${fmt(hojeIso())}.`}</footer>
+    <footer class="r-fim">${a.status === 'Resolvido' ? `Resolvida em ${fmt(a.fechamento)}${a.abertura ? `, ${Math.max(0, Math.round((dataDe(a.fechamento) - dataDe(a.abertura)) / 86400000))} dia(s) depois de aberta` : ''}.` : `${esc(a.status)}. Relatório de ${fmt(hojeIso())}.`}</footer>
   </article>`;
 };
 acoes.relSoPublico = (_, el) => { relSoPublico = el.checked; render(); };

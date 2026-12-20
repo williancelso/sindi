@@ -19,7 +19,7 @@ const curtoIA = (v, n) => String(v ?? '').trim().slice(0, n);
 function prepararAcao(e) {
   const acao = e?.acao;
   if (!ACOES_IA.includes(acao)) return { erro: 'Ação desconhecida.' };
-  const x = { acao, estado: 'pendente' };
+  const x = { acao, estado: 'pendente', em: Date.now() }; // o cartão vale por um dia: depois disso, a Sindi confere de novo
   if (['atualizar_atividade', 'registrar_andamento', 'concluir_atividade', 'responder_morador', 'abrir_orcamento'].includes(acao)) {
     const a = ativ(idDe(e.codigo, 'atividades')); if (!a) return { erro: 'Não achei a atividade. Use o código, como atividades/a12.' };
     x.alvo = a.id;
@@ -85,7 +85,8 @@ function linhasAcao(x) {
     case 'marcar_compromisso': return ['Marcar na agenda', x.dados.titulo, [x.dados.condoId && nomeCondo(x.dados.condoId), quando(x.dados), x.dados.local].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')];
     case 'remarcar_compromisso': return ['Remarcar', g?.titulo || 'compromisso', [x.dados.data || x.dados.hora || x.dados.fim ? deAte('Quando', g && quando(g), quando({ ...g, ...x.dados })) : '', x.dados.local ? deAte('Local', g?.local, x.dados.local) : ''].join('')];
     case 'cancelar_compromisso': return ['Tirar da agenda', g?.titulo || 'compromisso', g ? `<li>${esc([g.condoId && nomeCondo(g.condoId), quando(g)].filter(Boolean).join(' · '))}</li>` : ''];
-    case 'abrir_orcamento': return ['Abrir orçamento', x.titulo, `<li>Da atividade ${esc(nomeAtiv)}</li>${x.fornecedores.length ? `<li>Pedir proposta a ${esc(x.fornecedores.map(nomeForn).join(', '))}</li>` : ''}`];
+    case 'abrir_orcamento': { const fs = [...new Set([a?.fornecedorId, ...x.fornecedores].filter(Boolean))]; // o fornecedor da atividade entra junto
+      return ['Abrir orçamento', x.titulo, `<li>Da atividade ${esc(nomeAtiv)}</li>${fs.length ? `<li>Pedir proposta a ${esc(fs.map(nomeForn).join(', '))}</li>` : ''}`]; }
     case 'pedir_proposta': return ['Pedir proposta', o ? `#${o.num} ${o.titulo}` : 'orçamento', `<li>Para ${esc(nomeForn(x.fornecedor))}</li>`];
   }
   return ['', '', ''];
@@ -98,7 +99,7 @@ function cartaoAcao(x, i, j) {
 }
 
 // confirmar: faz a mudança e guarda como estava antes, para o Desfazer
-const COLECOES_ACAO = ['atividades', 'eventos', 'orcamentos', 'conversas'];
+const COLECOES_ACAO = ['atividades', 'eventos', 'orcamentos', 'conversas', 'envios', 'series'];
 function executarAcao(x) {
   const a = x.alvo && ativ(x.alvo), agora = { data: hojeIso(), autor: db.ui.userId };
   switch (x.acao) {
@@ -141,8 +142,11 @@ const acaoDaFala = arg => { const [i, j] = String(arg).split('|').map(Number); r
 acoes.confirmarAcao = arg => {
   const x = acaoDaFala(arg); if (!x || x.estado !== 'pendente') return;
   // a ação foi preparada antes; confere de novo, porque o sistema pode ter mudado desde então
-  const ainda = x.alvo && !(ativ(x.alvo) || compromisso(x.alvo) || orc(x.alvo));
-  if (ainda) { toast('Esse registro não existe mais. Deixei como estava.'); x.estado = 'recusado'; salvar(); return render(); }
+  const sumiu = x.alvo && !(ativ(x.alvo) || compromisso(x.alvo) || orc(x.alvo)), a = x.alvo && ativ(x.alvo);
+  const motivo = sumiu ? 'Esse registro não existe mais. Deixei como estava.'
+    : x.em && Date.now() - x.em > 86400000 ? 'Esse cartão é de outro dia, e o sistema pode ter mudado. Peça de novo que eu confiro.'
+    : a && !aberta(a) && ['atualizar_atividade', 'concluir_atividade', 'registrar_andamento', 'abrir_orcamento'].includes(x.acao) ? `#${a.num} já foi concluída. Deixei como estava.` : '';
+  if (motivo) { toast(motivo); x.estado = 'recusado'; salvar(); return render(); }
   const antes = JSON.stringify(Object.fromEntries(COLECOES_ACAO.map(k => [k, db[k]])));
   const msg = executarAcao(x); x.estado = 'feito'; salvar(); render();
   toast(msg, { desfazer: () => { Object.assign(db, JSON.parse(antes)); x.estado = 'pendente'; } });

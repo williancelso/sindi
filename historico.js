@@ -55,7 +55,7 @@ const NOMES_CAMPO = { status: 'Status', situacao: 'Situação', fechamento: 'Con
   pagoEm: 'Pago em', registradoPor: 'Registrado por', aprovadoPor: 'Aprovado por', aprovadoEm: 'Aprovado em', conselhoAprovou: 'Aprovado pelo conselho', arquivo: 'Arquivo', corpo: 'Corpo diretivo', setores: 'Contatos da administradora', prestadores: 'Prestadores', itens: 'Itens', locais: 'Locais', prazos: 'Prazos das manutenções', recado: 'Recado', chegouEm: 'Chegada', saiuEm: 'Saída', fila: 'Fila', gravidade: 'Gravidade', cadastroPendente: 'Cadastro', morador: 'Morador',
   feriasTiradas: 'Férias tiradas', desfecho: 'Desfecho', infracao: 'Infração', dataFato: 'Data do fato', unidade: 'Unidade', anexos: 'Anexos', resposta: 'Resposta', palavras: 'Palavras', ativo: 'Ligado', escada: 'Etapas', janela: 'Janela de reincidência (dias)', prazoRegularizar: 'Prazo para regularizar (dias úteis)', julga: 'Quem julga a defesa', logo: 'Logo', obrig: 'Manutenção obrigatória' };
 const NOMES_CONFIG = { regras: 'regras de notificação', respostaHoras: 'prazo para responder ao morador', segundaAprovacao: 'segunda aprovação', iaLigada: 'Sindi respondendo', iaPorCondo: 'Sindi por condomínio', catalogo: 'lista de infrações', appModulos: 'aplicativo dos moradores', agenda: 'horário de atendimento', acompPublicos: 'acompanhamentos públicos', correcaoTexto: 'correção de texto', sindicoPrincipal: 'síndico principal', nome: 'nome', cnpj: 'CNPJ', email: 'e-mail', telefone: 'telefone', grupoWhats: 'grupo de WhatsApp' };
-const TECNICOS = new Set(['id', 'num', 'serieId', 'checklistId', 'arquivoId', 'arquivoEm', 'slug', 'saidaDepois', 'atividadeId', 'orcamentoId', 'outras', 'conteudo', 'escolha', 'criadoEm', 'autor', 'visitaId', 'visitaItem', 'veioDe', 'ativ', 'roteiro', 'condoId', 'abertura', 'aprovadoValor']);
+const TECNICOS = new Set(['id', 'num', 'serieId', 'dataSerie', 'decididaPor', 'checklistId', 'arquivoId', 'arquivoEm', 'slug', 'saidaDepois', 'atividadeId', 'orcamentoId', 'outras', 'conteudo', 'escolha', 'criadoEm', 'autor', 'visitaId', 'visitaItem', 'veioDe', 'ativ', 'roteiro', 'condoId', 'abertura', 'aprovadoValor']);
 let rotulosHist = null;
 function nomeDoCampo(parte, k) {
   // os nomes vêm dos próprios formulários
@@ -100,7 +100,7 @@ rotas.historico = (parte = '', id = '') => {
   <p class="small muted mt">${ESPACO ? 'O banco anota sozinho, desde 16/12/2026, e guarda por dois anos. O nome é o que está escolhido no topo da tela: como a entrada é pelo link, sem senha, vale a confiança de cada um usar o próprio nome.' : 'Nesta demonstração, guardo as últimas 300 mudanças feitas neste navegador.'} As conversas do WhatsApp ficam na própria conversa.</p>`;
 };
 acoes.voltarDoHistorico = () => history.back();
-acoes.historicoDe = arg => { const [parte, id] = arg.split('|'); fecharModal(); location.hash = `#/historico/${parte}/${encodeURIComponent(id)}`; };
+acoes.historicoDe = arg => { if (modalMexido) return fecharSeVazio(); const [parte, id] = arg.split('|'); fecharModal(); location.hash = `#/historico/${parte}/${encodeURIComponent(id)}`; };
 async function buscarHistorico(parte, id, mais) {
   const V = historicoVisto, quero = V.chave;
   try {

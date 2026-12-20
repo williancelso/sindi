@@ -1,7 +1,12 @@
 // A página do conselheiro (conselho.html). O link traz a chave dele depois do #, que não vai para o servidor do site.
 // Só lê o que o síndico mandou para o conselho daquele prédio e guarda a resposta (banco/008).
 // Quem acompanha os checklists vê também os do prédio, sem mudar nada (banco/010).
-const CHAVE_DELE = location.hash.slice(1);
+// a chave fica guardada neste aparelho e sai da barra de endereço (não vai para o histórico nem para quem olhar a tela)
+const GUARDA_CHAVE = 'sindi-conselho';
+const CHAVE_DELE = (() => {
+  const h = location.hash.slice(1);
+  try { if (h) { localStorage.setItem(GUARDA_CHAVE, h); history.replaceState(null, '', location.pathname + location.search); return h; } return localStorage.getItem(GUARDA_CHAVE) || ''; } catch (e) { return h; }
+})();
 let dados = null, vendo = '', rascunho = '';
 
 // na demonstração, os dados estão neste mesmo navegador
@@ -94,7 +99,7 @@ document.addEventListener('click', async e => {
   try { await responder(vendo, voto.dataset.voto, rascunho.trim()); rascunho = ''; receber(await ler()); desenhar(); toast('Anotei a sua resposta. Obrigada.'); }
   catch (er) { if (er.codigo === 'P0003') { toast('O síndico já encerrou esta consulta.'); await atualizar(); } else if (er.codigo === 'P0002') semLink(); else { toast('Não consegui guardar agora. Confira a internet e tente de novo.'); bts.forEach(b => { b.disabled = false; }); } }
 });
-function semLink() { $('#content').innerHTML = '<div class="card vazio"><img src="img/sindi-pensando.png" alt=""><span>Este link não vale mais. Peça um novo ao síndico.</span></div>'; dados = null; }
+function semLink() { try { localStorage.removeItem(GUARDA_CHAVE); } catch (e) { /* sem armazenamento */ } $('#content').innerHTML = '<div class="card vazio"><img src="img/sindi-pensando.png" alt=""><span>Este link não vale mais. Peça um novo ao síndico.</span></div>'; dados = null; }
 async function atualizar() {
   try { const novo = await ler(); if (JSON.stringify(novo) === JSON.stringify(dados)) return; rascunho = $('#comentario')?.value || ''; receber(novo); desenhar(); }
   catch (e) { if (e.codigo === 'P0002') semLink(); else if (!dados) $('#content').innerHTML = '<div class="card vazio"><img src="img/sindi-pensando.png" alt=""><span>Não consegui abrir agora. Confira a internet e recarregue a página.</span></div>'; }

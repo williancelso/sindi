@@ -33,10 +33,11 @@ acoes.mesAgenda = n => { mesAgenda = n === '0' ? '' : mesDe(somaMeses((mesAgenda
 
 // confere e guarda; falso deixa o formulário aberto
 function guardarCompromisso(d, e) {
+  const mudou = e && e.condoId && ['data', 'hora', 'fim', 'local'].some(k => (d[k] || '') !== (e[k] || ''));
   const aviso = d.tipo === 'Outro' && !d.titulo ? 'Dá um nome para eu saber o que é.' : d.fim && !d.hora ? 'Falta a hora em que começa.' : d.fim && d.fim <= d.hora ? 'O fim ficou antes do começo.' : '';
   if (aviso) { toast(aviso); return false; }
   d.titulo = d.titulo || d.tipo; mesAgenda = mesDe(d.data);
-  if (e) Object.assign(e, d);
+  if (e) { Object.assign(e, d); if (mudou && e.data >= hojeIso()) setTimeout(() => avisarGerencia(e, 'remarcado'), 60); } // remarcou: a gerência precisa saber
   else { const id = uid('g'); db.eventos.push({ id, ...d }); if (d.condoId) setTimeout(() => acoes.mandarGerencia(id), 60); } // marcou, já pode mandar
   toast(`Anotei: ${d.titulo}, ${fmt(d.data)}${d.hora ? ' às ' + d.hora : ''}.`);
 }
@@ -47,21 +48,24 @@ acoes.verCompromisso = id => {
   abrirModal({ titulo: e.titulo, corpo: `<div class="info duas">${info('O que é', e.tipo)}${info('Condomínio', e.condoId && nomeCondo(e.condoId))}${info('Dia', dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))}${info('Horário', horarioDe(e))}${info('Onde', e.local)}</div>${e.obs ? `<h3 class="mt">${nomeDaObs(e.tipo)}</h3><p style="white-space:pre-wrap">${esc(e.obs)}</p>` : ''}${e.condoId ? `<button class="btn mt" data-act="mandarGerencia" data-arg="${id}">Mandar para a gerência</button>` : ''}`,
     rodape: `<button class="btn danger esquerda" data-act="excluirCompromisso" data-arg="${id}">Excluir</button><button class="btn" data-fechar>Fechar</button><button class="btn pri" data-act="editarCompromisso" data-arg="${id}">Editar</button>` });
 };
-acoes.excluirCompromisso = id => { const e = compromisso(id); db.eventos = db.eventos.filter(x => x.id !== id); salvar(); fecharModal(); render(); toast(`${e.titulo} saiu da agenda.`, { desfazer: () => { db.eventos.push(e); } }); };
+acoes.excluirCompromisso = id => { const e = compromisso(id); db.eventos = db.eventos.filter(x => x.id !== id); salvar(); fecharModal(); render(); toast(`${e.titulo} saiu da agenda.`, { desfazer: () => { db.eventos.push(e); } });
+  if (e.condoId && e.data >= hojeIso()) setTimeout(() => avisarGerencia(e, 'cancelado'), 60); }; // cancelou: a gerência também
 
 // ---------- mandar para a gerência: o e-mail abre pronto, com o endereço que está na ficha do prédio ----------
 const gerentesDe = c => (c.setores || []).filter(x => /^geren/.test(semAcento(x.cargo || '')));
-function recadoGerencia(e, nome) {
-  return [`Olá${nome ? ', ' + nome.split(' ')[0] : ''}!`, 'Segue o compromisso marcado:',
+function recadoGerencia(e, nome, motivo) {
+  return [`Olá${nome ? ', ' + nome.split(' ')[0] : ''}!`, motivo === 'cancelado' ? 'O compromisso abaixo foi cancelado:' : motivo === 'remarcado' ? 'O compromisso mudou. Fica assim:' : 'Segue o compromisso marcado:',
     [`Condomínio: ${nomeCondo(e.condoId)}`, `O que é: ${e.titulo}${e.tipo !== 'Outro' && !semAcento(e.titulo).includes(semAcento(e.tipo)) ? ` (${e.tipo.toLowerCase()})` : ''}`, `Dia: ${dataDe(e.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, `Horário: ${e.hora ? horarioDe(e) : 'a confirmar'}`, e.local && `Onde: ${e.local}`].filter(Boolean).join('\n'),
     e.obs && `${nomeDaObs(e.tipo)}:\n${e.obs}`, ['Atenciosamente,', db.usuarios.find(u => u.id === db.ui.userId)?.nome].filter(Boolean).join('\n')].filter(Boolean).join('\n\n');
 }
-acoes.mandarGerencia = id => {
-  const e = compromisso(id), c = condo(e.condoId), G = gerentesDe(c), com = G.filter(x => x.email), nome = com.length === 1 ? com[0].nome : '';
-  janelaEmail({ titulo: 'Mandar para a gerência', assunto: `${e.titulo} · ${c.nome} · ${fmt(e.data)}`, texto: recadoGerencia(e, nome),
+acoes.mandarGerencia = id => avisarGerencia(compromisso(id));
+function avisarGerencia(e, motivo) {
+  const c = condo(e.condoId); if (!c) return;
+  const G = gerentesDe(c), com = G.filter(x => x.email), nome = com.length === 1 ? com[0].nome : '';
+  janelaEmail({ titulo: motivo === 'cancelado' ? 'Avisar a gerência do cancelamento' : motivo === 'remarcado' ? 'Avisar a gerência da mudança' : 'Mandar para a gerência', assunto: `${motivo === 'cancelado' ? 'Cancelado: ' : motivo === 'remarcado' ? 'Mudou: ' : ''}${e.titulo} · ${c.nome} · ${fmt(e.data)}`, texto: recadoGerencia(e, nome, motivo),
     para: [{ rotulo: 'E-mail da gerência', valor: com.flatMap(x => listaDeEmails(x.email)).join(', '), nota: com.length ? `Está na ficha do prédio${nome ? ', com ' + nome : ''}.` : 'Ainda não tenho. Escreva uma vez e eu guardo na ficha do prédio.',
       guardar: L => { if (G[0]) G[0].email = L; else (c.setores = c.setores || []).push({ id: uid('x'), cargo: 'Gerente', nome: '', email: L, telefone: '', acesso: 'Interno' }); } }] });
-};
+}
 
 // ---------- meu dia: cada compromisso com a pauta, os documentos do prédio e o que está pendente lá ----------
 // Vale sem a IA. Com a IA ligada, "Montar com a IA" leva o pedido para a conversa, onde ela lê os documentos marcados "Usar com a Sindi".
@@ -80,6 +84,11 @@ function pautaSugerida(e) {
   const P = e.condoId ? pendenciasDe(e.condoId) : { decidir: [], orcamentos: [], vencendo: [], atrasadas: [] }, L = [];
   if (e.tipo === 'Assembleia' && e.condoId && docsDaReuniao(e.condoId).some(d => /^Ata /.test(d.tipo))) L.push('Leitura da ata anterior');
   if (e.tipo === 'Café com síndico') L.push('Ouvir os moradores: sugestões e reclamações');
+  // a assembleia anual aprova as contas e o orçamento; com o mandato acabando (até 90 dias depois dela), elege o síndico (Código Civil, art. 1.350)
+  const c = e.tipo === 'Assembleia' && e.condoId && condo(e.condoId), fimMandato = c?.mandato ? Math.round((dataDe(c.mandato) - dataDe(e.data)) / 86400000) : null;
+  const eleicao = fimMandato !== null && fimMandato >= -30 && fimMandato <= 90;
+  if (c && (eleicao || /\bago\b|ordinaria/.test(semAcento(e.titulo || '')))) L.push('Prestação de contas do síndico', 'Previsão orçamentária e valor da taxa para o próximo período');
+  if (eleicao) L.push(`Eleição do síndico e do conselho (o mandato ${fimMandato < 0 ? 'acabou' : 'vai até'} ${fmt(c.mandato)})`);
   P.decidir.forEach(a => L.push(`${a.assunto} (aguarda decisão, #${a.num})`));
   P.orcamentos.forEach(o => L.push(`Orçamento #${o.num}: ${o.titulo}${o.propostas?.length ? `, ${conta(o.propostas.length, 'proposta', 'propostas')}` : ''}`));
   P.vencendo.forEach(v => L.push(`${v.titulo}: ${v.falta < 0 ? 'venceu' : 'vence'} em ${fmt(v.data)}`));

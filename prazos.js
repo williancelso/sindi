@@ -105,9 +105,9 @@ function manutencaoFeita(a, proxima) {
 // ================= VENCIMENTOS =================
 // com quantos dias de antecedência eu aviso. Contrato e mandato pedem mais tempo: renegociar, cancelar ou marcar assembleia.
 // A manutenção que vem do inventário avisa com 30 dias, porque muitas são mensais
-const AVISO = { Contrato: 90, Documento: 60, Mandato: 90, 'Obrigação legal': 60, Garantia: 60 }, AVISO_INVENTARIO = 30;
+const AVISO = { Contrato: 90, Documento: 60, Mandato: 90, 'Obrigação legal': 60, Garantia: 60, Notificação: 5 }, AVISO_INVENTARIO = 30;
 const tipoVenc = d => d.tipo === 'Contrato' ? 'Contrato' : ehObrigacao(d) ? 'Obrigação legal' : 'Documento';
-const ROTULO_VENC = { Contrato: 'Contratos', Documento: 'Documentos', Mandato: 'Mandato', 'Obrigação legal': 'Obrigações legais', Garantia: 'Garantias' };
+const ROTULO_VENC = { Contrato: 'Contratos', Documento: 'Documentos', Mandato: 'Mandato', 'Obrigação legal': 'Obrigações legais', Garantia: 'Garantias', Notificação: 'Notificações' };
 const doArquivo = (st, abrir, anexar, arg) => st.arquivoId ? `<button class="btn sm" data-act="${abrir}" data-arg="${arg}" title="${esc(st.arquivo)}">Abrir</button>` : `<button class="btn sm" data-act="${anexar}" data-arg="${arg}">Anexar</button>`;
 function vencimentos(cid = db.ui.condo) {
   const L = [], pulados = new Set(), meu = x => !cid || x.condoId === cid, predios = db.condominios.filter(c => !cid || c.id === cid);
@@ -118,6 +118,12 @@ function vencimentos(cid = db.ui.condo) {
     const coberto = inventarioCoberto(c.id); // a lista de obrigações já tem data para esta categoria
     for (const x of valem(c.id)) if (x.o.id === 'manut' && coberto.has(x.i.categoria)) { if (x.a) pulados.add(x.a.id); } else if (x.prox) add({ tipo: 'Obrigação legal', aviso: AVISO_INVENTARIO, condoId: c.id, titulo: x.o.nome, detalhe: x.i.nome, data: x.prox, ativ: x.a?.id, abre: x.a ? `data-go="#/atividade/${x.a.id}"` : `data-act="editObrig" data-arg="${argObrig(x)}"`, prova: doArquivo(x.st, 'abrirObrig', 'anexarObrig', argObrig(x)) });
     for (const i of lerInv(c.id).itens) if (i.garantia) add({ tipo: 'Garantia', condoId: c.id, titulo: 'Garantia: ' + i.nome, detalhe: i.local || '', data: i.garantia, abre: `data-act="editItem" data-arg="${c.id}|${i.id}"` });
+  }
+  // as notificações que o morador já recebeu: até quando ele pode se defender e corrigir
+  for (const x of db.notificacoes) if (meu(x) && x.situacao === 'Enviada ao morador' && x.recebidaEm) {
+    const vai = { tipo: 'Notificação', condoId: x.condoId, detalhe: `#${x.num} ${x.infracao}`, abre: `data-go="#/notificacao/${x.id}"` };
+    if (x.prazoDefesa) add({ ...vai, titulo: `Defesa da unidade ${x.unidade}`, data: x.prazoDefesa });
+    if (x.prazoCorrigir && !x.corrigidoEm) add({ ...vai, titulo: `Correção da unidade ${x.unidade}`, data: x.prazoCorrigir });
   }
   // a manutenção obrigatória que a equipe abriu à mão, sem item do inventário
   const doInventario = new Set([...L.map(v => v.ativ), ...pulados]);
@@ -143,7 +149,7 @@ rotas.vencimentos = () => {
     { t: 'Vence', f: v => `<span class="${cor ? 'tag ' + cor : ''}">${fmt(v.data)}</span><div class="small muted">${faltam(v.data)}</div>` }, { t: 'Comprovante', f: v => v.prova || '—' }], itens, { attrs: v => v.abre }) : `<div class="card vazio"><img src="img/sindi-resolvido.png" alt=""><span>${vazio}</span></div>`}</section>` : '';
   return `<div class="row"><div><h1>Vencimentos</h1><p class="sub">Tudo o que tem data para vencer, com o comprovante junto.</p></div><span class="spacer"></span><div class="row"><button class="btn" data-act="novoDoc">+ Documento</button><button class="btn pri" data-act="novoContrato">+ Contrato</button></div></div>
   <div class="modos mb" role="group" aria-label="Tipo de vencimento">${['Todos', ...tipos].map(t => `<button class="btn sm ${t === filtroVenc ? 'on' : ''}" aria-pressed="${t === filtroVenc}" data-act="filtroVenc" data-arg="${t}">${ROTULO_VENC[t] || t} <b>${t === 'Todos' ? tudo.length : tudo.filter(v => v.tipo === t).length}</b></button>`).join('')}</div>
-  <p class="small muted">Eu aviso 60 dias antes. Nos contratos são 90, para dar tempo de renegociar ou cancelar, e no mandato também, porque precisa de assembleia. Nas obrigações legais, 60, e nas manutenções que vêm do inventário, 30. As contas a pagar ficam em <a href="#/pagamentos">Pagamentos</a>.</p>
+  <p class="small muted">Eu aviso 60 dias antes. Nos contratos são 90, para dar tempo de renegociar ou cancelar, e no mandato também, porque precisa de assembleia. Nas obrigações legais, 60, nas manutenções que vêm do inventário, 30, e nos prazos das notificações, 5. As contas a pagar ficam em <a href="#/pagamentos">Pagamentos</a>.</p>
   ${parte('Já venceu', L.filter(v => v.falta < 0), 'vermelho')}
   ${parte('Perto de vencer', L.filter(v => v.falta >= 0 && v.perto), 'laranja', 'Nada perto de vencer. Pode respirar.')}
   ${parte('Em dia', L.filter(v => !v.perto), '')}

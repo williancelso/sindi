@@ -168,7 +168,7 @@ rotas.checklist = id => {
     .sort((x, y) => (x.dia < y.dia ? -1 : x.dia > y.dia ? 1 : 0) * (fck.status === 'Concluídas' ? -1 : 1));
   const info = (t, v) => `<div><b>${t}</b>${v}</div>`;
   const agora = ab.filter(a => a.prazo <= hojeIso()).sort((x, y) => x.prazo < y.prazo ? -1 : 1)[0];
-  const itemDaSerie = i => `<li><span class="ck-nome">${esc(i.texto)}${i.itemId ? ' <span class="small muted">· inventário</span>' : ''}</span>${i.foto ? `<button class="link" data-act="comoE" data-arg="${esc(i.foto.arquivoId)}|${esc(i.texto)}|${id}|${i.id}">Ver como é</button>` : ''}<button class="link" data-act="ckFotoRef" data-arg="${id}|${i.id}">${i.foto ? 'Trocar a foto' : '+ Foto de como é'}</button></li>`;
+  const itemDaSerie = i => `<li><span class="ck-nome">${esc(i.texto)}${i.itemId ? ' <span class="small muted">· inventário</span>' : ''}</span>${i.foto ? `<button class="link" data-act="comoE" data-arg="${id}|${i.id}">Ver como é</button>` : ''}<button class="link" data-act="ckFotoRef" data-arg="${id}|${i.id}">${i.foto ? 'Trocar a foto' : '+ Foto de como é'}</button></li>`;
   return `<div class="row"><button class="btn sm" data-go="#/checklists">← Checklists</button><span class="spacer"></span><button class="btn sm" data-act="editarChecklist" data-arg="${id}">Editar</button>${menuMais([`<button data-act="copiarChecklist" data-arg="${id}">Copiar para outro prédio</button>`, `<button data-act="excluirChecklist" data-arg="${id}">Excluir</button>`], 'sm')}</div>
   <div class="row mt mb"><div><h1 style="margin:0">${esc(ck.nome)}</h1><p class="muted" style="margin:4px 0 0">${esc(ck.condoId ? nomeCondo(ck.condoId) : 'Todos os condomínios')}${ck.local ? ' · ' + esc(ck.local) : ''}</p></div><span class="spacer"></span><button class="btn pri" data-act="fazerChecklist" data-arg="${id}">Fazer agora</button></div>
   ${agora ? `<div class="mb">${cartaoChecklist(agora, true)}</div>` : ''}
@@ -516,8 +516,8 @@ function finalizarChecklist(a, semTermo) {
     aoAbrir: bg => { $('#btnFin').onclick = () => fechar($$('.ck-abrir input:checked', bg).map(i => i.value)); } });
 }
 function abrirDoItem(a, x) {
-  const local = checklist(a.checklistId)?.local || a.assunto;
-  return criarAtividade({ condoId: a.condoId, tipo: 'Manutenção corretiva', categoria: a.categoria, assunto: `${nomeConferido(a, x)}: ${x.obs} · ${local}`, prioridade: 'Normal', origem: 'Checklist', solicitante: 'Equipe', responsavel: a.responsavel, prazo: somaDias(hojeIso(), 7),
+  const local = checklist(a.checklistId)?.local || a.assunto, c = classificar(`${nomeConferido(a, x)} ${x.obs}`, a.condoId); // prioridade e prazo saem do que foi visto
+  return criarAtividade({ condoId: a.condoId, tipo: 'Manutenção corretiva', categoria: a.categoria, assunto: `${nomeConferido(a, x)}: ${x.obs} · ${local}`, prioridade: c.prioridade, origem: 'Checklist', solicitante: 'Equipe', responsavel: a.responsavel, prazo: c.prazo,
     descricao: `Visto no checklist #${a.num} (${a.assunto}), em ${fmt(hojeIso())}.\n${nomeConferido(a, x)}: ${x.obs}.`, itens: x.itemId ? [x.itemId] : [], veioDe: { ativId: a.id, num: a.num, data: hojeIso(), item: x.k, checklistId: a.checklistId || '' } });
 }
 function feito(a, novas, prox) {

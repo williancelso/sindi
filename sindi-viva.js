@@ -44,7 +44,12 @@ function sindiHumor(humor, por) {
 }
 
 // o que a pessoa escreveu mexe com ela: grosseria deixa tristinha, gentileza faz voltar a sorrir
-const GROSSERIA = /\b(burra|idiota|inutil|imbecil|estupid\w*|lixo|porcaria|merda|bosta|droga de sistema|incompetente|anta|retardad\w*|cala a boca|cala boca|te odeio|odeio voce|vai se f\w*|vai a merda|ridicul\w*|patetic\w*|desgraca\w*|porra|caralho)\b/;
+const INSULTO = '(burra|idiota|imbecil|estupida|incompetente|anta|retardada|ridicula|patetica|inutil|lixo|porcaria|merda|bosta|uma droga|horrivel|pessima)';
+const GROSSERIA = new RegExp([
+  '\\b(cala a boca|cala boca|te odeio|odeio voce|vai se f\\w*|vai a merda)\\b',
+  `\\b(voce|vc|sindi|sistema|essa ia|esse app|essa coisa)\\b[^.!?]{0,25}\\b${INSULTO}\\b`, // "você é inútil", "esse sistema é uma porcaria"
+  `\\b(sua|seu) ${INSULTO}\\b`,
+  '\\b(droga|porcaria|merda|bosta) de (sistema|ia|app)\\b'].join('|'));
 const GENTILEZA = /\b(desculp\w*|perdao|foi mal|obrigad\w*|valeu|por favor|voce e otima|bom trabalho|muito bem|parabens|te adoro|amo voce)\b/;
 const OLA = /^(oi|ola|bom dia|boa tarde|boa noite|e ai|tudo bem)\b/;
 function sindiSente(q) {

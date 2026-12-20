@@ -113,7 +113,7 @@ function guardarNotaArea(comTarefa) {
   const v = visita(areaAberta.vid), { nome, k } = areaAberta, texto = limpa($('#arTexto').value);
   if (!texto) return toast(comTarefa ? 'Escreva o que precisa ser feito.' : 'Escreva o que você viu.');
   const n = v[k] = { ...(v[k] || {}), texto, sit: comTarefa ? 'Atenção' : '', em: v[k]?.em || new Date().toISOString(), area: nome };
-  if (comTarefa) { const a = criarAtividade({ condoId: v.condoId, tipo: 'Manutenção corretiva', ...classificarVisita(texto, v.condoId), assunto: `${nome}: ${texto}`, origem: 'Visita', solicitante: 'Equipe', responsavel: v.autor, prazo: somaDias(hojeIso(), 7), descricao: `Visto na visita de ${fmt(iso(v.chegouEm))}, em ${nome}.`, visitaId: v.id, visitaItem: k });
+  if (comTarefa) { const a = criarAtividade({ condoId: v.condoId, tipo: 'Manutenção corretiva', ...classificarVisita(texto, v.condoId), assunto: `${nome}: ${texto}`, origem: 'Visita', solicitante: 'Equipe', responsavel: v.autor, descricao: `Visto na visita de ${fmt(iso(v.chegouEm))}, em ${nome}.`, visitaId: v.id, visitaItem: k });
     n.ativ = a.id; toast(`Pode deixar. Criei a tarefa #${a.num}.`); } else toast('Anotei.');
   areaAberta = null; salvar(); render();
 }
@@ -168,13 +168,14 @@ acoes.visitaSair = id => {
     aoAbrir: bg => { $('#btnFin').onclick = () => {
       const saida = esqueceu ? new Date($('#vsSaida').value) : new Date(); if (!(saida >= new Date(v.chegouEm)) || saida > Date.now() + 60000) return toast('Essa hora não fecha com a chegada. Confere?');
       const abrir = $$('.ck-abrir input:checked', bg).map(i => i.value), dia = fmt(iso(v.chegouEm));
-      for (const x of ruins) if (abrir.includes(x.k)) { const a = criarAtividade({ condoId: v.condoId, tipo: 'Manutenção corretiva', ...classificarVisita(x.t, v.condoId), assunto: x.t, origem: 'Visita', solicitante: 'Equipe', responsavel: v.autor, prazo: somaDias(hojeIso(), 7), descricao: `Visto na visita de ${dia}.`, visitaId: v.id, visitaItem: x.k }); v[x.k] = { ...v[x.k], ativ: a.id }; }
+      for (const x of ruins) if (abrir.includes(x.k)) { const a = criarAtividade({ condoId: v.condoId, tipo: 'Manutenção corretiva', ...classificarVisita(x.t, v.condoId), assunto: x.t, origem: 'Visita', solicitante: 'Equipe', responsavel: v.autor, descricao: `Visto na visita de ${dia}.`, visitaId: v.id, visitaItem: x.k }); v[x.k] = { ...v[x.k], ativ: a.id }; }
       for (const x of L) if (x.sit && x.ativ && ativ(x.ativ)) ativ(x.ativ).acompanhamentos.push({ data: hojeIso(), autor: v.autor, texto: `Visto na visita de ${dia}: ${x.sit === 'Certo' ? 'está certo' : x.obs}.`, publico: false });
       Object.assign(v, { saiuEm: saida.toISOString(), saidaDepois: esqueceu, recado: $('#vsRecado').value.trim() });
       salvar(); fecharModal(); render(); $('#content').scrollTop = 0; toast('Pode deixar. O relatório da visita está pronto.');
     }; } });
 };
-const classificarVisita = (texto, cid) => { const c = classificar(texto, cid); return { categoria: c.categoria, prioridade: c.prioridade }; };
+// prioridade e prazo saem do que foi visto: vazamento de gás não espera 7 dias
+const classificarVisita = (texto, cid) => { const c = classificar(texto, cid); return { categoria: c.categoria, prioridade: c.prioridade, prazo: c.prazo }; };
 
 // ---------- relatório ----------
 function partesDaVisita(v) {

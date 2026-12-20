@@ -4,7 +4,12 @@
 
 const voz = { ativa: false, estado: '', rec: null, vez: 0, silencios: 0 };
 const VOZ_ESTADOS = { ouvindo: 'Estou ouvindo. Pode falar.', pensando: 'Deixa eu ver aqui…', falando: 'Falando. Toque aqui para me interromper.' };
-const VOZ_FIM = /^(tchau|obrigad|valeu|encerra|pode parar|para de falar|so isso|era isso|ate mais)/;
+// a conversa por voz acaba só com uma despedida inteira ("obrigado, Sindi", "valeu, era isso"),
+// não com "obrigado, e o elevador?". Palavras de apoio sozinhas ("ok", "Sindi") também não encerram
+const DESPEDIDA = '(tchau|obrigad[oa]|muito obrigad[oa]|valeu|encerra|encerrar|pode parar|para de falar|e so isso|so isso|era isso|por hoje e so|ate mais|ate logo)';
+const APOIO = '(sindi|ok|beleza|entao)';
+const FIM_INTEIRO = new RegExp(`^(${APOIO} )*${DESPEDIDA}( (${DESPEDIDA}|${APOIO}))*$`);
+const VOZ_FIM = { test: t => FIM_INTEIRO.test(t.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()) };
 const reconhecedor = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 
 // a voz em português do Brasil mais natural que o aparelho tiver

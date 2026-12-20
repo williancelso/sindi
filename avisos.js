@@ -17,7 +17,8 @@ const nomesJuntos = ids => juntar(ids.map(id => (nomeUser(id) || '').split(' ')[
 function linhaDoAviso(a, c, i) {
   const av = c.aviso; if (!av) return '';
   if (av.mandadoEm) return `<div class="aviso-linha">${ic('check', 14)} Avisei ${esc(nomesJuntos(av.para))}${av.como ? ` por ${av.como === 'email' ? 'e-mail' : 'WhatsApp'}` : ''}.</div>`;
-  const ja = av.quando <= hojeIso();
+  const ja = av.quando <= hojeIso(), feitos = av.mandadoPara || [], faltam = av.para.filter(id => !feitos.includes(id));
+  if (feitos.length) return `<div class="aviso-linha">${ic('check', 14)} Avisei ${esc(nomesJuntos(feitos))}. Falta ${esc(nomesJuntos(faltam))}. <button class="link" data-act="mandarAviso" data-arg="${a.id}|${i}">Avisar agora</button></div>`;
   return `<div class="aviso-linha">${ic('relogio', 14)} Aviso para ${esc(nomesJuntos(av.para))}${ja ? '' : ` em ${fmt(av.quando)}`}.${ja ? ` <button class="link" data-act="mandarAviso" data-arg="${a.id}|${i}">Avisar agora</button>` : ''}</div>`;
 }
 
@@ -40,21 +41,29 @@ function avisoMarcado() {
   return { para, canais, quando: noDia ? dia : hojeIso() };
 }
 
-// manda o aviso: o e-mail sai para todos de uma vez; o WhatsApp, uma pessoa por vez
+// manda o aviso: o e-mail sai para todos de uma vez; o WhatsApp, uma pessoa por vez.
+// Cada pessoa avisada fica anotada (mandadoPara); o aviso só conta como mandado quando todos foram avisados
 acoes.mandarAviso = arg => {
   const [aid, i] = arg.split('|'), a = ativ(aid), c = a?.acompanhamentos[Number(i)], av = c?.aviso; if (!av) return;
   const P = av.para.map(id => db.usuarios.find(u => u.id === id)).filter(Boolean), texto = textoDoAviso(a, c);
   const emails = av.canais.includes('email') ? P.map(u => u.email).filter(Boolean) : [], zap = u => av.canais.includes('whatsapp') && linkZap(u.celular || '');
-  const marcar = como => { av.mandadoEm = new Date().toISOString(); av.como = como; salvar(); };
+  const podeAvisar = u => (emails.length && u.email) || zap(u);
+  const marcar = (ids, como) => {
+    av.mandadoPara = [...new Set([...(av.mandadoPara || []), ...ids])];
+    av.como = !av.como || av.como === como ? como : ''; // e-mail para uns e WhatsApp para outros: não diz por onde
+    if (P.filter(podeAvisar).every(u => av.mandadoPara.includes(u.id))) av.mandadoEm = new Date().toISOString();
+    salvar();
+  };
+  const ja = u => (av.mandadoPara || []).includes(u.id);
   const partes = t => encodeURIComponent(t.replace(/\n/g, '\r\n'));
   abrirModal({ titulo: `Avisar sobre #${a.num}`, corpo: `${P.map(u => `<div class="fileira row"><div style="flex:1"><b>${esc(u.nome)}</b><div class="small muted">${[u.email, u.celular].filter(Boolean).map(esc).join(' · ') || 'Sem e-mail nem WhatsApp no cadastro da equipe'}</div></div>
-      ${zap(u) ? `<a class="btn sm" target="_blank" rel="noopener" data-zap href="${zap(u)}?text=${encodeURIComponent(texto)}">WhatsApp</a>` : ''}</div>`).join('')}
+      ${zap(u) ? `<a class="btn sm" target="_blank" rel="noopener" data-zap="${esc(u.id)}" href="${zap(u)}?text=${encodeURIComponent(texto)}">${ja(u) ? `${ic('check', 14)} Avisado` : 'WhatsApp'}</a>` : ''}</div>`).join('')}
     ${av.canais.includes('whatsapp') && P.some(u => !zap(u)) ? '<p class="small muted">Para avisar pelo WhatsApp, ponha o número da pessoa em Conta, na equipe.</p>' : ''}
     <div class="card mt recado"><p>${esc(texto)}</p></div>`,
     rodape: `<button class="btn esquerda" data-fechar>Agora não</button>${emails.length ? `<button class="btn pri" id="avEmail">${emails.length > 1 ? 'Abrir o e-mail para todos' : 'Abrir o e-mail'}</button>` : ''}`,
     aoAbrir: bg => {
-      $$('[data-zap]', bg).forEach(x => x.addEventListener('click', () => { marcar('whatsapp'); setTimeout(render); }));
-      if ($('#avEmail')) $('#avEmail').onclick = () => { marcar('email'); window.open(`mailto:${emails.map(e => encodeURIComponent(e).replace('%40', '@')).join(',')}?subject=${partes(assuntoDoAviso(a))}&body=${partes(texto)}`, '_self'); fecharModal(); render(); };
+      $$('[data-zap]', bg).forEach(x => x.addEventListener('click', () => { marcar([x.dataset.zap], 'whatsapp'); x.innerHTML = `${ic('check', 14)} Avisado`; setTimeout(render); }));
+      if ($('#avEmail')) $('#avEmail').onclick = () => { marcar(P.filter(u => u.email).map(u => u.id), 'email'); window.open(`mailto:${emails.map(e => encodeURIComponent(e).replace('%40', '@')).join(',')}?subject=${partes(assuntoDoAviso(a))}&body=${partes(texto)}`, '_self'); fecharModal(); render(); };
     } });
 };
 

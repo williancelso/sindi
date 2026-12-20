@@ -183,7 +183,7 @@ rotas.condominio = (id, sec) => {
       ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro" ${f.se ? `data-se="${f.k}"` : ''}>${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${f.linhas ? `<div id="${f.linhas}"></div>` : f.lista ? listaFicha(c, f.lista) : campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.k === 'administracao' ? ataFicha(c) : ''}${s.lista ? listaFicha(c, s.lista) : ''}
       ${s.k === 'banco' ? `<button type="button" class="btn sm" data-act="copiarBanco" data-arg="${id}">Copiar dados da conta</button>` : ''}
       ${s.k === 'incendio' ? `<p class="small muted">Extintores, mangueiras, elevadores e caixas d’água viram sugestões no <a href="#/inventario/${id}">inventário</a>, com as manutenções obrigatórias.</p>` : ''}
-      ${s.k === 'moradores' ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
+      ${s.k === 'moradores' && !COMPARTILHADO ? `<div class="row"><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|morador">Copiar link para moradores</button><button type="button" class="btn sm" data-act="linkCadastro" data-arg="${id}|fornecedor">Copiar link para fornecedores</button></div>` : ''}</section>`).join('')}
       <div class="row"><button type="button" class="btn danger" data-act="excluirCondo" data-arg="${id}">Excluir condomínio</button><span class="small muted" style="flex:1">O que faltar, você completa depois.</span><button type="button" class="btn pri" data-act="concluirFicha" data-arg="${id}">Concluir</button></div></form>
   </div>`;
 };
@@ -252,9 +252,13 @@ document.addEventListener('change', e => {
 });
 function mudarAcesso(c, el) {
   const k = el.name.slice(7), t = TOPICOS.find(x => x.k === k).t, publico = el.value === 'Público';
-  if (k === 'banco' && publico) { // dado sensível: só vira público com um sim
+  // dado sensível: só vira público com um sim
+  const sensivel = { banco: 'Deixar a conta do condomínio pública? Eu vou poder passar banco, conta e Pix a qualquer morador que perguntar.',
+    corpo: 'Deixar o corpo diretivo público? Eu vou poder passar nome e contato do síndico e dos conselheiros a qualquer morador que perguntar.',
+    prestadores: 'Deixar os prestadores públicos? Eu vou poder passar nome e contato das empresas e pessoas que trabalham no prédio a qualquer morador que perguntar.' }[k];
+  if (sensivel && publico) {
     $(`[name="${el.name}"][value="Interno"]`, el.form).checked = true;
-    return confirmar('Deixar a conta do condomínio pública? Eu vou poder passar banco, conta e Pix a qualquer morador que perguntar.', () => { condo(c.id)[el.name] = 'Público'; }, 'Deixar pública');
+    return confirmar(sensivel, () => { condo(c.id)[el.name] = 'Público'; }, 'Deixar público');
   }
   c[el.name] = el.value; salvar();
   toast(publico ? `${t}: agora posso contar aos moradores.` : `${t}: fica só com a equipe.`);

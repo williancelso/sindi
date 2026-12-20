@@ -47,17 +47,18 @@ const docsDoManual = cid => db.documentos.filter(d => d.condoId === cid && ['Con
 const enderecoCurto = c => [[c.endereco, c.numero].filter(Boolean).join(', '), c.bairro, [c.cidade, c.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
 const parteVazia = () => ({ itens: [], horarios: [], nota: '', destaque: '', cuidado: '', base: '' });
 
-// o que o cadastro já sabe. Roda de novo a cada abertura: número de vaga e área comum ficam sempre em dia
-function doCadastro(c) {
-  const n = v => Number(v) || 0, g = {};
+// o que o cadastro já sabe. Roda de novo a cada abertura: número de vaga e área comum ficam sempre em dia.
+// O manual vai aos moradores: só entra o que a ficha marca como público (fichaPublica), e as regras que valem no prédio (regrasDe)
+function doCadastro(cheio) {
+  const c = fichaPublica(cheio), n = v => Number(v) || 0, g = {};
   if (c.garagem === 'Sim') {
     g.numeros = [[n(c.vagas), 'vagas de carro', 'vaga de carro'], [n(c.vagasPcd), 'vagas PCD', 'vaga PCD'], [n(c.vagasIdoso), 'vagas de idoso', 'vaga de idoso'], [n(c.vagasMoto), 'vagas de moto', 'vaga de moto']].filter(x => x[0]).map(([v, p, s]) => [v, v === 1 ? s : p]);
     g.tipos = [[n(c.vagasTravadas), 'Travadas'], [n(c.vagasLivres), 'Livres']].filter(x => x[0]);
     const R = (c.vagasReservadas || []).filter(v => v.numero);
     g.fatos = [c.rotativas === 'Sim' ? 'As vagas são rotativas, com sorteio.' : '', R.length ? `Vagas reservadas: ${juntar(R.map(v => `${v.tipo} ${linhaVaga(v)}`))}.` : ''].filter(Boolean);
   }
-  const r = c.regrasNotif, multas = r ? [r.escada?.length && `Etapas, na ordem: ${r.escada.join(', ').toLowerCase()}.`, r.prazoDefesa && `Depois de notificado, você tem ${conta(r.prazoDefesa, 'dia útil', 'dias úteis')} para se defender.`, r.julga && `Quem julga a defesa: ${r.julga.toLowerCase()}.`, r.multa && `Multa: ${r.multa}.`].filter(Boolean) : [];
-  const contato = ehPublico(c, 'contato') ? [c.telefone && `Telefone do condomínio: ${c.telefone}.`, c.email && `E-mail: ${c.email}.`].filter(Boolean) : [];
+  const r = regrasDe(cheio.id), multas = r ? [r.escada?.length && `Etapas, na ordem: ${r.escada.join(', ').toLowerCase()}.`, r.prazoDefesa && `Depois de notificado, você tem ${conta(r.prazoDefesa, 'dia útil', 'dias úteis')} para se defender.`, r.julga && `Quem julga a defesa: ${r.julga.toLowerCase()}.`, r.multa && `Multa: ${r.multa}.`].filter(Boolean) : [];
+  const contato = ehPublico(cheio, 'contato') ? [c.telefone && `Telefone do condomínio: ${c.telefone}.`, c.email && `E-mail: ${c.email}.`].filter(Boolean) : [];
   return { garagem: c.garagem === 'Não' ? null : g, areas: areasDe(c), multas, contato };
 }
 function manualDe(c) {
