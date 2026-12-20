@@ -62,22 +62,22 @@ rotas.obrigacoes = cid => {
   const linha = o => {
     const d = docDaObrig(c.id, o), vale = obrigVale(c, o), arg = `${c.id}|${o.id}`;
     return `<div class="fileira row obrig ${vale ? '' : 'fora'}" data-act="preencherObrig" data-arg="${arg}" tabindex="0" role="button">
-      <div style="flex:1 1 240px"><b>${esc(o.nome)}</b>${d && nomeForn(d.fornecedorId) !== '—' ? `<div class="small muted">${esc(nomeForn(d.fornecedorId))}</div>` : ''}${!vale ? `<div class="small muted">${o.func && !temFuncionario(c) ? 'Só quando houver funcionário próprio.' : 'Não se aplica neste prédio.'}</div>` : ''}</div>
-      ${vale ? `<div style="min-width:120px">${validade(d)}</div>
+      <div class="base-240"><b>${esc(o.nome)}</b>${d && nomeForn(d.fornecedorId) !== '—' ? `<div class="small muted">${esc(nomeForn(d.fornecedorId))}</div>` : ''}${!vale ? `<div class="small muted">${o.func && !temFuncionario(c) ? 'Só quando houver funcionário próprio.' : 'Não se aplica neste prédio.'}</div>` : ''}</div>
+      ${vale ? `<div class="min-120">${validade(d)}</div>
       <div class="row">${d?.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}" title="${esc(d.arquivo)}">Abrir</button>` : d ? `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>` : `<button class="btn sm" data-act="preencherObrig" data-arg="${arg}">Preencher</button>`}
       ${o.func ? '' : `<button class="btn sm" data-act="obrigFora" data-arg="${arg}">Não se aplica</button>`}</div>`
       : o.func ? '' : `<button class="btn sm" data-act="obrigFora" data-arg="${arg}">Volta a valer</button>`}</div>`;
   };
   const outras = outrasObrig(c.id);
   return `<div class="row"><div><h1>Obrigações legais</h1><p class="sub">Preencha a validade e anexe o documento. Eu aviso ${AVISO['Obrigação legal']} dias antes de vencer.</p></div><span class="spacer"></span>
-    <select data-chg="obrigacoesDe" aria-label="Condomínio" style="width:auto;max-width:280px">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+    <select data-chg="obrigacoesDe" aria-label="Condomínio" class="largura-auto max-280">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
   <p class="mb">${[emDia && `${emDia} em dia`, s.perto && `${s.perto} perto de vencer`, s.vencidas && conta(s.vencidas, 'vencida', 'vencidas'), s.semData && `${s.semData} sem data`].filter(Boolean).join(' · ') || 'Nada para preencher.'}</p>
   ${OBRIGACOES_LEGAIS.map(g => `<section class="secao"><div class="etiqueta">${g.grupo}</div><div class="card">
-    ${g.func ? `<label class="row mb" style="gap:8px"><input type="checkbox" data-chg="funcionarioProprio" data-arg="${c.id}" ${temFuncionario(c) ? 'checked' : ''}> Este prédio tem funcionário próprio</label>` : ''}
+    ${g.func ? `<label class="row mb vao-8"><input type="checkbox" data-chg="funcionarioProprio" data-arg="${c.id}" ${temFuncionario(c) ? 'checked' : ''}> Este prédio tem funcionário próprio</label>` : ''}
     ${g.itens.map(o => linha({ ...o, func: !!g.func })).join('')}</div></section>`).join('')}
   <section class="secao"><div class="etiqueta">Outras obrigações</div><div class="card">
-    ${outras.map(d => `<div class="fileira row obrig" data-act="editDoc" data-arg="${d.id}" tabindex="0" role="button"><div style="flex:1 1 240px"><b>${esc(d.titulo)}</b></div><div style="min-width:120px">${validade(d)}</div>
-      <div class="row">${d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>`}</div></div>`).join('') || '<p class="small muted" style="margin:0 0 8px">Alguma que não está na lista? Cadastre aqui.</p>'}
+    ${outras.map(d => `<div class="fileira row obrig" data-act="editDoc" data-arg="${d.id}" tabindex="0" role="button"><div class="base-240"><b>${esc(d.titulo)}</b></div><div class="min-120">${validade(d)}</div>
+      <div class="row">${d.arquivoId ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir</button>` : `<button class="btn sm" data-act="anexarDoc" data-arg="${d.id}">Anexar</button>`}</div></div>`).join('') || '<p class="small muted abaixo-8">Alguma que não está na lista? Cadastre aqui.</p>'}
     <button class="btn sm" data-act="outraObrig" data-arg="${c.id}">+ Outra obrigação</button></div></section>`;
 };
 acoes.obrigacoesDe = (_, el) => { location.hash = '#/obrigacoes/' + el.value; };

@@ -31,10 +31,10 @@ rotas.nova = () => {
       <textarea id="novaTexto" aria-label="O que aconteceu no prédio" placeholder="Ex.: O elevador do bloco A está parando entre andares, urgente.">${esc(p.texto)}</textarea>
       <div class="mt" id="novaFotos">${fotosDoPedido(p.fotos)}</div>
       <div class="row"><button class="btn" data-act="ditar" data-arg="novaTexto">${ic('microfone', 17)} Falar</button>${botaoFoto()}<span class="spacer"></span><button class="btn ia" data-act="gerarAtiv">Pode deixar comigo</button></div>
-      ${ia.ligada ? `<p class="small muted mt" style="margin-bottom:0">O texto e as fotos passam pela IA da Anthropic. <button class="link" data-act="sobreIA">Saber mais</button></p>` : ''}
+      ${ia.ligada ? `<p class="small muted mt sem-margem-baixo">O texto e as fotos passam pela IA da Anthropic. <button class="link" data-act="sobreIA">Saber mais</button></p>` : ''}
     </div>
     <p class="muted mt">Prefere fazer manualmente? Comece pelo tipo:</p>
-    <div class="row" style="justify-content:center">${TIPOS.map(t => `<button class="btn sm" data-act="manualTipo" data-arg="${t}">${t}</button>`).join('')}</div>
+    <div class="row ao-centro">${TIPOS.map(t => `<button class="btn sm" data-act="manualTipo" data-arg="${t}">${t}</button>`).join('')}</div>
   </div>`;
 };
 acoes.sobreIA = () => abrirModal({ titulo: 'O que vai para a IA', corpo: `<p>${PRIVACIDADE_IA}</p><p>A Anthropic não usa esses pedidos para treinar a IA. Mesmo assim, evite mandar documento de gente ou foto de rosto.</p>`, rodape: '<button class="btn pri" data-fechar>Entendi</button>' });
@@ -96,14 +96,14 @@ acoes.manualTipo = t => { rascunhos = [completarRascunho({ tipo: t, prioridade: 
 function revisaoAtividade() {
   const r = rascunhos[0], total = cadastradas.length + rascunhos.length, varias = rascunhos.length > 1;
   return `<div class="row"><button class="btn sm" data-act="voltarNova">← Voltar</button></div>
-  <div style="max-width:820px;margin:16px auto">
+  <div class="coluna-820">
     ${total > 1 ? `<div class="etiqueta">Atividade ${cadastradas.length + 1} de ${total}</div>` : ''}
     <h1>${r.manual ? 'Preencha os campos da atividade' : 'Confira o que a Sindi anotou'}</h1>
     <p class="sub">${r.manual ? 'Cadastro manual.' : varias && !cadastradas.length ? `Separei em ${rascunhos.length}, uma para cada problema. Ajuste o que quiser.` : 'Já vi aqui e preenchi o que deu. Ajuste o que quiser.'}</p>
     ${r.nota ? `<p class="small muted" role="status">${esc(r.nota)}</p>` : ''}
     ${r.agora ? `<div class="card mb aviso-nova"><b>Antes de tudo:</b> ${esc(r.agora)}</div>` : ''}
-    ${r.faltando?.length ? `<div class="card mb" style="background:var(--salvia-t)"><b>A Sindi precisa saber:</b><ul>${r.faltando.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
-    <div class="card"><form class="grid g2" id="frmAtiv" onsubmit="return false">${CAMPOS_ATIV.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, r[f.k])}</div>`).join('')}</form>
+    ${r.faltando?.length ? `<div class="card mb fundo-salvia"><b>A Sindi precisa saber:</b><ul>${r.faltando.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+    <div class="card"><form class="grid g2" id="frmAtiv" onsubmit="return false">${CAMPOS_ATIV.map(f => `<div class="${f.inteiro ? 'linha-inteira' : ''}">${campo(f, r[f.k])}</div>`).join('')}</form>
     <div id="novaFotos">${fotosDoPedido(r.fotos)}</div>
     <div class="row">${botaoFoto()}<span class="spacer"></span>${varias ? '<button class="btn" data-act="pularNova">Pular esta</button>' : '<button class="btn" data-act="voltarNova">Cancelar</button>'}<button class="btn pri" data-act="salvarNova">${varias ? 'Cadastrar e ver a próxima' : 'Cadastrar atividade'}</button></div></div>
   </div>`;

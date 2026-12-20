@@ -115,7 +115,7 @@ function baixar(nome, conteudo, tipo = 'text/plain') {
   a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function mostrarParaCopiar(nome, conteudo) {
-  abrirModal({ titulo: nome, largo: true, corpo: `<p class="muted sem-margem-topo">Aqui não dá para baixar o arquivo. Copie o conteúdo e cole onde precisar.</p><textarea readonly style="min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size:12px">${esc(conteudo)}</textarea>`,
+  abrirModal({ titulo: nome, largo: true, corpo: `<p class="muted sem-margem-topo">Aqui não dá para baixar o arquivo. Copie o conteúdo e cole onde precisar.</p><textarea readonly class="texto-codigo">${esc(conteudo)}</textarea>`,
     rodape: `<button class="btn" data-fechar>Fechar</button><button class="btn pri" id="btnCopiarArq">Copiar</button>`,
     aoAbrir: () => { $('#btnCopiarArq').onclick = () => navigator.clipboard.writeText(conteudo).then(() => toast('Copiado.'), () => toast('Não consegui copiar. Selecione o texto e copie.')); } });
 }
@@ -234,7 +234,7 @@ function lerCampos(campos, raiz = document) {
 function formulario({ titulo, campos, valores = {}, aoSalvar, largo, textoSalvar = 'Salvar', historico, esquerda = '' }) { // esquerda: um botão a mais no rodapé, à esquerda
   abrirModal({
     titulo, largo,
-    corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div style="${f.inteiro ? 'grid-column:1/-1' : ''}">${campo(f, valores[f.k], valores)}</div>`).join('')}</form>`,
+    corpo: `<form class="grid ${largo ? 'g2' : ''}" onsubmit="return false">${campos.map(f => `<div class="${f.inteiro ? 'linha-inteira' : ''}">${campo(f, valores[f.k], valores)}</div>`).join('')}</form>`,
     rodape: `${historico ? `<button class="btn esquerda" data-act="historicoDe" data-arg="${historico}">Histórico</button>` : ''}${esquerda}<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnSalvar">${esc(textoSalvar)}</button>`,
     aoAbrir: bg => {
       $('form', bg).addEventListener('input', e => e.target.closest('.falta')?.classList.remove('falta'));
@@ -262,7 +262,7 @@ function confirmar(texto, aoSim, rotuloSim = 'Confirmar') {
 const textoDe = html => html.replace(/<[^>]+>/g, '').trim();
 const buscaTabela = {}; // o que a pessoa procurou em cada lista
 function tabela(cols, linhas, { attrs, vazio = 'Nada por aqui ainda.', busca } = {}) {
-  if (!linhas.length) return `<div class="tablewrap"><div class="vazio" style="padding:36px 20px"><img src="img/sindi-padrao.png" alt="">${vazio}</div></div>`;
+  if (!linhas.length) return `<div class="tablewrap"><div class="vazio vazio-folgado"><img src="img/sindi-padrao.png" alt="">${vazio}</div></div>`;
   const nome = cols.findIndex(c => String(c.f(linhas[0])).includes('<b>'));
   const celula = (c, i, l) => { const h = String(c.f(l)); return `<td ${i === nome ? 'class="nome"' : h.includes('<select') || textoDe(h).length < 34 ? '' : 'class="longo"'} data-col="${esc(c.t)}">${h}</td>`; };
   // lista comprida ganha um campo para achar rápido

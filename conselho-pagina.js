@@ -54,7 +54,7 @@ function desenhar() {
       ${meu ? `<p>${tag(meu.voto, meu.voto === 'Não aprovo' ? 'laranja' : 'verde')} <span class="small muted">${horaDoVoto(meu.em)}</span></p>` : ''}
       ${espera(q) ? `<label class="f"><span>${q.tipo === 'resumo' ? 'Quer perguntar ou dizer alguma coisa? (opcional)' : 'Comentário (opcional)'}</span><textarea id="comentario" maxlength="1000">${esc(rascunho || meu?.comentario || '')}</textarea></label>
       <div class="row">${(q.tipo === 'resumo' ? [['Li', meu ? 'Guardar o comentário' : 'Li o resumo', 'pri']] : [['Aprovo', 'Aprovo', 'pri'], ['Não aprovo', 'Não aprovo', '']]).map(([v, t, c]) => `<button class="btn ${c}" data-voto="${v}">${t}</button>`).join('')}</div>
-      ${meu && q.tipo !== 'resumo' ? '<p class="small muted" style="margin:10px 0 0">Dá para mudar enquanto o síndico não encerrar.</p>' : ''}` : meu?.comentario ? `<p class="small quebra-linhas">${esc(meu.comentario)}</p>` : ''}</section>
+      ${meu && q.tipo !== 'resumo' ? '<p class="small muted acima-10">Dá para mudar enquanto o síndico não encerrar.</p>' : ''}` : meu?.comentario ? `<p class="small quebra-linhas">${esc(meu.comentario)}</p>` : ''}</section>
     ${outros.length ? `<section class="card mb"><h3>O que o conselho respondeu</h3>${respostasDoConselho(outros)}</section>` : ''}</article>`;
 }
 

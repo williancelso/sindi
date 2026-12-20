@@ -126,7 +126,7 @@ const nomeRepetido = (nome, id) => { const tem = db.condominios.some(c => c.id !
 // a lista dos prédios, com a ficha de cada um: fica em Meus prédios, na aba Lista e fichas
 rotas.condominios = () => { abaPredios = 'lista'; return rotas.predios(); };
 const listaCondominios = () => `<p class="small muted">Toque em um prédio para abrir a ficha.</p>
-  ${tabela([{ t: 'Nome', f: c => `<span class="row" style="flex-wrap:nowrap">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<span><b>${esc(c.nome)}</b>${c.cnpj ? `<div class="small muted">CNPJ ${esc(c.cnpj)}</div>` : ''}</span></span>` }, { t: 'Apartamentos', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
+  ${tabela([{ t: 'Nome', f: c => `<span class="row sem-quebra">${c.logo ? `<img src="${esc(c.logo)}" alt="" class="logo-mini">` : ''}<span><b>${esc(c.nome)}</b>${c.cnpj ? `<div class="small muted">CNPJ ${esc(c.cnpj)}</div>` : ''}</span></span>` }, { t: 'Apartamentos', f: c => c.unidades || '—' }, { t: 'Mandato até', f: c => fmt(c.mandato) },
     { t: 'Ficha', f: c => { const p = partesFicha(c), n = p.filter(Boolean).length; return tag(n === p.length ? 'Completa' : `${n} de ${p.length}`, n === p.length ? 'verde' : 'azul'); } },
     { t: '', f: c => `<button class="btn sm" data-act="abrirCondo" data-arg="${c.id}">Ver no Painel</button> <button class="btn sm" data-act="copiarCondo" data-arg="${c.id}">Copiar dados</button> <button class="btn sm danger" data-act="excluirCondo" data-arg="${c.id}" aria-label="Excluir ${esc(c.nome)}">Excluir</button>` }], db.condominios, { busca: 'condomínio', attrs: c => `data-go="#/condominio/${c.id}"` })}`;
 // mostra o sistema só com este condomínio
@@ -176,9 +176,9 @@ rotas.condominio = (id, sec) => {
   return `<div class="row mb no-print"><button class="btn sm" data-act="abaPredios" data-arg="lista">← Meus prédios</button></div>
   <div class="row"><h1 class="sem-margem cresce" id="fichaNome">${esc(c.nome)}</h1><button class="btn" data-go="#/manual/${id}">Manual do morador</button><button class="btn" data-act="abrirCondo" data-arg="${id}">Ver no Painel</button></div>
   <p class="sub">Preencha o que souber. Eu guardo na hora e respondo quando você precisar.</p>
-  <div class="row mb"><p class="small muted" style="flex:1;margin:0;min-width:220px"><b>Interno:</b> só a equipe do síndico. <b>Público:</b> eu também posso contar aos moradores.</p><button type="button" class="btn sm" data-act="verComoMorador" data-arg="${id}">O que o morador pode saber</button></div>
+  <div class="row mb"><p class="small muted cresce sem-margem min-220"><b>Interno:</b> só a equipe do síndico. <b>Público:</b> eu também posso contar aos moradores.</p><button type="button" class="btn sm" data-act="verComoMorador" data-arg="${id}">O que o morador pode saber</button></div>
   <div class="ficha">
-    <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" style="width:0"></i></div>
+    <nav class="ficha-indice" aria-label="Partes da ficha"><div class="small muted" id="fichaResumo" role="status"></div><div class="bar"><i id="fichaBarra" class="largura-zero"></i></div>
       <div class="partes">${SECOES_CONDO.map(s => `<button data-act="irSecao" data-arg="${s.k}" data-parte="${s.k}"><span class="marca"></span>${s.curto}</button>`).join('')}</div></nav>
     <form class="ficha-partes" data-ficha="${id}" onsubmit="return false">${SECOES_CONDO.map(s => `<section class="card" id="sec-${s.k}"><div class="row topico"><h2 class="row">${ic(s.icone, 30)} ${s.t}</h2>${s.k === 'moradores' ? '' : seletorAcesso('acesso_' + s.k, ehPublico(c, s.k), s.t)}</div>${s.nota ? `<p class="small muted">${s.nota}</p>` : ''}${s.k === 'dados' ? logoFicha(c) : ''}
       ${s.campos ? `<div class="grid g2">${s.campos.map(f => f.titulo ? `<h3 class="inteiro" ${f.se ? `data-se="${f.k}"` : ''}>${f.titulo}</h3>` : `<div class="${f.inteiro ? 'inteiro' : ''}" ${f.se ? `data-se="${f.k}"` : ''}>${f.linhas ? `<div id="${f.linhas}"></div>` : f.lista ? listaFicha(c, f.lista) : campo(f, c[f.k])}${f.conta ? `<p class="small muted conta" id="${f.conta}"></p>` : ''}</div>`).join('')}</div>` : ''}${s.k === 'administracao' ? ataFicha(c) : ''}${s.lista ? listaFicha(c, s.lista) : ''}
@@ -403,11 +403,11 @@ const areaNoTexto = t => AREAS.find(a => t.includes(semAcento(a)) || (a === 'Qua
 function responderFicha(q) {
   const t = semAcento(q), A = assuntoDe(t, db.condominios), pedeAta = /\bata\b/.test(t) && !/assembleia/.test(t); if (!A && !pedeAta) return null;
   const citados = condoNoTexto(t), L = citados.length ? citados : db.ui.condo ? [condo(db.ui.condo)].filter(Boolean) : db.condominios;
-  if (pedeAta) return { html: `<p style="margin:0 0 8px">Ata de eleição do síndico:</p>${L.map(c => { const d = ataDe(c.id); return `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${d ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir ata de eleição</button>` : `Ainda não tenho. <button class="link" data-act="incluirAta" data-arg="${c.id}">Incluir em Documentos</button>`}</p>`; }).join('')}`, fonte: 'Documentos' };
+  if (pedeAta) return { html: `<p class="abaixo-8">Ata de eleição do síndico:</p>${L.map(c => { const d = ataDe(c.id); return `<p class="abaixo-8"><b>${esc(c.nome)}</b><br>${d ? `<button class="btn sm" data-act="abrirDoc" data-arg="${d.id}">Abrir ata de eleição</button>` : `Ainda não tenho. <button class="link" data-act="incluirAta" data-arg="${c.id}">Incluir em Documentos</button>`}</p>`; }).join('')}`, fonte: 'Documentos' };
   const R = L.map(c => [c, A.txt(c, t) || '']), sim = R.filter(r => r[1]), nao = R.filter(r => !r[1]);
   if (A.opcional && !sim.length) return null;
   const falta = nao.length && !A.opcional ? `<p class="small">Ainda não tenho ${esc(A.nome)} de: ${nao.map(([c]) => `<a href="#/condominio/${c.id}/${A.k}">${esc(c.nome)}</a>`).join(', ')}. Quer preencher?</p>` : '';
-  return { html: sim.map(([c, x]) => `<p style="margin:0 0 8px"><b>${esc(c.nome)}</b><br>${esc(x).replace(/\n/g, '<br>')}</p>`).join('') + falta, fonte: sim.length ? 'Ficha do condomínio' : '' };
+  return { html: sim.map(([c, x]) => `<p class="abaixo-8"><b>${esc(c.nome)}</b><br>${esc(x).replace(/\n/g, '<br>')}</p>`).join('') + falta, fonte: sim.length ? 'Ficha do condomínio' : '' };
 }
 // de que parte da ficha é a pergunta, olhando os condomínios dados
 function assuntoDe(t, condos) {

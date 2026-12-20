@@ -12,7 +12,7 @@ const checklistsDaPortaria = cid => db.checklists.filter(k => daPortaria(k) && (
 rotas.terceiros = cid => {
   const c = condo(cid) || condo(db.ui.condo) || db.condominios[0]; if (!c) return '<h1>Terceiros</h1><p class="sub">Cadastre um condomínio para começar.</p>';
   const T = db.terceiros.filter(x => x.condoId === c.id), CK = checklistsDaPortaria(c.id);
-  return `<div class="row"><div><h1>Terceiros</h1><p class="sub">Um link para a portaria fazer o check-in, o checkout e o termo da chave, sem senha.</p></div><span class="spacer"></span><select data-chg="terceirosDe" aria-label="Condomínio" style="width:auto;max-width:280px">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+  return `<div class="row"><div><h1>Terceiros</h1><p class="sub">Um link para a portaria fazer o check-in, o checkout e o termo da chave, sem senha.</p></div><span class="spacer"></span><select data-chg="terceirosDe" aria-label="Condomínio" class="largura-auto max-280">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
   <section class="card mb"><h3>Quem tem o link</h3>
     ${T.map(x => `<div class="fileira row"><div><b>${esc(x.nome)}</b><div class="small muted">desde ${fmt(x.criadoEm)}</div></div><span class="spacer"></span><button class="btn sm" data-act="mandarLinkTerceiro" data-arg="${x.id}">Mandar o link</button>${menuMais([`<button data-act="trocarLinkTerceiro" data-arg="${x.id}">Trocar o link</button>`, `<button data-act="tirarTerceiro" data-arg="${x.id}">Tirar o acesso</button>`], 'sm')}</div>`).join('') || '<p class="muted">Ninguém de fora tem link neste prédio.</p>'}
     <div class="row mt"><button class="btn ${T.length ? 'sm' : 'pri'}" data-act="novoTerceiro" data-arg="${c.id}">+ ${T.length ? 'Outro acesso' : 'Dar o link à portaria'}</button></div></section>
@@ -20,7 +20,7 @@ rotas.terceiros = cid => {
     ${CK.map(k => { const ab = ocorrencias(k).filter(a => aberta(a) && a.condoId === c.id).sort((a, b) => a.prazo < b.prazo ? -1 : 1)[0];
       return `<div class="fileira row click" data-go="#/checklist/${k.id}"><div><b>${esc(k.nome)}</b><div class="small muted">${[k.etapas && 'check-in e checkout', k.termo && 'termo da chave'].filter(Boolean).join(' · ')}</div></div><span class="nq">${ab ? 'aberta, ' + fmt(ab.prazo) : 'nada aberto'}</span></div>`; }).join('')
       || `<p class="muted">Nenhum checklist deste prédio pede o termo ainda. No checklist do salão, em Editar, marque “Na entrada e na saída” ou “Com o termo de entrega e devolução da chave”.</p>`}
-    <p class="small muted" style="margin:12px 0 0">A portaria marca a entrada e a saída, anota, tira foto e colhe as assinaturas. A conferência aparece para ela no dia, e quem finaliza é a equipe.</p></section>`;
+    <p class="small muted acima-12">A portaria marca a entrada e a saída, anota, tira foto e colhe as assinaturas. A conferência aparece para ela no dia, e quem finaliza é a equipe.</p></section>`;
 };
 acoes.terceirosDe = (_, el) => { location.hash = '#/terceiros/' + el.value; };
 const CAMPOS_TERCEIRO = [{ k: 'nome', rotulo: 'Quem usa', obrig: true, padrao: 'Portaria', dica: 'Ex.: Portaria' }, { k: 'telefone', rotulo: 'WhatsApp (opcional)', tipo: 'tel', nota: 'Com ele, eu abro a conversa com o recado já escrito.' }];

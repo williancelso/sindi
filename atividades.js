@@ -123,7 +123,7 @@ function visaoAtividades() {
   const lista = (titulo, itens, ir, lado) => `<div class="card"><h3>${titulo}<span class="spacer"></span>${tag(itens.length, itens.length ? 'laranja' : 'verde')}</h3>${itens.length ? `<div class="lista-ativ">${itens.slice(0, 5).map(a => `
       <div class="it" data-go="#/atividade/${a.id}" role="link" tabindex="0">
         <div class="cresce encolhe"><b>${esc(a.assunto)}</b><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(a.tipo)}</div></div>
-        ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<p class="muted small" style="margin:8px 0 0">Nada por aqui.</p>'}</div>`;
+        ${lado ? lado(a) : `<span class="small ${atrasada(a) ? 'tag vermelho' : 'muted'}">${fmt(a.prazo)}</span>`}</div>`).join('')}</div>${itens.length > 5 || ir ? `<button class="link mt" data-go="${ir || '#/atividades'}">Ver tudo${itens.length > 5 ? ` (${itens.length})` : ''}</button>` : ''}` : '<p class="muted small acima-8">Nada por aqui.</p>'}</div>`;
   return `<div class="nums-linha mb" aria-label="Números das atividades">
     ${kpi(atr.length, 'Atrasadas', 'guarda-chuva', '#/atividades/atrasadas', atr.length > 0)}
     ${kpi(sete.length, 'Vencem em 7 dias', 'calendario', '#/atividades/avencer')}
@@ -293,9 +293,9 @@ function calendario(L) {
     const d0 = fa.dia || hojeIso(); const ini = fa.cal === 'dia' ? d0 : somaDias(d0, -dataDe(d0).getDay()); const n = fa.cal === 'dia' ? 1 : 7;
     const evs = eventosDoPeriodo(L, dataDe(somaDias(ini, n)));
     const dias = [...Array(n)].map((_, i) => somaDias(ini, i));
-    return `<div class="row mb"><button class="btn sm" data-act="mes" data-arg="-1" aria-label="Anterior">${ic('voltar', 16)}</button><b style="min-width:200px;text-align:center">${fa.cal === 'dia' ? dataDe(ini).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Semana de ' + fmt(ini) + ' a ' + fmt(dias[6])}</b><button class="btn sm" data-act="mes" data-arg="1" aria-label="Próximo">${ic('avancar', 16)}</button><button class="btn sm" data-act="mes" data-arg="0">Hoje</button>${modos}</div>
+    return `<div class="row mb"><button class="btn sm" data-act="mes" data-arg="-1" aria-label="Anterior">${ic('voltar', 16)}</button><b class="min-200 centro">${fa.cal === 'dia' ? dataDe(ini).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Semana de ' + fmt(ini) + ' a ' + fmt(dias[6])}</b><button class="btn sm" data-act="mes" data-arg="1" aria-label="Próximo">${ic('avancar', 16)}</button><button class="btn sm" data-act="mes" data-arg="0">Hoje</button>${modos}</div>
       <div class="grid semana" style="--dias:${n}">${dias.map(s => `<div class="card" ${s === hojeIso() ? 'style="border-color:var(--ceu)"' : ''}><b>${dataDe(s).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' })}</b>
-        ${(evs[s] || []).map(({ a, prev }) => `<div class="kcard ${prev ? 'muted' : ''}" style="margin-top:8px;${prev ? 'border-style:dashed' : ''}" data-go="#/atividade/${a.id}"><div class="small">${prev ? 'prevista · ' : ''}${tag(a.tipo)}</div><div class="t">${esc(a.assunto)}</div><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(nomeUser(a.responsavel))}</div></div>`).join('') || '<p class="small muted">Nada agendado.</p>'}</div>`).join('')}</div>`;
+        ${(evs[s] || []).map(({ a, prev }) => `<div class="kcard topo-8 ${prev ? 'muted tracejado' : ''}" data-go="#/atividade/${a.id}"><div class="small">${prev ? 'prevista · ' : ''}${tag(a.tipo)}</div><div class="t">${esc(a.assunto)}</div><div class="small muted">${esc(nomeCondo(a.condoId))} · ${esc(nomeUser(a.responsavel))}</div></div>`).join('') || '<p class="small muted">Nada agendado.</p>'}</div>`).join('')}</div>`;
   }
   const base = hoje(); base.setDate(1); base.setMonth(base.getMonth() + fa.mes);
   const ini = new Date(base); ini.setDate(1 - ini.getDay());
@@ -308,7 +308,7 @@ function calendario(L) {
   }
   const dias = []; const d = new Date(ini);
   for (let i = 0; i < 42; i++) { const s = iso(d); dias.push(`<div class="d ${d.getMonth() !== base.getMonth() ? 'fora' : ''} ${s === hojeIso() ? 'hoje' : ''}"><span class="num" data-sem="${DIAS_SEMANA[d.getDay()]}">${d.getDate()}</span>${(evs[s] || []).join('')}</div>`); d.setDate(d.getDate() + 1); }
-  return `<div class="row mb"><button class="btn sm" data-act="mes" data-arg="-1" aria-label="Anterior">${ic('voltar', 16)}</button><b style="min-width:160px;text-align:center">${base.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="btn sm" data-act="mes" data-arg="1" aria-label="Próximo">${ic('avancar', 16)}</button><button class="btn sm" data-act="mes" data-arg="0">Hoje</button>
+  return `<div class="row mb"><button class="btn sm" data-act="mes" data-arg="-1" aria-label="Anterior">${ic('voltar', 16)}</button><b class="min-160 centro">${base.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button class="btn sm" data-act="mes" data-arg="1" aria-label="Próximo">${ic('avancar', 16)}</button><button class="btn sm" data-act="mes" data-arg="0">Hoje</button>
     <span class="small muted">Tracejado: ainda vai se repetir.</span>${modos}</div>
     <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(x => `<div class="h">${x}</div>`).join('')}${dias.join('')}</div>`;
 }
@@ -405,7 +405,7 @@ function insightsFinal(a, nova) {
   const media = tmr(iguais);
   const repetidas = db.atividades.filter(x => x.id !== a.id && x.condoId === a.condoId && x.categoria === a.categoria && diasAte(x.abertura) >= -90 && !x.checklistId && !(a.serieId && x.serieId === a.serieId)).length;
   const noPrazo = !a.prazo || a.fechamento <= a.prazo;
-  abrirModal({ titulo: 'Resolvido', corpo: `<div class="row"><img src="img/sindi-resolvido.png" alt="Sindi comemorando" style="height:110px"><div class="cresce">
+  abrirModal({ titulo: 'Resolvido', corpo: `<div class="row"><img src="img/sindi-resolvido.png" alt="Sindi comemorando" class="alto-110"><div class="cresce">
     <p><b>#${a.num} ${esc(a.assunto)}</b> foi resolvida em <b>${dias} dia(s)</b>${iguais.length ? `, ${dias <= media ? 'mais rápido que' : 'acima da'} média de ${media} dia(s) em ${esc(a.categoria)}` : ''}.</p>
     <ul class="lista-predinho"><li>${noPrazo ? 'Dentro do prazo.' : 'Passou do prazo de ' + fmt(a.prazo) + '.'}</li>
       ${repetidas >= 2 ? `<li>Já são ${repetidas + 1} atividades de ${esc(a.categoria)} neste condomínio em 90 dias. Vale olhar a causa ou o inventário.</li>` : ''}
@@ -457,10 +457,10 @@ rotas.atividade = id => {
       </div>
     </div>
     <div>
-      <div class="acao-principal">${a.status === 'Resolvido' ? `<button class="btn" style="width:100%" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok" style="width:100%;padding:11px" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}</div>
+      <div class="acao-principal">${a.status === 'Resolvido' ? `<button class="btn largura-cheia" data-act="reabrir" data-arg="${a.id}">${ic('desfazer', 16)} Reabrir atividade</button>` : `<button class="btn ok largura-cheia botao-alto" data-act="finalizarAtiv" data-arg="${a.id}">${ic('check', 18)} Finalizar</button>`}</div>
       ${aberta(a) ? cartaoProximoPasso(a) : ''}
       <div class="card mt"><div class="row"><h3 class="cresce">Orçamentos</h3><button class="btn sm ia" data-act="novoOrcDeAtiv" data-arg="${a.id}">+ Criar orçamento</button></div>
-        <p class="muted small" style="margin:6px 0 0">${orcs.length ? `${conta(orcs.length, 'orçamento', 'orçamentos')} na ficha desta atividade.` : 'Nenhum orçamento. Ao criar, ele fica aqui na atividade.'}</p></div>
+        <p class="muted small acima-6">${orcs.length ? `${conta(orcs.length, 'orçamento', 'orçamentos')} na ficha desta atividade.` : 'Nenhum orçamento. Ao criar, ele fica aqui na atividade.'}</p></div>
     </div>
   </div>`;
 };
@@ -524,7 +524,7 @@ function excluirAtividade(a, pararSerie) {
     if (modelo) db.series[a.serieId] = modelo;
     db.atividades.unshift(a); location.hash = '#/atividade/' + a.id; } });
 }
-acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: (db.lixeira.length ? '<p class="small muted sem-margem-topo">O que vem para cá fica 90 dias. Depois, sai de vez.</p>' : '') + (db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--linha)"><div class="cresce"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>') });
+acoes.lixeira = () => abrirModal({ titulo: 'Lixeira', largo: true, corpo: (db.lixeira.length ? '<p class="small muted sem-margem-topo">O que vem para cá fica 90 dias. Depois, sai de vez.</p>' : '') + (db.lixeira.length ? db.lixeira.map((l, i) => `<div class="row linha-ajuste"><div class="cresce"><b>#${l.item.num} ${esc(l.item.assunto)}</b><div class="small muted">${esc(nomeCondo(l.item.condoId))} · excluída em ${fmt(l.quando)} por ${esc(nomeUser(l.por))}</div></div><button class="btn sm" data-act="restaurar" data-arg="${i}">Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>') });
 acoes.restaurar = i => { const [l] = db.lixeira.splice(Number(i), 1); db.atividades.unshift(l.item); salvar(); fecharModal(); render(); toast('Pode deixar. Restaurei com anexos e acompanhamentos.'); };
 acoes.manualAtiv = () => abrirModal({ titulo: 'Manual do módulo de Atividades', largo: true, corpo: `
   <p>Chamados, manutenções, obras e vistorias vivem num lugar só. Os botões de tipo recortam a lista com um clique. Em <b>Filtros</b> ficam as datas e os filtros salvos.</p>
@@ -542,7 +542,7 @@ acoes.relatorioAtiv = () => {
       ${meus.length ? `<span class="small muted">Meus relatórios:</span>${meus.map(m => `<button class="btn sm relModelo" data-cols="${m.cols.join(',')}" data-fmt="${m.fmt}">${esc(m.nome)}</button>`).join('')}` : ''}</div>
     <label class="f"><span>Formato</span><select id="relFmt"><option value="xls">Excel (.${HOSPEDADO ? 'csv' : 'xls'})</option><option value="csv">CSV</option><option value="doc">Word (.${HOSPEDADO ? 'html' : 'doc'})</option><option value="print" ${HOSPEDADO ? 'hidden' : ''}>PDF (imprimir)</option><option value="json">JSON</option></select></label>
     <div class="grid g3">${cols.map(([k, t]) => `<label class="chk"><input type="checkbox" class="relCol" value="${k}" checked> ${t}</label>`).join('')}</div>
-    <div class="row mt"><input id="relNome" aria-label="Nome do relatório" placeholder="Nome para salvar em Meus relatórios (opcional)" style="max-width:360px"></div>`,
+    <div class="row mt"><input id="relNome" aria-label="Nome do relatório" placeholder="Nome para salvar em Meus relatórios (opcional)" class="max-360"></div>`,
     rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnRel">Gerar</button>`,
     aoAbrir: () => {
       $$('.relModelo').forEach(b => b.onclick = () => { const c = b.dataset.cols.split(','); $$('.relCol').forEach(x => x.checked = c.includes(x.value)); if (b.dataset.fmt) $('#relFmt').value = b.dataset.fmt; });

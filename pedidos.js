@@ -62,7 +62,7 @@ acoes.responderMorador = id => {
   // a mensagem acompanha os campos, até a pessoa escrever do jeito dela
   const f = $('#modal form'), texto = $('[name="texto"]', f); let mexeu = false;
   texto.style.minHeight = '150px';
-  f.insertAdjacentHTML('beforeend', '<p class="small muted" style="grid-column:1/-1;margin:0">O WhatsApp ainda não está ligado. Ao guardar, eu copio a mensagem para você colar na conversa.</p>');
+  f.insertAdjacentHTML('beforeend', '<p class="small muted linha-inteira sem-margem">O WhatsApp ainda não está ligado. Ao guardar, eu copio a mensagem para você colar na conversa.</p>');
   f.addEventListener('input', e => { if (e.target === texto) { mexeu = true; return; } if (!mexeu) texto.value = textoAoMorador(a, lerCampos(campos, f)); });
 };
 // atividade que nasce de uma conversa já sabe quem pediu

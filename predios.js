@@ -64,7 +64,7 @@ rotas.predios = () => {
     ${ativsDoPredio(p.c, 'Hoje', p.doDia)}
     ${p.L.length ? `<ul class="lista-predinho">${p.L.map(x => `<li><a href="${x.ir}" data-act="noPredio" data-arg="${p.c.id}|${x.ir}">${x.t}</a></li>`).join('')}</ul>` : p.urgente || p.falta ? '' : '<p class="cuidado">Está tudo em dia por aqui.</p>'}
     <p class="small muted sem-margem">${ultimaVisita(p.c.id) ? `Última visita ${faltam(iso(ultimaVisita(p.c.id).chegouEm))}.` : 'Nenhuma visita registrada.'}</p>
-    <details class="dados-predio"><summary class="small">Nome, CNPJ e endereço para copiar</summary><div class="row" style="margin-top:8px"><span class="small muted cresce">${esc(p.c.nome)}</span>${botaoCopiar(p.c, 'nome')}</div>${dadosDoPredio(p.c)}</details>
+    <details class="dados-predio"><summary class="small">Nome, CNPJ e endereço para copiar</summary><div class="row topo-8"><span class="small muted cresce">${esc(p.c.nome)}</span>${botaoCopiar(p.c, 'nome')}</div>${dadosDoPredio(p.c)}</details>
     <div class="row pe"><button class="btn sm" data-go="#/condominio/${p.c.id}">Ficha</button><button class="btn sm" data-act="abrirCondo" data-arg="${p.c.id}">Ver no Painel</button><button class="btn sm" data-go="#/resumo/${p.c.id}">Resumo do mês</button></div></article>`).join('') || '<div class="card vazio"><img src="img/sindi-padrao.png" alt=""><span>Nenhum prédio ainda. Cadastre o primeiro e eu começo a cuidar.</span></div>'}</div>`;
 };
 // abre a tela já mostrando só este prédio
@@ -112,7 +112,7 @@ rotas.resumo = (cid, mes) => {
   const c = condo(cid) || condo(db.ui.condo) || db.condominios[0]; if (!c) return '<h1>Resumo do mês</h1><p class="sub">Cadastre um condomínio para começar.</p>';
   const atual = mesDe(hojeIso()); mes = /^\d{4}-\d{2}$/.test(mes || '') && mes <= atual ? mes : atual;
   const R = resumoDoMes(c.id, mes), ir = n => `#/resumo/${c.id}/${mesDe(somaMeses(mes + '-01', n))}`, mandado = consulta(`r_${c.id}_${mes}`);
-  return `<div class="row no-print mb"><select data-chg="resumoDe" aria-label="Condomínio" style="width:auto;max-width:100%">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
+  return `<div class="row no-print mb"><select data-chg="resumoDe" aria-label="Condomínio" class="largura-auto max-cheia">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>
     <div class="nq"><button class="btn sm" data-go="${ir(-1)}" aria-label="Mês anterior">${ic('voltar', 16)}</button> <button class="btn sm" data-go="${ir(1)}" aria-label="Próximo mês" ${mes === atual ? 'disabled' : ''}>${ic('avancar', 16)}</button></div><span class="spacer"></span>
     <button class="btn" data-act="copiarResumo" data-arg="${c.id}|${mes}">Copiar em texto</button><button class="btn" data-act="imprimirResumo">Imprimir ou salvar em PDF</button><button class="btn pri" data-act="mandarResumo" data-arg="${c.id}|${mes}">Mandar ao conselho</button></div>
   ${mandado ? `<p class="small muted no-print">Mandado ao conselho em ${fmt(iso(mandado.criadoEm))}: ${placar(mandado).texto}. <button class="link" data-act="verConsulta" data-arg="${mandado.id}">Ver</button></p>` : ''}

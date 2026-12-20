@@ -46,7 +46,7 @@ function semChaveGuardada(colecao, x, mandar) {
 function folhaDoConselho(q) {
   const x = q.conteudo;
   if (q.tipo === 'orcamento') return `${x.texto ? `<p class="quebra-linhas">${esc(x.texto)}</p>` : ''}
-    <div class="card chama mb"><div class="etiqueta">O síndico indica</div><b style="font-size:19px">${esc(x.indicada.nome)}</b><div style="font-size:24px">${brl(x.indicada.valor)}</div>${x.indicada.obs ? `<p class="small" style="margin:6px 0 0">${esc(x.indicada.obs)}</p>` : ''}</div>
+    <div class="card chama mb"><div class="etiqueta">O síndico indica</div><b class="fonte-19">${esc(x.indicada.nome)}</b><div class="fonte-24">${brl(x.indicada.valor)}</div>${x.indicada.obs ? `<p class="small acima-6">${esc(x.indicada.obs)}</p>` : ''}</div>
     ${x.outras.length ? `<section class="card mb"><h3>As outras propostas</h3>${x.outras.map(p => `<div class="fileira row"><div><b>${esc(p.nome)}</b>${p.obs ? `<div class="small muted">${esc(p.obs)}</div>` : ''}</div><span class="nq">${brl(p.valor)}</span></div>`).join('')}</section>` : '<p class="small muted">Só esta proposta foi recebida.</p>'}`;
   return `<p class="sub">${esc(x.frase)}</p><div class="grid g4 numeros mb">${x.numeros.map(([v, t]) => `<div class="card"><b>${esc(v)}</b><div class="muted">${esc(t)}</div></div>`).join('')}</div>
     ${x.recado ? `<div class="card mb"><h3>Recado do síndico</h3><p class="quebra-linhas sem-margem">${esc(x.recado)}</p></div>` : ''}
@@ -60,7 +60,7 @@ const respostasDoConselho = V => V.map(v => `<div class="fileira"><b>${esc(v.nom
 rotas.conselho = cid => {
   const c = condo(cid) || condo(db.ui.condo) || db.condominios[0]; if (!c) return '<h1>Conselho</h1><p class="sub">Cadastre um condomínio para começar.</p>';
   const M = membrosDe(c.id), Q = consultasDe(c.id), nomes = new Set(M.map(m => semAcento(m.nome))), sug = (c.corpo || []).filter(x => x.nome && !nomes.has(semAcento(x.nome)));
-  return `<div class="row"><div><h1>Conselho</h1><p class="sub">Cada conselheiro abre o próprio link, sem senha. Vê só o que você mandar e, se você deixar, os checklists do prédio.</p></div><span class="spacer"></span><select data-chg="conselhoDe" aria-label="Condomínio" style="width:auto;max-width:100%">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+  return `<div class="row"><div><h1>Conselho</h1><p class="sub">Cada conselheiro abre o próprio link, sem senha. Vê só o que você mandar e, se você deixar, os checklists do prédio.</p></div><span class="spacer"></span><select data-chg="conselhoDe" aria-label="Condomínio" class="largura-auto max-cheia">${db.condominios.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
   <section class="card mb"><h3>Quem é do conselho</h3>
     ${M.map(m => `<div class="fileira row"><div><b>${esc(m.nome)}</b>${m.funcao || acompanha(m) ? `<div class="small muted">${[esc(m.funcao), acompanha(m) && 'acompanha os checklists'].filter(Boolean).join(' · ')}</div>` : ''}</div><button class="btn sm" data-act="convidar" data-arg="${m.id}">Mandar o link</button>${menuMais([`<button data-act="editMembro" data-arg="${m.id}">Editar</button>`, `<button data-act="trocarLinkMembro" data-arg="${m.id}">Trocar o link</button>`, `<button data-act="tirarMembro" data-arg="${m.id}">Tirar do conselho</button>`], 'sm')}</div>`).join('') || '<p class="muted">Ninguém ainda. Coloque a primeira pessoa e mande o link para ela.</p>'}
     <div class="row mt">${sug.map(x => `<button class="btn sm" data-act="novoMembro" data-arg="${c.id}|${x.id}">+ ${esc(x.nome)} (${esc(x.funcao.toLowerCase())})</button>`).join('')}<button class="btn ${sug.length ? 'sm' : 'pri'}" data-act="novoMembro" data-arg="${c.id}|">+ ${sug.length ? 'Outra pessoa' : 'Colocar no conselho'}</button></div></section>
@@ -79,7 +79,7 @@ acoes.tirarMembro = id => confirmar(`Tirar ${membro(id).nome} do conselho? O lin
 function quemAcompanha() {
   const cid = db.ui.condo, M = db.conselheiros.filter(m => acompanha(m) && condo(m.condoId) && (!cid || m.condoId === cid));
   const sub = cid && !M.length && (condo(cid).corpo || []).find(x => x.nome && ehSub(x.funcao)), ja = sub && membrosDe(cid).find(m => semAcento(m.nome) === semAcento(sub.nome));
-  const pe = !cid ? '<p class="small muted" style="margin:10px 0 0">Para dar o acesso, escolha o condomínio lá em cima.</p>' : M.length ? `<button class="link" data-go="#/conselho/${cid}">Dar acesso a outra pessoa</button>`
+  const pe = !cid ? '<p class="small muted acima-10">Para dar o acesso, escolha o condomínio lá em cima.</p>' : M.length ? `<button class="link" data-go="#/conselho/${cid}">Dar acesso a outra pessoa</button>`
     : `<button class="btn" data-act="${ja ? 'liberarChecklists' : 'novoMembro'}" data-arg="${ja ? ja.id : sub ? `${cid}|${sub.id}` : `${cid}||Subsíndico`}">Dar acesso ${sub ? 'a ' + esc(sub.nome) : 'ao subsíndico'}</button>`;
   return `<section class="card mt"><h3>Quem acompanha</h3><p class="small muted">O subsíndico abre o próprio link, sem senha. Vê as datas, o resultado e as fotos dos checklists do prédio dele, sem mudar nada.</p>
     ${M.map(m => `<div class="fileira row"><div><b>${esc(m.nome)}</b><div class="small muted">${[m.funcao, !cid && nomeCondo(m.condoId)].filter(Boolean).map(esc).join(' · ')}</div></div><button class="btn sm" data-act="convidar" data-arg="${m.id}">Mandar o link</button></div>`).join('')}${pe}</section>`;
@@ -130,7 +130,7 @@ function encerrarConsulta(q, desfecho) { if (q && q.situacao === 'Aberta') Objec
 acoes.verConsulta = id => {
   const q = consulta(id), p = placar(q), resp = new Set(p.V.map(v => v.id)), falta = membrosDe(q.condoId).filter(m => !resp.has(m.id));
   abrirModal({ titulo: q.titulo, largo: true, corpo: `<p class="small muted">Mandado em ${fmt(iso(q.criadoEm))} por ${esc(nomeUser(q.autor))}. ${q.desfecho ? esc(q.desfecho) + '.' : ''}</p>
-    <section class="card mb"><h3>Respostas · ${p.texto}</h3>${respostasDoConselho(p.V)}${falta.length && q.situacao === 'Aberta' ? `<p class="small muted" style="margin:10px 0 0">${falta.length === 1 ? 'Falta' : 'Faltam'} ${esc(juntar(falta.map(m => m.nome)))}.</p>` : ''}</section>
+    <section class="card mb"><h3>Respostas · ${p.texto}</h3>${respostasDoConselho(p.V)}${falta.length && q.situacao === 'Aberta' ? `<p class="small muted acima-10">${falta.length === 1 ? 'Falta' : 'Faltam'} ${esc(juntar(falta.map(m => m.nome)))}.</p>` : ''}</section>
     <div class="etiqueta">O que o conselho recebeu</div>${folhaDoConselho(q)}`,
     rodape: `${q.situacao === 'Aberta' ? `<button class="btn" data-act="encerrarConsulta" data-arg="${id}">Encerrar</button><button class="btn" data-act="lembrarConselho" data-arg="${id}">Avisar de novo</button>` : ''}${q.orcamentoId && orc(q.orcamentoId) && !location.hash.endsWith(q.orcamentoId) ? `<button class="btn" data-go="#/orcamento/${q.orcamentoId}">Abrir o orçamento</button>` : ''}<button class="btn pri" data-fechar>Fechar</button>` });
 };
@@ -142,7 +142,7 @@ function cartaoConselho(o) {
   const q = consulta('o_' + o.id), fechado = ['Aprovado', 'Cancelado'].includes(o.status); if (!q) return '';
   const p = placar(q);
   return `<div class="card mt ${p.recusou ? 'chama' : ''}"><div class="row"><h3 class="cresce sem-margem">Conselho · ${p.texto}</h3>${p.aprovou ? tag('Conselho aprova', 'verde') : p.recusou ? tag('Conselho não aprova', 'laranja') : ''}<button class="btn sm" data-act="verConsulta" data-arg="${q.id}">Ver</button></div>
-    <p class="small muted" style="margin:4px 0 0">Indicada: ${esc(q.conteudo.indicada.nome)}, ${brl(q.conteudo.indicada.valor)}.</p>${respostasDoConselho(p.V)}${fechado || p.V.length ? '' : '<p class="small muted" style="margin:6px 0 0">Quando alguém responder, aparece aqui sozinho.</p>'}</div>`;
+    <p class="small muted acima-4">Indicada: ${esc(q.conteudo.indicada.nome)}, ${brl(q.conteudo.indicada.valor)}.</p>${respostasDoConselho(p.V)}${fechado || p.V.length ? '' : '<p class="small muted acima-6">Quando alguém responder, aparece aqui sozinho.</p>'}</div>`;
 }
 // o conselho aprovou esta proposta, com este valor?
 const aprovadaPeloConselho = (o, p) => { const q = consulta('o_' + o.id); return !!q && q.escolha.fornecedorId === p.fornecedorId && Number(q.escolha.valor) === Number(p.valor) && placar(q).aprovou; };

@@ -153,5 +153,5 @@ rotas.vencimentos = () => {
   ${parte('Já venceu', L.filter(v => v.falta < 0), 'vermelho')}
   ${parte('Perto de vencer', L.filter(v => v.falta >= 0 && v.perto), 'laranja', 'Nada perto de vencer. Pode respirar.')}
   ${parte('Em dia', L.filter(v => !v.perto), '')}
-  ${incompletos.length ? `<section class="secao"><div class="etiqueta">Ainda sem data</div><div class="card"><p class="small muted sem-margem-topo">Sem a data, eu não consigo avisar. Toque para preencher.</p>${incompletos.map(([c, f]) => `<div class="row fileira"><b style="flex:1 1 220px">${esc(c.nome)}</b><div class="row">${f.join('')}</div></div>`).join('')}</div></section>` : ''}`;
+  ${incompletos.length ? `<section class="secao"><div class="etiqueta">Ainda sem data</div><div class="card"><p class="small muted sem-margem-topo">Sem a data, eu não consigo avisar. Toque para preencher.</p>${incompletos.map(([c, f]) => `<div class="row fileira"><b class="base-220">${esc(c.nome)}</b><div class="row">${f.join('')}</div></div>`).join('')}</div></section>` : ''}`;
 };
