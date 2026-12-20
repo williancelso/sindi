@@ -1037,8 +1037,8 @@ span.num-chip{cursor:default}span.num-chip:hover{border-color:var(--linha)}
 .nota-salvia{color:var(--salvia)}
 .nota-pessego{color:var(--pessego)}
 .nota-telhado{color:var(--telhado)}
-/* cadastro grátis: o botão do topo só aparece na demonstração */
-.btn[hidden]{display:none}#btnGratis{white-space:nowrap}
+/* botão escondido pelo atributo hidden */
+.btn[hidden]{display:none}
 /* área do dono: a tabela usa a largura toda */
 .pagina-dono .content>*{max-width:1280px}
 /* tela de entrada do cadastro grátis: mais larga, para o formulário em duas colunas */

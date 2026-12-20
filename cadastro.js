@@ -148,7 +148,6 @@ const cartaoPlano = () => planoGratis()
 
 // o botão do topo e o endereço #comecar, só na demonstração
 function prepararCadastro() {
-  const b = $('#btnGratis'); if (b) b.hidden = !podeCadastrarGratis();
   const abrirSePedido = () => { if (location.hash === '#comecar' && !$('#entrada')) telaDeEntrada(); };
   window.addEventListener('hashchange', abrirSePedido);
   abrirSePedido();
