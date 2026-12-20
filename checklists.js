@@ -8,7 +8,7 @@
 // Lugar de festa confere duas vezes: na entrada (check-in, ck_) e na saída (checkout, co_). Com o termo,
 // a entrega e a devolução da chave ficam em termo_entrega e termo_devolucao, com as assinaturas.
 // Cada item pode ter um grupo (Móveis, Eletros...) e uma foto de como ele é, para quem confere tirar a dúvida.
-// Checklist único do zelador: cada área pode ter os próprios dias e uma hora para estar pronta (ck.areas[nome] = {dias, hora}).
+// Checklist único do zelador: cada área pode ter a própria repetição, os dias e uma hora para estar pronta (ck.areas[nome] = {repete, inicio, dias, hora}).
 // No dia, a conferência traz só as áreas daquele dia. A área "Depois de cada uso" fica à parte e não conta para finalizar.
 // Cada área tem a foto do local (local_<área>), que é opcional.
 const REPETE = ['Não se repete', 'Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Trimestral', 'Semestral', 'Anual', 'Personalizada']; // Personalizada: a pessoa escolhe os dias da semana
@@ -17,19 +17,30 @@ const checklist = id => db.checklists.find(c => c.id === id);
 // na personalizada, os dias escolhidos; na semanal, o dia da semana do início
 const diasDe = ck => ck.dias?.length ? ck.dias : [String(dataDe(ck.inicio || hojeIso()).getDay())];
 const porSemana = ck => ['Semanal', 'Personalizada'].includes(ck.recorrencia);
-const repete = ck => !!ck && ck.recorrencia !== 'Não se repete' && !!ck.condoId;
+const repete = ck => !!ck && (ck.recorrencia !== 'Não se repete' || porArea(ck)) && !!ck.condoId;
 const APOS_USO = 'Depois de cada uso';
 const deUso = x => (x.grupo || '') === APOS_USO;
-// os itens que entram num dia: a área sem dias marcados entra em todos os dias do checklist
+// cada área pode ter a própria repetição (ck.areas[nome].repete, contada do início dela ou do checklist).
+// A área sem repetição própria segue a do checklist; sem dias marcados, entra em todos os dias dele
+const REPETE_AREA = ['Diária', 'Semanal', 'Quinzenal', 'Mensal', 'Trimestral', 'Semestral', 'Anual'];
+const porArea = ck => !!ck?.areas && Object.values(ck.areas).some(x => x?.repete);
+const regraDaArea = (ck, g) => { const x = ck.areas?.[g]; return x?.repete ? { recorrencia: x.repete === 'Semanal' && x.dias?.length ? 'Personalizada' : x.repete, dias: x.dias || [], inicio: x.inicio || ck.inicio, fim: ck.fim } : null; };
+function areaNoDia(ck, g, data) {
+  const r = regraDaArea(ck, g), dia = String(dataDe(data).getDay());
+  if (r) return proximaPelaRegra(r, data) === data;
+  const x = ck.areas?.[g];
+  if (x?.dias?.length && !x.dias.includes(dia)) return false;
+  return !porArea(ck) || ck.recorrencia === 'Não se repete' || proximaPelaRegra(ck, data) === data;
+}
+// os itens que entram num dia
 function itensDoDia(ck, data) {
   const L = itensCopia(ck); if (!data || !ck.areas) return L;
-  const dia = String(dataDe(data).getDay());
-  return L.filter(i => deUso(i) || !ck.areas[i.grupo]?.dias?.length || ck.areas[i.grupo].dias.includes(dia));
+  return L.filter(i => deUso(i) || areaNoDia(ck, i.grupo || '', data));
 }
 const temNoDia = (ck, data) => !ck.areas || itensDoDia(ck, data).some(i => !deUso(i));
 const horaDaArea = (ck, g) => ck?.areas?.[g]?.hora || '';
 const diasDaArea = (ck, g) => (ck?.areas?.[g]?.dias || []).slice().sort((a, b) => ((+a || 7) - (+b || 7)));
-const quandoArea = (ck, g) => [diasDaArea(ck, g).length && diasDaArea(ck, g).map(d => DIAS_SEMANA[d]).join(', '), horaDaArea(ck, g) && 'até ' + horaDaArea(ck, g).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')].filter(Boolean).join(' · ');
+const quandoArea = (ck, g) => [regraDaArea(ck, g) ? quandoRepete({ ...regraDaArea(ck, g), condoId: 'x' }) : diasDaArea(ck, g).length && diasDaArea(ck, g).map(d => DIAS_SEMANA[d]).join(', '), horaDaArea(ck, g) && 'até ' + horaDaArea(ck, g).replace(/^0/, '').replace(':00', 'h').replace(':', 'h')].filter(Boolean).join(' · ');
 
 // até 15/12/2026 eram os modelos da Vistoria guiada, com os itens num texto só
 const deModeloAntigo = m => ({ id: m.id, nome: m.nome, condoId: m.condoId || '', local: '', categoria: m.categoria || '', comando: m.comando || '', responsavel: '', recorrencia: 'Não se repete', dias: [], inicio: '', fim: '',
@@ -38,6 +49,12 @@ const deModeloAntigo = m => ({ id: m.id, nome: m.nome, condoId: m.condoId || '',
 // ---------- datas ----------
 // a primeira data do checklist a partir de um dia (contando ele); nulo quando já terminou
 function dataDoChecklist(ck, de) {
+  if (!porArea(ck)) return proximaPelaRegra(ck, de);
+  const ini = ck.inicio || hojeIso(); let s = de > ini ? de : ini;
+  for (let n = 0; n < 800; n++, s = somaDias(s, 1)) { if (ck.fim && s > ck.fim) return null; if (temNoDia(ck, s)) return s; }
+  return null;
+}
+function proximaPelaRegra(ck, de) {
   const ini = ck.inicio || hojeIso(); let s = de > ini ? de : ini;
   const passo = PASSO_MESES[ck.recorrencia];
   if (porSemana(ck)) { const dias = diasDe(ck); while (!dias.includes(String(dataDe(s).getDay()))) s = somaDias(s, 1); }
@@ -49,6 +66,7 @@ function dataDoChecklist(ck, de) {
   return ck.fim && s > ck.fim ? null : s;
 }
 function quandoRepete(ck) {
+  if (porArea(ck)) return 'Cada área no seu ritmo';
   if (!repete(ck)) return 'Quando precisar';
   const dia = dataDe(ck.inicio), cada = { Trimestral: 'A cada 3 meses', Semestral: 'A cada 6 meses' }[ck.recorrencia];
   if (ck.recorrencia === 'Diária' || (porSemana(ck) && diasDe(ck).length === 7)) return 'Todos os dias';
@@ -254,14 +272,14 @@ function montarChecklist(ck) {
   const existe = id => doInventario(ck.condoId).some(i => i.id === id);
   const campos1 = [{ k: 'condoId', rotulo: 'Condomínio', tipo: 'select', opcoes: () => [{ v: '', t: 'Todos (sem repetição)' }, ...optCondos()], semVazio: true }, { k: 'nome', rotulo: 'Nome', obrig: true, dica: 'Ex.: Salão de festas' },
     { k: 'local', rotulo: 'Local', dica: 'Ex.: Salão de festas', sugestoes: () => [...new Set([...(db.inventario[ck.condoId]?.locais || []), ...SUG_LOCAIS])] }, { k: 'responsavel', rotulo: 'Quem confere', tipo: 'select', opcoes: optUsers, padrao: novo ? db.ui.userId : '' }];
-  const campos2 = [{ k: 'recorrencia', rotulo: 'Repetição', tipo: 'opcao', opcoes: REPETE, padrao: 'Não se repete' }, { k: 'dias', rotulo: 'Em quais dias da semana?', tipo: 'multi', opcoes: [1, 2, 3, 4, 5, 6, 0].map(d => ({ v: String(d), t: DIAS_SEMANA[d] })) },
+  const campos2 = [{ k: 'recorrencia', rotulo: 'Repetição', nota: 'Cada área também pode ter a própria repetição, lá embaixo.', tipo: 'opcao', opcoes: REPETE, padrao: 'Não se repete' }, { k: 'dias', rotulo: 'Em quais dias da semana?', tipo: 'multi', opcoes: [1, 2, 3, 4, 5, 6, 0].map(d => ({ v: String(d), t: DIAS_SEMANA[d] })) },
     { k: 'inicio', rotulo: 'Início', tipo: 'date', padrao: hojeIso() }, { k: 'fim', rotulo: 'Término (vazio = sem término)', tipo: 'date' }];
   const todos = [...campos1, ...campos2];
   const C = Object.fromEntries(todos.map(f => [f.k, campo(f, ck[f.k] || undefined)]));
   // os itens escritos: os de um grupo vão para as áreas (com o que o catálogo sugere, desmarcado se não estava); os soltos, para a caixa de texto
   const escritosAntes = itens.filter(i => !i.itemId || !existe(i.itemId));
   const areas = gruposDe(escritosAntes.filter(i => i.grupo)).map(nome => { const tem = escritosAntes.filter(i => i.grupo === nome).map(i => i.texto), cat = areaDoCatalogo(nome)?.[1] || [];
-    return { nome, dias: [...(ck.areas?.[nome]?.dias || [])], hora: ck.areas?.[nome]?.hora || '', itens: [...cat.filter(x => !tem.some(y => semAcento(y) === semAcento(x))).map(texto => ({ texto, on: false })), ...tem.map(texto => ({ texto, on: true }))] }; });
+    return { nome, dias: [...(ck.areas?.[nome]?.dias || [])], hora: ck.areas?.[nome]?.hora || '', repete: ck.areas?.[nome]?.repete || '', inicio: ck.areas?.[nome]?.inicio || '', itens: [...cat.filter(x => !tem.some(y => semAcento(y) === semAcento(x))).map(texto => ({ texto, on: false })), ...tem.map(texto => ({ texto, on: true }))] }; });
   const textoAntes = escritosAntes.filter(i => !i.grupo).map(i => i.texto).join('\n');
   abrirModal({ titulo: novo ? 'Novo checklist' : 'Editar checklist', largo: true,
     corpo: `<form id="frmCk" onsubmit="return false"><div class="grid g2">${campos1.map(f => `<div>${C[f.k]}</div>`).join('')}</div>${C.recorrencia}<div class="ck-dias">${C.dias}</div><div class="grid g2 ck-prazos"><div>${C.inicio}</div><div>${C.fim}</div></div>
@@ -302,7 +320,9 @@ function montarChecklist(ck) {
           <div class="row">${nomes.map(n => chip(`data-area="${esc(n)}"`, tem(n), n)).join('')}</div>
           <div class="row mt"><input id="ckNovaArea" aria-label="Nova área" placeholder="Outra área" class="cresce min-160"><button type="button" class="btn sm" data-incluir-area>Incluir área</button></div></fieldset>
           ${areas.map((a, ai) => `<fieldset class="f opcoes"><legend>${esc(a.nome)}</legend><div class="row">${a.itens.map((x, xi) => chip(`data-a="${ai}" data-i="${xi}"`, x.on, x.texto)).join('')}</div>
-            ${a.nome === APOS_USO ? '<p class="small muted acima-8">Fica à parte na conferência, para marcar quando alguém usar.</p>' : `<div class="row mt ck-quando-area"><span class="small muted">Dias desta área</span>${[1, 2, 3, 4, 5, 6, 0].map(d => chip(`data-dia="${ai}" value="${d}"`, a.dias.includes(String(d)), DIAS_SEMANA[d])).join('')}
+            ${a.nome === APOS_USO ? '<p class="small muted acima-8">Fica à parte na conferência, para marcar quando alguém usar.</p>' : `<div class="row mt ck-quando-area"><span class="small muted">Repetição</span>${['', ...REPETE_AREA].map(r => `<label class="opc"><input type="radio" name="ckRep${ai}" data-rep="${ai}" value="${r}" ${a.repete === r ? 'checked' : ''}><span>${r || 'A do checklist'}</span></label>`).join('')}</div>
+              ${!a.repete || a.repete === 'Semanal' ? `<div class="row mt ck-quando-area"><span class="small muted">${a.repete ? 'Em quais dias' : 'Dias desta área'}</span>${[1, 2, 3, 4, 5, 6, 0].map(d => chip(`data-dia="${ai}" value="${d}"`, a.dias.includes(String(d)), DIAS_SEMANA[d])).join('')}</div>` : ''}
+              <div class="row mt ck-quando-area">${a.repete && a.repete !== 'Diária' && !(a.repete === 'Semanal' && a.dias.length) ? `<label class="small muted ck-ate">Começa em <input type="date" data-ini="${ai}" value="${esc(a.inicio)}"></label>` : ''}
               <label class="small muted ck-ate">Pronta até <input type="time" data-hora="${ai}" value="${esc(a.hora)}"></label></div>`}
             <div class="row mt"><input data-novo="${ai}" aria-label="Novo item desta área" placeholder="Algo específico desta área" class="cresce min-160"><button type="button" class="btn sm" data-incluir="${ai}">Incluir</button></div></fieldset>`).join('')}`;
         if (foco) $(foco, bg)?.focus();
@@ -318,7 +338,9 @@ function montarChecklist(ck) {
           desenharAreas(); }
         else if (x.dataset.a) areas[x.dataset.a].itens[x.dataset.i].on = x.checked;
         else if (x.dataset.dia) { const L = areas[x.dataset.dia].dias, d = x.value; if (x.checked) { if (!L.includes(d)) L.push(d); } else L.splice(L.indexOf(d), 1); }
-        else if (x.dataset.hora) areas[x.dataset.hora].hora = x.value; });
+        else if (x.dataset.hora) areas[x.dataset.hora].hora = x.value;
+        else if (x.dataset.ini) areas[x.dataset.ini].inicio = x.value;
+        else if (x.dataset.rep) { const a = areas[x.dataset.rep]; a.repete = x.value; if (a.repete && a.repete !== 'Semanal') a.dias = []; desenharAreas(); } });
       $('#ckAreas').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('incluirArea' in b.dataset) incluirArea(); else if (b.dataset.incluir) incluir(b.dataset.incluir); });
       $('#ckAreas').addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (e.target.id === 'ckNovaArea') incluirArea(); else if (e.target.dataset.novo) incluir(e.target.dataset.novo); });
       $('#btnSalvar').onclick = () => {
@@ -336,16 +358,18 @@ function montarChecklist(ck) {
           if (!escritos.some(e => semAcento(e.texto) === semAcento(linha) && e.grupo === grupoAgora)) escritos.push({ texto: linha, grupo: grupoAgora });
         }
         if (!lista.length && !escritos.length) return toast('Diga pelo menos um item para conferir.');
-        // os dias e a hora de cada área; sem dias, a área entra em todos os dias do checklist
-        const quando = Object.fromEntries(areas.filter(a => a.nome !== APOS_USO && (a.dias.length || a.hora)).map(a => [a.nome, { dias: a.dias, hora: a.hora }]));
+        // a repetição, os dias e a hora de cada área; sem nada, a área segue o checklist
+        const quando = Object.fromEntries(areas.filter(a => a.nome !== APOS_USO && (a.dias.length || a.hora || a.repete)).map(a => [a.nome, { dias: a.dias, hora: a.hora, ...(a.repete ? { repete: a.repete } : {}), ...(a.repete && a.inicio ? { inicio: a.inicio } : {}) }]));
         d.areas = Object.keys(quando).length ? quando : null;
+        if (porArea(d) && !d.condoId) return toast('Para repetir, escolha o condomínio.');
+        if (porArea(d) && d.recorrencia === 'Não se repete') d.inicio = d.inicio || hojeIso();
         if (d.recorrencia !== 'Não se repete') {
           if (!d.condoId) return toast('Para repetir, escolha o condomínio.');
           if (d.recorrencia === 'Personalizada' && !d.dias.length) return toast('Escolha os dias da semana.');
           d.inicio = d.inicio || hojeIso();
           if (d.fim && d.fim < d.inicio) return toast('O término ficou antes do início.');
           d.dias = d.recorrencia === 'Personalizada' ? d.dias : [];
-        } else Object.assign(d, { dias: [], inicio: '', fim: '' });
+        } else Object.assign(d, { dias: [], ...(porArea(d) ? {} : { inicio: '', fim: '' }) });
         const guardar = d.condoId && $('#ckGuardar').checked;
         for (const { texto, grupo, area } of escritos) {
           const t = semAcento(texto), ja = !area && inventario.find(i => semAcento(i.nome) === t && semAcento(i.local) === semAcento(d.local));
