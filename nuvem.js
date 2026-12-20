@@ -34,6 +34,9 @@ const nuvem = {
   parado: 0,  // hora do último erro que não se resolve tentando de novo (espaço cheio): espera antes de repetir
   espera: null, // mudanças que chegaram antes da primeira leitura terminar
   pendentes: [], // envios que o banco ainda não confirmou; ficam também no aparelho, para não se perderem ao fechar
+  eu: null,      // espaço por link: { usuario, cuida, geral }. usuario vazio = entrou pelo link geral da equipe
+  pessoas: null, // quem da equipe tem o próprio link (sem a chave)
+  relogio: 0,
   meus: new Map() // itens que este navegador acabou de pôr numa lista (ex.: um acompanhamento), para não sumirem se outra pessoa gravar a mesma lista junto
 };
 const CHAVE_PENDENTE = CHAVE_ESPACO + '-pendente';
@@ -335,16 +338,17 @@ async function conectarEspaco() {
   try {
     nuvem.gravar = (lote, quem) => pedir('espaco_gravar', { lote, quem }, saindoDaTela);
     const r = await pedir('espaco_ler', { desde: 0 });
-    nuvem.versao = r.versao; nuvem.tipo = 'espaco';
+    nuvem.versao = r.versao; nuvem.tipo = 'espaco'; nuvem.eu = r.eu || null;
     montar(r.linhas); // espaço ainda vazio: começa com os dados de exemplo
     abrindo(false); primeiraCarga();
     oferecerTrazer();
-    setInterval(buscarNovidades, 3000);
+    carregarPessoas().then(() => { if (location.hash.startsWith('#/conta')) redesenharQuandoPuder(); });
+    nuvem.relogio = setInterval(buscarNovidades, 3000);
   } catch (e) {
     abrindo(false);
     if (e.codigo !== 'P0002') return avisoFechado('Não consegui falar com o banco. Confira a internet e recarregue a página.');
-    guardado.gravar(CHAVE_ESPACO, '');
-    avisoFechado('Esse link não vale mais. Peça o link novo para quem te mandou, ou recarregue para ver a demonstração.');
+    esquecerEspaco();
+    avisoFechado('Esse link não vale mais. Peça o link novo para quem cuida da equipe, ou recarregue para ver a demonstração.');
   }
 }
 // pergunta ao banco o que mudou desde a última leitura. Só com a tela à vista
@@ -360,8 +364,18 @@ async function buscarNovidades() {
       nuvem.versao = r.versao;
       for (const l of r.linhas) chegou(l.apagado ? 'apagar' : 'gravar', l);
     }
-  } catch (e) { /* sem internet: tenta na próxima */ }
+  } catch (e) { if (e.codigo === 'P0002') linkCortado(); /* sem internet: tenta na próxima */ }
   buscando = false;
+}
+// o link deixou de valer (cortado ou trocado): a Sindi fecha e o aparelho esquece os dados da equipe
+function esquecerEspaco() {
+  for (const k of [CHAVE_ESPACO, CHAVE_ESPACO + '-pessoa', CHAVE_PENDENTE, CHAVE_ESPACO + '-trouxe', CHAVE_ESPACO + '-quem']) guardado.gravar(k, '');
+}
+function linkCortado() {
+  if (!nuvem.pronto) return;
+  clearInterval(nuvem.relogio); clearTimeout(nuvem.timer); nuvem.pronto = false;
+  esquecerEspaco(); fecharModal(); document.body.classList.add('fechado');
+  avisoFechado('Este link não abre mais a Sindi. Se ainda faz parte da equipe, peça um link novo para quem cuida dos links.');
 }
 // saindo da tela: manda na hora o que ainda esperava; voltando, busca na hora
 // fechando a página com algo que não subiu: o aparelho guarda, mas a pessoa fica sabendo
@@ -412,7 +426,73 @@ function trazerDesteNavegador(meu, novos) {
   toast(`Trouxe para a equipe: ${novos.map(c => c.nome).join(', ')}.`);
 }
 const linkEspaco = () => `${location.origin}${location.pathname}#espaco=${ESPACO}`;
-acoes.copiarEspaco = () => copiar(linkEspaco(), 'Link copiado. Quem abrir já entra.');
+acoes.copiarEspaco = () => copiar(linkEspaco(), nuvem.eu?.usuario ? 'Seu link foi copiado. Ele é só seu: não repasse.' : 'Link copiado. Quem abrir já entra.');
+
+// ---------- o link de cada pessoa ----------
+// cada pessoa da equipe entra com o próprio link, e o banco grava no nome dela.
+// Quem cuida dos links (o link geral, ou quem foi marcado) gera, manda e corta. Ver banco/013
+const linkDaPessoa = id => (nuvem.pessoas || []).find(p => p.usuario === id);
+const pelaChaveGeral = () => !!(ESPACO && nuvem.eu && !nuvem.eu.usuario);
+const cuidoDosLinks = () => !!(ESPACO && nuvem.eu && nuvem.eu.cuida);
+async function carregarPessoas() { if (!ESPACO) return; try { nuvem.pessoas = await pedir('espaco_pessoas', {}); } catch (e) { /* tenta na próxima */ } }
+const erroDoLink = e => e.codigo === '42501' ? 'Só quem cuida dos links pode fazer isso.'
+  : /não encontrada/.test(e.message) ? 'A pessoa precisa estar Ativa na equipe antes de ganhar o link.'
+  : /próprio link/.test(e.message) ? 'Você não pode cortar o seu próprio link.'
+  : /seu link antes/.test(e.message) ? 'Entre pelo seu próprio link antes de desligar o geral.'
+  : 'Não consegui agora. Confira a internet e tente de novo.';
+// antes de pedir algo ao banco sobre a equipe, o que mudou aqui sobe (a pessoa recém-cadastrada, por exemplo)
+const subirAntes = () => { clearTimeout(nuvem.timer); enviarMudancas(); return nuvem.fila; };
+acoes.linkPessoa = id => {
+  const u = db.usuarios.find(x => x.id === id); if (!u) return;
+  const tem = linkDaPessoa(id), cuida = tem ? tem.cuida : /síndic|gerente/i.test(u.papel || '');
+  abrirModal({ titulo: `Link de entrada de ${u.nome}`,
+    corpo: `<p style="margin-top:0">${tem ? 'Gerar um novo link faz o de agora parar de abrir na hora.' : `Com o próprio link, ${esc(u.nome.split(' ')[0])} entra direto, sem senha, e o que fizer fica registrado no nome certo.`}</p>
+      <label class="chk"><input type="checkbox" id="linkCuida" ${cuida ? 'checked' : ''}> Pode dar e cortar os links da equipe</label>`,
+    rodape: `<button class="btn" data-fechar>Cancelar</button><button class="btn pri" id="btnGerarLink">${tem ? 'Gerar novo link' : 'Gerar o link'}</button>`,
+    aoAbrir: () => { $('#btnGerarLink').onclick = async () => {
+      const b = $('#btnGerarLink'), cuidaAgora = $('#linkCuida').checked; b.disabled = true; b.textContent = 'Gerando…';
+      try { await subirAntes(); const chave = await pedir('espaco_link_pessoa', { usuario: id, cuida: cuidaAgora }); await carregarPessoas(); render(); mostrarLinkPessoa(u, chave); }
+      catch (e) { b.disabled = false; b.textContent = tem ? 'Gerar novo link' : 'Gerar o link'; toast(erroDoLink(e)); } }; } });
+};
+// o link aparece uma vez só: o banco guarda apenas o resumo dele
+function mostrarLinkPessoa(u, chave) {
+  const link = `${location.origin}${location.pathname}#espaco=${chave}`, meu = u.id === db.ui.userId && pelaChaveGeral();
+  const texto = `Olá, ${u.nome.split(' ')[0]}! Este é o seu link para entrar na Sindi:\n${link}\n\nÉ só abrir, sem senha. Ele é só seu: por favor, não repasse.`;
+  const zap = linkZap(u.celular || ''), mail = u.email ? `mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('Seu link da Sindi')}&body=${encodeURIComponent(texto)}` : '';
+  abrirModal({ titulo: meu ? 'O seu link' : `O link de ${u.nome}`,
+    corpo: `<p style="margin-top:0">${meu ? 'Guarde como uma chave. Toque em Entrar com o meu link para passar a usar o seu neste aparelho.' : 'Mande pelo WhatsApp ou por e-mail. O link aparece só agora: se ele se perder, gere outro.'}</p><div class="card recado"><p style="margin:0">${esc(texto)}</p></div>`,
+    rodape: `${zap ? `<a class="btn" target="_blank" rel="noopener" href="${zap}?text=${encodeURIComponent(texto)}">WhatsApp</a>` : ''}${mail ? `<a class="btn" href="${mail}">E-mail</a>` : ''}<button class="btn" id="copiarLinkP">${ic('copiar', 15)} Copiar</button>${meu ? '<button class="btn pri" id="entrarMeuLink">Entrar com o meu link</button>' : '<button class="btn pri" data-fechar>Pronto</button>'}`,
+    aoAbrir: () => {
+      $('#copiarLinkP').onclick = () => copiar(texto, 'Recado copiado. Agora é só colar.');
+      const ent = $('#entrarMeuLink');
+      if (ent) ent.onclick = () => { ent.disabled = true; subirAntes().finally(() => {
+        if (nuvem.pendentes.length) { ent.disabled = false; return toast('Ainda tem mudança subindo. Tente de novo em instantes.'); }
+        const trouxe = CHAVE_ESPACO + '-trouxe'; if (guardado.ler(trouxe) === ESPACO) guardado.gravar(trouxe, chave);
+        guardado.gravar(CHAVE_ESPACO, chave); location.reload();
+      }); };
+    } });
+}
+async function cortarLink(id, aviso) {
+  try { await pedir('espaco_cortar_pessoa', { usuario: id }); await carregarPessoas(); render(); toast(aviso || 'Link cortado. A Sindi fechou para essa pessoa.'); }
+  catch (e) { toast(erroDoLink(e)); }
+}
+acoes.cortarLink = id => { const u = db.usuarios.find(x => x.id === id);
+  confirmar(`Cortar o link de ${u ? u.nome : 'quem saiu'}? A Sindi fecha na hora, em todos os aparelhos dessa pessoa. O que já foi feito continua guardado.`, () => { cortarLink(id); }, 'Cortar'); };
+acoes.desligarGeral = () => confirmar('Desligar o link geral da equipe? Quem ainda entra por ele fica de fora até receber o próprio link. Confira antes se todos já têm o seu.', async () => {
+  try { await pedir('espaco_desligar_geral', {}); nuvem.eu.geral = false; render(); toast('Link geral desligado. Agora cada um entra com o seu.'); }
+  catch (e) { toast(erroDoLink(e)); } }, 'Desligar');
+// quem entra pelo link geral diz quem é, uma vez por aparelho: assim o que fizer fica no nome certo
+function perguntarQuemE() {
+  const marca = CHAVE_ESPACO + '-quem', ativos = db.usuarios.filter(u => u.status === 'Ativo');
+  if (!pelaChaveGeral() || guardado.ler(marca) === ESPACO.slice(-8) || ativos.length < 2) return false;
+  abrirModal({ titulo: 'Quem é você?', corpo: `<p style="margin-top:0">Assim o que você fizer fica no seu nome.</p>
+    <div class="menu-lista">${ativos.map(u => `<a href="#" data-quem="${u.id}"><span class="avatar sm">${esc(u.nome.split(' ').map(p => p[0]).slice(0, 2).join(''))}</span><span>${esc(u.nome)} <span class="small muted">· ${esc(u.papel || '')}</span></span></a>`).join('')}</div>
+    <p class="small muted">Não está na lista? Escolha quem cuida da equipe e peça o seu cadastro e o seu link.</p>`,
+    aoAbrir: () => $$('#modal [data-quem]').forEach(a => { a.onclick = e => { e.preventDefault();
+      db.ui.userId = a.dataset.quem; guardado.gravar(marca, ESPACO.slice(-8)); guardarLocal(); fecharModal(); render();
+      if (!db.ui.boasVindasVisto) setTimeout(acoes.boasVindas, 300); }; }) });
+  return true;
+}
 acoes.sairEspaco = () => confirmar('Sair deste espaço neste navegador? Os dados continuam no banco. Para voltar, abra o link de novo.', () => { clearTimeout(nuvem.timer); enviarMudancas(); nuvem.fila.finally(() => { guardado.gravar(CHAVE_ESPACO, ''); location.reload(); }); }, 'Sair');
 
 // ---------- Supabase, com login ----------
@@ -449,6 +529,8 @@ async function conectarSupabase() {
 }
 // quem entra aparece como ele mesmo: se ainda não for usuário do sistema, vira um, com o nome da equipe
 function vincularUsuario() {
+  // pelo próprio link, o banco diz quem é
+  if (nuvem.eu?.usuario && db.usuarios.some(u => u.id === nuvem.eu.usuario)) { db.ui.userId = nuvem.eu.usuario; guardarLocal(); return; }
   if (!nuvem.email) return;
   let u = db.usuarios.find(x => String(x.email || '').toLowerCase() === nuvem.email);
   if (!u) { u = { id: uid('u'), nome: nuvem.pessoa?.nome || nuvem.email, email: nuvem.email, papel: nuvem.pessoa?.papel || '', status: 'Ativo' }; db.usuarios.push(u); }

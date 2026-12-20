@@ -133,7 +133,8 @@ acoes.boasVindas = () => {
 // ---------- começo (chamado depois de carregar os dados) ----------
 function comecarExperiencia() {
   iconesFixos(); verIA();
-  if (!db.ui.boasVindasVisto && !location.hash.startsWith('#/cadastro')) setTimeout(acoes.boasVindas, 400);
+  const perguntou = typeof perguntarQuemE === 'function' && perguntarQuemE(); // link geral: antes, quem é você
+  if (!perguntou && !db.ui.boasVindasVisto && !location.hash.startsWith('#/cadastro')) setTimeout(acoes.boasVindas, 400);
 }
 
 // cartões e linhas clicáveis também abrem com Enter (para quem navega pelo teclado)

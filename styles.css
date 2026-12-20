@@ -220,7 +220,7 @@ tr.click:hover td{background:var(--nuvem)}
 .agenda .ev{width:100%;border:0;border-left:5px solid var(--cor);background:color-mix(in srgb,var(--cor) var(--forca,50%),var(--papel));color:var(--texto);font:inherit;text-align:left;padding:4px 7px}
 .agenda .ev b,.agenda .ev span{display:block;overflow:hidden;text-overflow:ellipsis}
 .agenda .ev.passou{background:color-mix(in srgb,var(--cor) 20%,var(--papel))}
-.recado p{white-space:pre-wrap;margin:10px 0 0}
+.recado p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
 .mes-agenda{min-width:160px;text-align:center}
 .legenda i{width:14px;height:14px;border-radius:5px;background:var(--cor);flex:none}
 

@@ -281,7 +281,7 @@ rotas.conta = () => {
     <h3 class="mt">Cores dos documentos</h3><p class="small muted">Usadas nos relatórios e nas notificações que saem com a sua marca.</p>
     <div class="row"><label class="f"><span>Cor principal</span><input type="color" id="corPri" value="${db.empresa.corPrincipal || '#5B7DA3'}" style="width:80px;height:40px"></label><label class="f"><span>Cor secundária</span><input type="color" id="corSec" value="${db.empresa.corSecundaria || '#7A9A7E'}" style="width:80px;height:40px"></label></div>
     <button class="btn pri" data-act="salvarEmp">Atualizar</button></div>`;
-  if (abaConta === 'usuarios') corpo = (COM_LOGIN ? `<p class="small muted mb">Quem está aqui como Ativo pode entrar na Sindi. Toque em Link de acesso, mande o link para a pessoa e pronto: ela abre e já entra. Inativo perde o acesso.</p>` : '') + `<button class="btn pri mb" data-act="novoUser">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: u => `<b>${esc(u.nome)}</b>${u.id === db.ui.userId ? ' ' + tag('você', 'verde') : ''}` }, { t: 'E-mail', f: u => esc(u.email) }, { t: 'Papel', f: u => esc(u.papel) }, { t: 'Status', f: u => tag(u.status, u.status === 'Ativo' ? 'verde' : '') }, { t: '', f: u => (COM_LOGIN && u.status === 'Ativo' && u.email && String(u.email).trim().toLowerCase() !== nuvem.email ? `<button class="btn sm" data-act="linkAcesso" data-arg="${u.id}">Link de acesso</button> ` : '') + (u.id !== db.ui.userId ? `<button class="btn sm" data-act="entrarComo" data-arg="${u.id}">Usar como</button>` : '') }], db.usuarios, { attrs: u => `data-act="editUser" data-arg="${u.id}"` });
+  if (abaConta === 'usuarios') corpo = introUsuarios() + `<button class="btn pri mb" data-act="novoUser">+ Cadastrar</button>` + tabela([{ t: 'Nome', f: u => `<b>${esc(u.nome)}</b>${u.id === db.ui.userId ? ' ' + tag('você', 'verde') : ''}` }, { t: 'E-mail', f: u => esc(u.email) }, { t: 'Papel', f: u => esc(u.papel) }, { t: 'Status', f: u => tag(u.status, u.status === 'Ativo' ? 'verde' : '') }, ...(ESPACO && nuvem.eu ? [{ t: 'Entrada', f: entradaDe }] : []), { t: '', f: botoesDoUsuario }], db.usuarios, { attrs: u => `data-act="editUser" data-arg="${u.id}"` });
   if (abaConta === 'categorias') corpo = `${abas([['atividades', 'Atividades'], ['pagamentos', 'Pagamentos'], ['fornecedores', 'Fornecedores']], abaCat, 'abaCat')}
     <p class="muted">Categorias em dois níveis: o grupo (macro) e a categoria. O painel de atividades mostra a distribuição por grupo.</p><button class="btn pri mb" data-act="novaCat">+ Nova categoria</button>
     ${[...new Set(db.categorias[abaCat].map(c => c.grupo))].map(g => `<div class="card mb"><h3>${esc(g)}</h3><div class="row">${db.categorias[abaCat].filter(c => c.grupo === g).map(c => `<span class="tag azul">${esc(c.nome)} <a href="#" data-act="delCat" data-arg="${esc(c.nome)}" title="Remover">×</a></span>`).join('')}</div></div>`).join('')}`;
@@ -292,7 +292,7 @@ rotas.conta = () => {
       ${tabela([{ t: 'Condomínio', f: c => `<b>${esc(c.nome)}</b>` }, ...[['chamados', 'Abrir chamados'], ['compartilhadas', 'Atividades compartilhadas'], ['documentos', 'Documentos'], ['notificacoes', 'Notificações'], ['sindi', 'Falar com a Sindi']].map(([k, t]) => ({ t, f: c => `<input type="checkbox" data-chg="togApp" data-arg="${c.id}|${k}" ${(ap[c.id] || {})[k] ? 'checked' : ''}>` }))], db.condominios)}</div>
     ${cartaoIA()}
     <div class="card mt"><b>WhatsApp e Sindi</b><p class="small muted">Ficam em <a href="#/whatsapp-config">WhatsApp › Configurações</a>.</p></div>`; }
-  if (abaConta === 'dadosapp') corpo = `<div class="card" style="max-width:640px"><h3>Seus dados</h3><p class="small muted">${ESPACO ? 'Tudo fica salvo no banco. Quem tem o link vê e muda os mesmos dados, em qualquer aparelho. Use só dados inventados.' : 'Este protótipo guarda tudo no próprio navegador, neste computador. Faça um backup para não perder.'} O backup leva os dados, não os arquivos anexados.</p>${ESPACO ? `<div class="row mb"><button class="btn pri" data-act="copiarEspaco">${ic('copiar', 17)} Copiar o link</button><button class="btn" data-act="sairEspaco">Sair deste espaço</button></div>` : ''}
+  if (abaConta === 'dadosapp') corpo = `<div class="card" style="max-width:640px"><h3>Seus dados</h3><p class="small muted">${ESPACO ? `Tudo fica salvo no banco. A equipe vê e muda os mesmos dados, em qualquer aparelho.${nuvem.eu?.usuario ? ' O seu link é só seu: guarde como uma chave.' : ''}` : 'Este protótipo guarda tudo no próprio navegador, neste computador. Faça um backup para não perder.'} O backup leva os dados, não os arquivos anexados.</p>${ESPACO ? `<div class="row mb"><button class="btn pri" data-act="copiarEspaco">${ic('copiar', 17)} ${nuvem.eu?.usuario ? 'Copiar o meu link' : 'Copiar o link'}</button><button class="btn" data-act="sairEspaco">Sair deste espaço</button></div>` : ''}
     <div class="row"><button class="btn" data-act="backup">${ic('baixar', 17)} Baixar backup (JSON)</button><label class="btn">${ic('subir', 17)} Restaurar backup<input type="file" accept=".json" id="restaurarArq" hidden></label>${COMPARTILHADO ? '' : '<button class="btn danger" data-act="resetar">Voltar aos dados de exemplo</button>'}</div></div>`;
   return `<h1>Minha conta</h1><p class="sub">Empresa, equipe e preferências.</p>${abas([['dados', 'Dados'], ['usuarios', 'Usuários'], ['categorias', 'Categorias'], ['preferencias', 'Preferências'], ['dadosapp', 'Backup']], abaConta, 'abaConta')}${corpo}`;
 };
@@ -320,6 +320,20 @@ acoes.enviarCadastro = arg => { const [quem, cid] = arg.split('|'); const f = $(
   else { const d = lerCampos([{ k: 'nome' }, { k: 'unidade' }, { k: 'celular' }, { k: 'email' }], f); if (!d.nome || !d.unidade || !d.celular) return toast('Falta só: nome, unidade e celular.');
     db.conversas.unshift({ id: uid('w'), condoId: cid, contato: d.nome, unidade: '', tipo: 'Morador', cadastroPendente: d.unidade, ultimaEm: new Date().toISOString(), fila: 'Pendentes', gravidade: 'Dúvida', status: 'Aberta', lida: false, msgs: [{ de: 'morador', texto: `Cadastro pelo link: ${d.nome}, unidade ${d.unidade}, ${d.celular}${d.email ? ', ' + d.email : ''}.`, hora: horaAgora() }] }); aceitarSozinho(db.conversas[0]); }
   salvar(); location.hash = '#/'; toast('Cadastro enviado. Obrigado!'); };
+// a aba Usuários: no espaço da equipe, cada pessoa tem o próprio link (nuvem.js)
+function introUsuarios() {
+  if (COM_LOGIN) return `<p class="small muted mb">Quem está aqui como Ativo pode entrar na Sindi. Toque em Link de acesso, mande o link para a pessoa e pronto: ela abre e já entra. Inativo perde o acesso.</p>`;
+  if (!ESPACO || !nuvem.eu) return '';
+  if (pelaChaveGeral()) return `<div class="card mb"><b>Você entrou pelo link geral da equipe</b><p class="small muted" style="margin:6px 0 0">Agora cada pessoa pode ter o próprio link, e você corta o de quem sair. Comece pelo seu: toque em Link de entrada na sua linha e entre por ele. Depois, gere o link de cada pessoa e desligue o geral.</p></div>`;
+  return `<p class="small muted mb">Cada pessoa entra com o próprio link, e o que faz fica no nome de quem fez.${cuidoDosLinks() ? ' Se alguém sair da equipe, corte o link: a Sindi fecha na hora.' : ''}</p>`
+    + (cuidoDosLinks() && nuvem.eu.geral ? `<div class="card mb row"><div style="flex:1"><b>O link geral ainda abre a Sindi</b><div class="small muted">Quem entra por ele não tem nome. Quando todos tiverem o próprio link, desligue.</div></div><button class="btn" data-act="desligarGeral">Desligar o link geral</button></div>` : '');
+}
+const entradaDe = u => { const p = linkDaPessoa(u.id); if (!p) return '<span class="small muted">Sem link</span>';
+  return tag(p.cuida ? 'Link · cuida dos links' : 'Link próprio', 'verde') + `<div class="small muted">${p.usado_em ? 'Usou em ' + fmt(String(p.usado_em).slice(0, 10)) : 'Ainda não usou'}</div>`; };
+const botoesDoUsuario = u => (COM_LOGIN && u.status === 'Ativo' && u.email && String(u.email).trim().toLowerCase() !== nuvem.email ? `<button class="btn sm" data-act="linkAcesso" data-arg="${u.id}">Link de acesso</button> ` : '')
+  + (cuidoDosLinks() && u.status === 'Ativo' ? `<button class="btn sm" data-act="linkPessoa" data-arg="${u.id}">${linkDaPessoa(u.id) ? 'Novo link' : 'Link de entrada'}</button> ` : '')
+  + (cuidoDosLinks() && linkDaPessoa(u.id) && u.id !== nuvem.eu.usuario ? `<button class="btn sm" data-act="cortarLink" data-arg="${u.id}">Cortar link</button> ` : '')
+  + (u.id !== db.ui.userId && !(ESPACO && nuvem.eu?.usuario) ? `<button class="btn sm" data-act="entrarComo" data-arg="${u.id}">Usar como</button>` : '');
 acoes.novoUser = () => formulario({ titulo: 'Novo usuário', campos: CAMPOS_USER, aoSalvar: d => { db.usuarios.push({ id: uid('u'), ...d }); } });
 // link pessoal: quem abre entra direto. Gerar de novo faz o anterior parar de funcionar.
 acoes.linkAcesso = async id => {
@@ -339,8 +353,12 @@ acoes.linkAcesso = async id => {
     rodape: `<button class="btn pri" id="btnCopiarLink">Copiar link</button>`,
     aoAbrir: () => { $('#btnCopiarLink').onclick = () => copiar(link, 'Link copiado.'); } });
 };
-acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', historico: 'usuarios|' + id, campos: CAMPOS_USER, valores: u, aoSalvar: d => Object.assign(u, d) }); };
-acoes.entrarComo = id => { fecharAnotacao(); if (nuvem.gravar && nuvem.pronto) enviarMudancas(); db.ui.userId = id; // o que já foi feito fica no nome de quem fez
+// ficou Inativo: quem cuida dos links corta o dela junto
+acoes.editUser = id => { const u = db.usuarios.find(x => x.id === id); formulario({ titulo: 'Editar usuário', historico: 'usuarios|' + id, campos: CAMPOS_USER, valores: u, aoSalvar: d => {
+  const saiu = u.status !== 'Inativo' && d.status === 'Inativo'; Object.assign(u, d);
+  if (saiu && ESPACO && cuidoDosLinks() && linkDaPessoa(id) && id !== nuvem.eu.usuario) setTimeout(() => cortarLink(id, `${u.nome} passou para Inativo e perdeu o link de entrada.`), 300);
+} }); };
+acoes.entrarComo = id => { if (ESPACO && nuvem.eu?.usuario) return; fecharAnotacao(); if (nuvem.gravar && nuvem.pronto) enviarMudancas(); db.ui.userId = id; // o que já foi feito fica no nome de quem fez
   salvar(); fecharModal(); render(); toast('Agora você está usando como ' + nomeUser(id)); };
 acoes.backup = () => baixar(`sindi-backup-${hojeIso()}.json`, JSON.stringify({ ...db, feitoEm: new Date().toISOString() }, null, 2), 'application/json');
 // voltar ao exemplo só na demonstração: no espaço da equipe, apagaria o trabalho de todos
